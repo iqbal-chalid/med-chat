@@ -1,153 +1,329 @@
-# Widgetbook Setup
+# MedChat — Widgetbook
 
-## 1. Purpose
+## 1. Overview
 
-Widgetbook is a development-time tool for cataloging, previewing, and testing reusable MedChat widgets in isolation. It is separate from the MedChat application and is not part of the runtime user experience.
+MedChat uses Widgetbook as a separate Flutter application for developing, previewing, and visually inspecting reusable UI components.
 
-Widgetbook and GenUI have different responsibilities:
+Widgetbook provides an isolated environment where components can be tested independently of the main application screens.
 
-- **Widgetbook** helps developers build and inspect components during development.
-- **GenUI** is planned as a runtime mechanism for rendering approved interactive components in response to conversation context.
+It is particularly useful for:
 
-## 2. Repository layout
+- Developing reusable Flutter widgets.
+- Inspecting component appearance.
+- Exploring different component configurations.
+- Testing responsive layouts.
+- Demonstrating A2UI components.
+- Reviewing UI consistency.
 
-Widgetbook lives in its own Flutter project inside the MedChat repository:
+Widgetbook is a development tool and is not part of the production application runtime.
+
+## 2. Project Structure
+
+Widgetbook is located inside the main MedChat Flutter project.
 
 ```text
 med_chat/
-├── lib/                  # Main MedChat application
-├── pubspec.yaml          # Package name: med_chat
-└── widgetbook/
-    ├── lib/
-    │   ├── main.dart
-    │   └── main.directories.g.dart  # Generated; do not edit manually
-    └── pubspec.yaml      # Package name: widgetbook_workspace
+├── lib/
+├── test/
+├── widgetbook/
+│   ├── lib/
+│   │   ├── main.dart
+│   │   └── use_cases/
+│   │       └── a2ui/
+│   │           ├── text_use_case.dart
+│   │           ├── button_use_case.dart
+│   │           ├── card_use_case.dart
+│   │           └── doctor_card_use_case.dart
+│   ├── pubspec.yaml
+│   └── ...
+└── pubspec.yaml
 ```
 
-The Widgetbook project depends on the main application through a local path dependency:
+The Widgetbook application has its own `pubspec.yaml` and dependency configuration.
+
+## 3. Dependency Configuration
+
+Widgetbook uses the main MedChat project as a local path dependency.
+
+In `widgetbook/pubspec.yaml`:
 
 ```yaml
 dependencies:
+  flutter:
+    sdk: flutter
+
   med_chat:
     path: ../
 ```
 
-The dependency key `med_chat` must match the `name` in the main application's `pubspec.yaml`. The path is relative to the Widgetbook project directory.
+This allows Widgetbook to import and preview components implemented in the main application.
 
-## 3. Dependencies
+Dependencies required by Widgetbook must also be declared in its own `pubspec.yaml`.
 
-The current Widgetbook project uses these packages (version constraints from its `pubspec.yaml`):
+For example, A2UI packages used by the Widgetbook demonstrations must be available to the Widgetbook application independently.
 
-```yaml
-dependencies:
-  widgetbook: ^3.25.0
-  widgetbook_annotation: ^3.11.0
-  med_chat:
-    path: ../
+## 4. Running Widgetbook
 
-dev_dependencies:
-  widgetbook_generator: ^3.24.0
-  build_runner: ^2.16.1
-```
-
-Keep the generated dependency versions and lockfile in sync when upgrading packages.
-
-## 4. Shared Material theme
-
-Widgetbook imports the existing MedChat theme instead of maintaining a duplicate theme definition:
-
-```dart
-import 'package:med_chat/core/theme/app_theme.dart';
-
-final medChatLightTheme = WidgetbookTheme(
-  name: 'MedChat Light',
-  data: AppTheme.light,
-);
-```
-
-`AppTheme.light` returns Flutter Material `ThemeData` and uses the app's `AppColors` tokens. The Widgetbook `MaterialThemeAddon` supplies this theme to Material widgets in use cases.
-
-The `AppColors` file does not need to be imported directly by Widgetbook's `main.dart` unless that file itself uses `AppColors`; `app_theme.dart` already imports it.
-
-**Important:** This integration currently covers Flutter Material `ThemeData`. `shadcn_flutter` has its own theme configuration (currently used by the app's UI playground through `ShadcnLayer`). Its Widgetbook integration still needs to be handled when shadcn-based components are added to the catalog.
-
-## 5. Device viewport previews
-
-The `ViewportAddon` provides device-size previews in Widgetbook. Current presets include:
-
-- iPhone 13
-- iPhone 13 Mini
-- iPhone 13 Pro Max
-- Samsung Galaxy Note 20
-
-These presets simulate viewport dimensions and platform characteristics inside Widgetbook. Running Widgetbook in Chrome with these presets does not mean the app is running natively on a physical phone.
-
-## 6. Main entry point
-
-The current `widgetbook/lib/main.dart` follows this pattern:
-
-```dart
-import 'package:flutter/material.dart';
-import 'package:widgetbook/widgetbook.dart';
-import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
-
-import 'package:med_chat/core/theme/app_theme.dart';
-
-import 'main.directories.g.dart';
-
-final medChatLightTheme = WidgetbookTheme(
-  name: 'MedChat Light',
-  data: AppTheme.light,
-);
-
-void main() {
-  runApp(const WidgetbookApp());
-}
-
-@widgetbook.App()
-class WidgetbookApp extends StatelessWidget {
-  const WidgetbookApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Widgetbook.material(
-      directories: directories,
-      addons: [
-        ViewportAddon([
-          IosViewports.iPhone13,
-          IosViewports.iPhone13Mini,
-          IosViewports.iPhone13ProMax,
-          AndroidViewports.samsungGalaxyNote20,
-        ]),
-        MaterialThemeAddon(
-          themes: [medChatLightTheme],
-          initialTheme: medChatLightTheme,
-        ),
-      ],
-    );
-  }
-}
-```
-
-`main.directories.g.dart` is generated from annotated use cases. Regenerate it after adding or changing annotated use cases.
-
-## 7. Common commands
-
-Run these commands from the `widgetbook/` directory:
+From the Widgetbook directory:
 
 ```bash
 flutter pub get
-dart run build_runner build -d
-flutter analyze
-flutter run -d chrome
+flutter run
 ```
 
-The current Widgetbook setup has been analyzed successfully with no issues.
+For example:
 
-## 8. Planned next steps
+```powershell
+cd widgetbook
+flutter pub get
+flutter run
+```
 
-- Create a catalog for reusable MedChat components.
-- Add use cases for component variants and states.
-- Start with components such as `AppButton`, `AppTextField`, and `AppCard`.
-- Preview components across the configured mobile viewports.
-- Integrate the shadcn theme configuration into Widgetbook when shadcn-based use cases are introduced.
+Widgetbook can run on a supported emulator, physical device, or browser.
+
+## 5. Manual Registration
+
+MedChat uses manual Widgetbook registration in:
+
+```text
+widgetbook/lib/main.dart
+```
+
+The application registers folders, components, and use cases directly using Widgetbook's API.
+
+This approach avoids generated directory registration and annotation-based code generation.
+
+Conceptually, the registration hierarchy is:
+
+```text
+Widgetbook
+   |
+   └── Folder: A2UI
+         |
+         ├── Component: Text
+         │     └── Use case: Text demonstration
+         |
+         ├── Component: Button
+         │     └── Use case: Button demonstration
+         |
+         ├── Component: Card
+         │     └── Use case: Card demonstration
+         |
+         └── Component: DoctorCard
+               └── Use case: DoctorCard demonstration
+```
+
+When adding a new demonstration:
+
+1. Create a use-case file.
+2. Implement the component demonstration.
+3. Import the use-case file in `main.dart`.
+4. Register its folder, component, and use case.
+5. Run Widgetbook and inspect the result.
+
+## 6. Current Addons
+
+Widgetbook is configured with the following addons:
+
+### 6.1 ViewportAddon
+
+Provides device viewport presets for inspecting components at different screen sizes.
+
+Current configuration includes iOS and Android device presets.
+
+This helps identify layout problems and responsive behavior.
+
+### 6.2 MaterialThemeAddon
+
+Provides MedChat's Material theme for component previews.
+
+The current configuration uses:
+
+```dart
+AppTheme.light
+```
+
+This allows components to be inspected using the application's Material `ThemeData`.
+
+The current theme addon does not provide a dedicated `shadcn_flutter` theme integration.
+
+## 7. Current Use Cases
+
+The current Widgetbook demonstrations focus on A2UI and a custom native Flutter component.
+
+### 7.1 Text
+
+File:
+
+```text
+lib/use_cases/a2ui/text_use_case.dart
+```
+
+Demonstrates text rendering through A2UI using the standard component catalog.
+
+### 7.2 Button
+
+File:
+
+```text
+lib/use_cases/a2ui/button_use_case.dart
+```
+
+Demonstrates button rendering and interaction through A2UI.
+
+The example includes an action event to explore how component interactions are represented.
+
+### 7.3 Card
+
+File:
+
+```text
+lib/use_cases/a2ui/card_use_case.dart
+```
+
+Demonstrates card rendering through A2UI.
+
+### 7.4 DoctorCard
+
+File:
+
+```text
+lib/use_cases/a2ui/doctor_card_use_case.dart
+```
+
+Demonstrates MedChat's custom native Flutter `DoctorCard`.
+
+Unlike the standard A2UI component demonstrations, this use case previews a native Flutter widget directly.
+
+The DoctorCard includes doctor information such as:
+
+- Name.
+- Specialty.
+- Clinic.
+- Years of experience.
+- Optional rating and review count.
+- Selection action.
+
+The demonstration uses constrained width and scrolling to provide a more realistic preview.
+
+## 8. A2UI in Widgetbook
+
+The A2UI demonstrations use the A2UI Flutter integration.
+
+The examples explore the following building blocks:
+
+- `MessageProcessor<ComponentImplementation>`
+- `basicCatalog()`
+- `A2uiSurface`
+
+These demonstrations help validate the A2UI integration independently of the main chat interface.
+
+The Widgetbook examples are development demonstrations. They do not yet represent a complete AI-driven A2UI workflow.
+
+## 9. Component Development Guidelines
+
+When developing reusable components for MedChat:
+
+1. Keep the component focused on a clear responsibility.
+2. Prefer reusable widgets over duplicated UI implementations.
+3. Use the MedChat application theme.
+4. Avoid embedding business logic in presentation-only components.
+5. Support different content lengths where appropriate.
+6. Consider responsive behavior.
+7. Add a Widgetbook use case when independent visual inspection is useful.
+
+Not every widget requires a Widgetbook use case. Prioritize reusable components and components with important visual variations.
+
+## 10. Testing Strategy
+
+Widgetbook and Flutter automated tests have different responsibilities.
+
+### Widgetbook
+
+Use Widgetbook for:
+
+- Visual inspection.
+- Exploring component configurations.
+- Reviewing layout behavior.
+- Comparing viewport sizes.
+- Demonstrating reusable components.
+
+### Flutter tests
+
+Use automated tests for:
+
+- Widget rendering.
+- User interactions.
+- Callback execution.
+- State changes.
+- Important component behavior.
+
+The main MedChat application contains the automated tests. Widgetbook is primarily used as a visual development environment.
+
+## 11. Troubleshooting
+
+### Missing package imports
+
+If imports are unresolved in Widgetbook, verify that the required dependency exists in `widgetbook/pubspec.yaml`.
+
+Then run:
+
+```bash
+flutter pub get
+```
+
+### Main application changes are not reflected
+
+Verify that Widgetbook uses the correct local path dependency:
+
+```yaml
+med_chat:
+  path: ../
+```
+
+Restart Widgetbook after significant changes.
+
+### Layout looks incorrect
+
+Use the viewport addon to inspect the component at different device sizes.
+
+For components with long content, consider:
+
+- `SingleChildScrollView`.
+- `ConstrainedBox`.
+- Flexible layouts.
+- Appropriate maximum widths.
+
+### A2UI component identifiers
+
+A2UI component identifiers must follow valid identifier naming rules.
+
+Use camelCase identifiers such as:
+
+```text
+buttonLabel
+cardContent
+doctorName
+```
+
+Avoid hyphens in identifiers.
+
+## 12. Future Improvements
+
+Potential future improvements include:
+
+- More reusable MedChat components.
+- Additional healthcare-specific component demonstrations.
+- More component configuration examples.
+- Dark theme previews.
+- Additional responsive viewport configurations.
+- More comprehensive visual regression testing.
+- Further A2UI custom component integration.
+
+These improvements will be introduced as the component library and application requirements grow.
+
+---
+
+For application design conventions, see [UI_GUIDELINES.md](UI_GUIDELINES.md).
+
+For technical architecture, see [ARCHITECTURE.md](ARCHITECTURE.md).

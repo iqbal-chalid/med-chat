@@ -1,56 +1,102 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../../models/chat_message.dart';
+import '../cubit/chat_cubit.dart';
+import '../cubit/chat_state.dart';
+import '../widgets/chat_app_bar.dart';
+import '../widgets/message_input.dart';
+import '../widgets/message_list.dart';
 
-class ChatPage extends StatelessWidget {
+class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
 
   @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  final ScrollController _scrollController = ScrollController();
+
+  late final ChatCubit _chatCubit;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _chatCubit = ChatCubit(initialMessages: _initialMessages());
+  }
+
+  List<ChatMessage> _initialMessages() {
+    final now = DateTime.now();
+
+    return [
+      ChatMessage(
+        id: '1',
+        sender: MessageSender.assistant,
+        content: "Hello! I'm your MedChat assistant. How can I help you today?",
+        createdAt: now.subtract(const Duration(minutes: 3)),
+      ),
+      ChatMessage(
+        id: '2',
+        sender: MessageSender.user,
+        content: "I've been having a headache since yesterday.",
+        createdAt: now.subtract(const Duration(minutes: 2)),
+      ),
+      ChatMessage(
+        id: '3',
+        sender: MessageSender.assistant,
+        content:
+            "I'm sorry to hear that. Could you tell me where the headache "
+            "is located and how severe it feels?",
+        createdAt: now.subtract(const Duration(minutes: 1)),
+      ),
+    ];
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _chatCubit.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('MedChat')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Hello!', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text(
-              'Your AI Healthcare Assistant',
-              style: Theme.of(context).textTheme.bodyMedium,
+    return BlocProvider.value(
+      value: _chatCubit,
+      child: BlocConsumer<ChatCubit, ChatState>(
+        listener: (context, state) {
+          _scrollToBottom();
+        },
+        builder: (context, state) {
+          return Scaffold(
+            appBar: ChatAppBar(onNewChat: () => _chatCubit.newChat()),
+            body: Column(
+              children: [
+                Expanded(
+                  child: MessageList(
+                    messages: state.messages,
+                    scrollController: _scrollController,
+                  ),
+                ),
+                MessageInput(onSend: _chatCubit.addUserMessage),
+              ],
             ),
-            const SizedBox(height: 24),
-
-            ElevatedButton(onPressed: () {}, child: const Text('Get Started')),
-
-            const SizedBox(height: 12),
-
-            // Temporary navigation test
-            OutlinedButton.icon(
-              onPressed: () {
-                context.go('/playground');
-              },
-              icon: const Icon(Icons.science_outlined),
-              label: const Text('Open UI Playground'),
-            ),
-
-            const SizedBox(height: 16),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                'Your health journey starts here.',
-                style: TextStyle(color: AppColors.primaryDark),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

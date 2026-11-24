@@ -1,170 +1,136 @@
 # MedChat
 
-MedChat is an AI-powered healthcare assistant concept built with Flutter. Its goal is to let users have a natural conversation while the interface can present relevant interactive experiences—such as doctor discovery and appointment booking—directly within the conversation.
+**MedChat** is an AI-powered healthcare assistant prototype built with Flutter. It aims to provide a chat-first healthcare experience, combining AI-assisted conversations with interactive healthcare components and services.
 
-> **Project status:** Early development / prototype. The Flutter application foundation, UI playground, and separate Widgetbook development app are in place. AI integration, GenUI rendering, reusable component catalog, and healthcare workflows are planned, not yet implemented.
+The project explores the integration of conversational AI and dynamic UI rendering using A2UI (Agent-to-UI).
 
-## Goals
+## Project Goals
 
-- Provide a conversational interface for general healthcare assistance.
-- Explore dynamically rendered interactive UI (GenUI) within a chat experience.
-- Let users discover doctors and explore appointment availability.
-- Support appointment booking and appointment management.
-- Keep AI conversation logic separate from healthcare business rules.
-- Start with simulated clinic, doctor, and appointment data to avoid unnecessary backend complexity.
+MedChat aims to provide a unified healthcare experience through:
 
-## Planned features
+- **AI Healthcare Assistant** — Conversational assistance for healthcare-related questions.
+- **Doctor Discovery** — Explore doctors and their professional information.
+- **Appointment Management** — Check availability and manage appointments.
+- **Interactive UI** — Display structured and interactive content within conversations.
+- **Patient Experience** — Provide a convenient interface for future healthcare services.
 
-- AI-powered chat for general health information.
-- Doctor discovery and doctor details.
-- Appointment availability and booking.
-- Appointment management.
-- Patient profile.
+## Current Development Status
 
-These are product goals; they should not be interpreted as completed functionality.
+The project is under active development.
 
-## Technology
+### Implemented
 
-- **Flutter / Dart** — application UI and client.
-- **GoRouter** — application navigation.
-- **shadcn_flutter** and **shadcn_flutter_material** — UI component libraries and building blocks.
-- **Widgetbook** — separate development app for previewing and testing reusable widgets.
-- **Gemma 4 / smaller on-device models** — planned local AI exploration.
-- **GenUI** — planned approach for presenting interactive UI from conversation context.
+- Flutter application foundation.
+- Material 3 theme and application styling.
+- Navigation using GoRouter.
+- Chat interface with message input and message bubbles.
+- Chat state management using Cubit and `flutter_bloc`.
+- Local database foundation using Drift.
+- Local preferences using SharedPreferences.
+- A2UI integration using `a2ui_core` and `a2ui_flutter`.
+- Native `DoctorCard` component.
+- Widgetbook application for component development and visual inspection.
+- A2UI demonstrations for Text, Button, and Card components.
 
-See [UI Guidelines](docs/UI_GUIDELINES.md), [Architecture](docs/ARCHITECTURE.md), and [Widgetbook](docs/WIDGETBOOK.md).
+### In Progress / Planned
 
-## Current implementation status
+- Chat repository and Drift persistence integration.
+- AI model integration and real assistant responses.
+- Dynamic A2UI rendering driven by AI responses.
+- Doctor discovery and appointment workflows.
+- Patient profile and healthcare services.
+- Backend integration and authentication.
+- Production readiness and security improvements.
 
-Implemented or created so far:
+**Important:** The current chat interface is a working UI prototype. AI response generation and persistent chat history are not yet integrated.
 
-- Flutter project initialized and running in Chrome.
-- `go_router` configured with `/` (ChatPage) and `/playground` (UI Playground).
-- App-level `AppColors` and Material `AppTheme` created.
-- `shadcn_flutter` and `shadcn_flutter_material` dependencies added.
-- UI Playground page created to explore components.
-- Navigation from ChatPage to the UI Playground verified using `context.go('/playground')`.
-- Separate Flutter application created under `widgetbook/`.
-- Widgetbook configured to use MedChat as a local path dependency (`med_chat: path: ../`).
-- Widgetbook `ViewportAddon` configured with iOS and Android device presets for responsive previews.
-- Widgetbook `MaterialThemeAddon` configured with MedChat's `AppTheme.light`.
-- `flutter analyze` in the Widgetbook project completed successfully with no issues.
+## Technology Stack
 
-Not implemented yet:
+| Area                  | Technology           |
+| --------------------- | -------------------- |
+| Application           | Flutter, Dart        |
+| State Management      | flutter_bloc (Cubit) |
+| Navigation            | GoRouter             |
+| UI                    | Material 3           |
+| Dynamic UI            | A2UI                 |
+| Local Database        | Drift, SQLite        |
+| Local Preferences     | SharedPreferences    |
+| Component Development | Widgetbook           |
 
-- AI or Gemma integration.
-- GenUI renderer and dynamic UI protocol.
-- Reusable MedChat component catalog (for example, AppButton, AppTextField, and AppCard).
-- Doctor discovery workflow.
-- Appointment booking and management workflows.
-- Patient profile workflow.
-- Production backend, authentication, or clinical data integrations.
-- Dedicated shadcn_flutter theme integration in Widgetbook; the current theme addon configures Flutter Material `ThemeData`.
+AI model selection and backend technologies remain subject to future implementation decisions.
 
-See [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) for the planned sequence and [Widgetbook](docs/WIDGETBOOK.md) for its setup.
-
-## Getting started
-
-### Requirements
-
-- Flutter SDK compatible with the Dart SDK constraint in the relevant `pubspec.yaml`.
-- A supported development environment.
-- Chrome, if running the Flutter Web target.
-
-### Main application
-
-From the repository root:
-
-```bash
-flutter pub get
-flutter run -d chrome
-```
-
-### Widgetbook
-
-Widgetbook is a separate Flutter application inside this repository. From its directory:
-
-```bash
-cd widgetbook
-flutter pub get
-dart run build_runner build -d
-flutter run -d chrome
-```
-
-
-See [Widgetbook Setup](docs/WIDGETBOOK.md) for details.
-
-### Navigation
-
-Current application routes:
-
-| Route | Page |
-|---|---|
-| `/` | ChatPage |
-| `/playground` | UI Playground |
-
-The UI Playground can currently be opened from the temporary navigation button on ChatPage.
-
-Flutter Web's default URL strategy uses a hash fragment. Therefore, a direct browser URL may look like:
+## Repository Structure
 
 ```text
-http://localhost:<port>/#/playground
-```
-
-The project has verified that this hash-based URL opens the playground. If adopting clean path URLs such as `/playground`, configure path URL strategy and ensure the production web server rewrites application routes to `index.html`.
-
-## Project structure
-
-Current high-level repository structure:
-
-```text
-med_chat/
-├── lib/                  # Main MedChat Flutter application
-├── docs/                 # Project and development documentation
-├── widgetbook/           # Separate Widgetbook Flutter application
+med-chat/
+├── docs/
+│   ├── PROJECT_OVERVIEW.md
+│   ├── ARCHITECTURE.md
+│   ├── DEVELOPMENT_ROADMAP.md
+│   ├── UI_GUIDELINES.md
+│   └── WIDGETBOOK.md
+│
+├── med_chat/
 │   ├── lib/
-│   └── pubspec.yaml
-└── pubspec.yaml
+│   ├── test/
+│   └── README.md
+│
+├── med_chat/widgetbook/
+│   └── README.md
+│
+└── README.md
 ```
 
-The intended application structure is feature-first:
+## Getting Started
 
-```text
-lib/
-├── app/
-│   ├── app.dart
-│   ├── router.dart
-│   └── di/
-├── core/
-│   ├── ai/
-│   ├── genui/
-│   ├── theme/
-│   ├── widgets/
-│   ├── utils/
-│   └── errors/
-└── features/
-    ├── chat/
-    ├── doctors/
-    ├── appointments/
-    └── patient/
+The main Flutter application is located in `med_chat/`.
+
+```bash
+cd med_chat
+flutter pub get
+flutter run
 ```
 
-Each feature is intended to be organized into `data/`, `domain/`, and `presentation/` layers as appropriate. The structure is a target architecture and may evolve as implementation proceeds.
+To run the Widgetbook application:
+
+```bash
+cd med_chat/widgetbook
+flutter pub get
+flutter run
+```
+
+See the application-specific README files for more detailed instructions.
 
 ## Documentation
 
-- [Project Overview](docs/PROJECT_OVERVIEW.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
-- [UI Guidelines](docs/UI_GUIDELINES.md)
-- [Widgetbook Setup](docs/WIDGETBOOK.md)
+The `docs/` directory contains the project's technical and development documentation.
 
-## Healthcare safety and scope
+| Document                                           | Description                                                           |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| [Project Overview](docs/PROJECT_OVERVIEW.md)       | Product vision, goals, scope, and features.                           |
+| [Architecture](docs/ARCHITECTURE.md)               | Application structure, architectural decisions, and technical design. |
+| [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) | Implementation milestones and planned development.                    |
+| [UI Guidelines](docs/UI_GUIDELINES.md)             | UI design principles, styling, and component guidelines.              |
+| [Widgetbook Guide](docs/WIDGETBOOK.md)             | Widgetbook setup, organization, and component demonstrations.         |
 
-MedChat is a prototype, not a medical device or clinical service. It is intended for general health information and workflow demonstrations only. It must not present itself as a substitute for diagnosis, treatment, or advice from qualified healthcare professionals, and it must direct users to emergency services for emergencies.
+### Application Guides
 
-Patient information should be treated as sensitive. Avoid using real patient data in the prototype, and do not add production patient-data handling without an appropriate privacy and security design.
+- [Main Flutter Application](med_chat/README.md)
+- [Widgetbook Application](med_chat/widgetbook/README.md)
 
-## License
+## Development Principles
 
-No license has been specified yet.
+The project follows these principles:
+
+- Build incrementally and keep the architecture maintainable.
+- Separate application features from shared infrastructure.
+- Use reusable Flutter components.
+- Keep UI development independent from backend and AI integration where practical.
+- Test important business logic and application behavior.
+- Treat healthcare information responsibly.
+
+## Healthcare Disclaimer
+
+MedChat is a development prototype, not a medical device or a substitute for professional medical advice, diagnosis, or treatment.
+
+Any future healthcare-related functionality must be designed with appropriate safety, privacy, and security considerations.

@@ -1,99 +1,394 @@
-# UI Guidelines
+# MedChat — UI Guidelines
 
-## 1. UI direction
+## 1. Purpose
 
-MedChat is a chat-first healthcare assistant. The visual experience should feel calm, clear, trustworthy, and approachable without looking like a clinical diagnostic tool.
+This document defines the visual design principles and UI development conventions for MedChat.
 
-The UI should prioritize:
-- Readability and clear hierarchy.
-- Calm, restrained use of color.
-- Consistent spacing and component behavior.
-- Accessible touch targets and contrast.
-- Responsive layouts for mobile and web.
+The goal is to maintain a consistent, clean, accessible, and user-friendly interface across the application.
 
-## 2. Component library
+These guidelines apply to:
 
-The project currently includes:
+- Application pages.
+- Chat interface.
+- Reusable Flutter widgets.
+- A2UI components.
+- Future healthcare workflows.
 
-- `shadcn_flutter`
-- `shadcn_flutter_material`
+The guidelines will evolve as the application develops.
 
-Use shadcn_flutter components where they provide useful consistency—for example buttons, cards, inputs, dialogs, and other interactive controls.
+## 2. Design Principles
 
-Flutter Material widgets may still be used where appropriate. Avoid mixing component systems arbitrarily within the same interaction; keep styling and behavior consistent.
+MedChat follows these general design principles:
 
-The UI Playground is a development page inside the main MedChat app for exploring components. Widgetbook is a separate development app for cataloging and previewing reusable MedChat widgets in isolation. Neither is a user-facing product feature.
+### 2.1 Clean and Minimal
 
-## 3. Theme and color tokens
+Keep the interface simple and focused.
 
-The project has an app-level `AppColors` and `AppTheme`. Keep shared color decisions centralized rather than scattering raw color values across feature widgets.
+- Avoid unnecessary visual elements.
+- Use whitespace to separate content.
+- Prefer clear layouts over decorative complexity.
+- Keep important actions easy to identify.
 
-The initial proposed palette is:
+### 2.2 Conversational
 
-| Token | Suggested value | Purpose |
-|---|---|---|
-| Primary | `#16A38A` | Main actions and brand accent |
-| Primary light | `#E5F5F1` | Soft primary backgrounds |
-| Primary dark | `#117C69` | Stronger primary emphasis |
-| Background | `#F8FAFC` | App background |
-| Surface | `#FFFFFF` | Cards and panels |
-| Surface secondary | `#F1F5F9` | Secondary surfaces |
-| Text primary | `#1E293B` | Main text |
-| Text secondary | `#64748B` | Supporting text |
-| Text disabled | `#94A3B8` | Disabled text |
-| Border | `#E2E8F0` | Dividers and outlines |
-| Success | `#16A34A` | Successful states |
-| Warning | `#F59E0B` | Caution states |
-| Error | `#DC2626` | Errors and destructive actions |
-| Info | `#2563EB` | Informational states |
+The chat interface is the primary interaction model.
 
-Treat this as the proposed design palette. The actual source of truth is the current `AppColors` implementation; update this table if the code changes.
+- Make messages easy to read.
+- Clearly distinguish user and assistant messages.
+- Keep message input accessible.
+- Avoid visual distractions during conversations.
 
-`AppTheme.light` currently returns Flutter Material `ThemeData` using `AppColors`. Widgetbook uses this theme through `MaterialThemeAddon`. The shadcn_flutter theme is configured separately (for example, through `ShadcnLayer`) and is not automatically applied by the Material theme addon.
+### 2.3 Consistent
 
-## 4. Chat experience
+Use shared theme definitions and reusable components.
 
-- Distinguish user messages from assistant messages clearly.
-- Keep message text easy to scan.
-- Show loading or processing state when the assistant is working.
-- Keep interactive GenUI content visually connected to the relevant conversation turn.
-- Make actions explicit; do not imply an action succeeded until the application confirms it.
-- Provide clear error and retry behavior.
+- Avoid introducing arbitrary colors.
+- Reuse spacing and typography conventions.
+- Maintain consistent component behavior.
+- Prefer shared widgets for repeated UI patterns.
 
-## 5. GenUI components
+### 2.4 Responsive
 
-GenUI should use a controlled component catalog rather than arbitrary model-generated widgets or executable code.
+The application should work across different screen sizes.
 
-Potential component types include:
-- Doctor cards.
-- Availability selectors.
-- Appointment summaries.
-- Confirmation panels.
-- Action buttons.
+- Avoid unnecessary fixed dimensions.
+- Use flexible layouts where appropriate.
+- Consider mobile screens as the primary development target.
+- Use Widgetbook viewports to inspect different device sizes.
 
-Each component should define its required data, validation rules, and allowed actions.
+## 3. Theme and Colors
 
-## 6. Healthcare content presentation
+MedChat uses Flutter Material 3 with a centralized application theme.
 
-- Use plain, understandable language.
-- Distinguish general health information from professional medical advice.
-- Avoid alarming visual treatments unless communicating a genuine urgent warning.
-- Do not imply that a doctor, appointment, or booking is real when using mock data.
-- Make mock/demo status clear where users could otherwise misunderstand.
+The current visual identity uses teal as the primary color.
 
-## 7. Accessibility and responsive behavior
+### 3.1 Color Palette
 
-- Maintain readable text sizes and sufficient color contrast.
-- Do not use color as the only indicator of status.
-- Provide labels for icon-only controls.
-- Support keyboard navigation where applicable on web.
-- Ensure layouts adapt to narrow mobile screens and wider browser windows.
-- Use Widgetbook viewport presets to inspect component behavior at representative mobile screen sizes.
+| Purpose         | Color                |
+| --------------- | -------------------- |
+| Primary         | `#16A38A`            |
+| Primary light   | Defined in AppColors |
+| Primary dark    | Defined in AppColors |
+| Main background | Defined in AppColors |
+| Primary text    | Defined in AppColors |
+| Secondary text  | Defined in AppColors |
 
-## 8. UI Playground and Widgetbook
+The primary teal color is used for important actions and user message bubbles.
 
-- `/playground` is the UI Playground route in the main MedChat application. Use it for exploratory UI work.
-- `widgetbook/` is a separate Flutter application. Use it to document and preview reusable components, their variants, and their states.
-- Build reusable components in the main MedChat `lib/` package, then import those components into Widgetbook use cases. Avoid creating duplicate component implementations in the Widgetbook project.
-- Widgetbook currently previews configured iOS and Android viewport sizes and uses `AppTheme.light` for Material widgets.
-- Add the shadcn_flutter theme configuration to Widgetbook when shadcn-based component use cases are introduced.
+The remaining color definitions should be maintained in `AppColors` rather than duplicated across individual widgets.
+
+### 3.2 Color Usage
+
+- Use the primary color for primary actions and emphasis.
+- Use neutral surface colors for content areas.
+- Use appropriate contrast between text and background.
+- Avoid using the primary color for every visual element.
+- Use semantic colors for success, warning, and error states when needed.
+
+### 3.3 Theme Configuration
+
+The application uses a centralized `AppTheme`.
+
+Widgets should generally obtain their styling from:
+
+```dart
+Theme.of(context)
+```
+
+Use shared theme definitions rather than creating independent styling rules for every page.
+
+## 4. Typography
+
+Typography should prioritize readability.
+
+Use Flutter's Material typography system through `ThemeData`.
+
+Common text roles include:
+
+| Role     | Usage                                           |
+| -------- | ----------------------------------------------- |
+| Display  | Large visual headings, when necessary           |
+| Headline | Page-level headings                             |
+| Title    | App bars and section headings                   |
+| Body     | Main content and chat messages                  |
+| Label    | Buttons, timestamps, and supporting information |
+
+Guidelines:
+
+- Use clear hierarchy between headings and body content.
+- Keep body text comfortable to read.
+- Avoid excessive font-weight variations.
+- Use secondary text styles for timestamps and supporting information.
+- Allow longer content to wrap naturally.
+
+Prefer:
+
+```dart
+Theme.of(context).textTheme.bodyMedium
+```
+
+over defining arbitrary text styles repeatedly.
+
+## 5. Layout and Spacing
+
+Use consistent spacing throughout the application.
+
+General recommendations:
+
+- Use consistent padding within related components.
+- Separate major sections with sufficient whitespace.
+- Avoid tightly packed interactive elements.
+- Keep content aligned to a clear layout structure.
+- Use flexible widgets such as `Expanded`, `Flexible`, and `ConstrainedBox` where appropriate.
+
+Avoid hardcoding dimensions when a responsive layout can achieve the same result.
+
+Fixed dimensions are acceptable when they serve a specific purpose, such as icon sizes or minimum touch targets.
+
+## 6. Chat Interface
+
+The chat interface is the primary screen of MedChat.
+
+Its main components are:
+
+- ChatAppBar
+- MessageList
+- MessageBubble
+- MessageInput
+
+### 6.1 Chat App Bar
+
+The chat app bar provides application identity and conversation actions.
+
+Current elements:
+
+- Application title: MedChat.
+- Subtitle: Your AI health assistant.
+- New Chat action.
+
+Guidelines:
+
+- Keep the app bar visually simple.
+- Use clear iconography.
+- Make actions easy to identify.
+- Avoid overcrowding the app bar.
+
+### 6.2 Message List
+
+The message list displays conversation messages in chronological order.
+
+Guidelines:
+
+- Display messages in a vertically scrollable list.
+- Keep the newest messages accessible.
+- Use consistent spacing between message bubbles.
+- Support messages with different content lengths.
+- Avoid unnecessary separators between messages.
+
+### 6.3 Message Bubbles
+
+User and assistant messages should be visually distinct.
+
+**User messages**
+
+- Align to the right.
+- Use the primary teal color.
+- Use contrasting text for readability.
+
+**Assistant messages**
+
+- Align to the left.
+- Use a neutral surface background.
+- Use the primary text color.
+
+Both message types should:
+
+- Have appropriate internal padding.
+- Support multiline text.
+- Wrap naturally.
+- Display timestamps in a secondary text style.
+- Maintain consistent corner radii.
+
+### 6.4 Message Input
+
+The message input area should remain accessible at the bottom of the chat screen.
+
+Current elements:
+
+- Text input field.
+- Send action.
+
+Guidelines:
+
+- Use a clear placeholder.
+- Support multiline input.
+- Provide an easily accessible send button.
+- Prevent empty or whitespace-only messages from being sent.
+- Handle keyboard appearance without obscuring the input.
+- Provide visual feedback for disabled or loading states when implemented.
+
+## 7. Reusable Components
+
+Reusable components should be developed independently when they provide value across multiple screens or features.
+
+Examples include:
+
+- Buttons.
+- Text fields.
+- Cards.
+- Dialogs.
+- Bottom sheets.
+- Loading indicators.
+- Empty states.
+
+Guidelines:
+
+1. Give components a clear and focused responsibility.
+2. Avoid embedding feature-specific business logic in generic UI components.
+3. Expose configurable properties where appropriate.
+4. Prefer composition over creating components with too many unrelated options.
+5. Keep component styling consistent with the application theme.
+6. Make components independently testable.
+
+Not every widget needs to become a reusable component. Extract components when reuse, readability, or independent testing justifies it.
+
+## 8. A2UI Components
+
+MedChat uses A2UI to explore structured interactive UI within conversations.
+
+A2UI components should follow the same visual language as native Flutter components.
+
+Guidelines:
+
+- Use the application theme where supported.
+- Maintain consistent typography and spacing.
+- Ensure interactive elements have clear affordances.
+- Provide appropriate visual feedback.
+- Keep component content readable.
+- Avoid introducing a separate visual identity for A2UI-rendered content.
+
+Custom components should be implemented as native Flutter widgets where appropriate.
+
+For example, `DoctorCard` is a custom native component that can be used independently of the chat screen.
+
+## 9. Iconography
+
+Use icons that communicate their purpose clearly.
+
+Guidelines:
+
+- Prefer familiar icon representations.
+- Maintain consistent icon sizing.
+- Use appropriate visual weight.
+- Avoid unnecessary decorative icons.
+- Provide tooltips or accessible labels when an icon-only action is not self-explanatory.
+
+Flutter Material icons may be used where appropriate.
+
+## 10. Interaction and Feedback
+
+Interactive elements should communicate their current state.
+
+Consider the following states:
+
+- Default.
+- Pressed.
+- Disabled.
+- Loading.
+- Success.
+- Error.
+
+Guidelines:
+
+- Provide visual feedback after user interactions.
+- Prevent duplicate submissions where necessary.
+- Make destructive actions distinguishable.
+- Use confirmation dialogs for actions that require user confirmation.
+- Keep interaction behavior predictable.
+
+## 11. Accessibility
+
+Accessibility should be considered during component development.
+
+Guidelines:
+
+- Maintain sufficient text contrast.
+- Support text scaling.
+- Use semantic labels for important interactive elements.
+- Avoid relying only on color to communicate meaning.
+- Ensure interactive controls have appropriate touch targets.
+- Support keyboard navigation where applicable.
+- Avoid layouts that break when text becomes longer.
+
+## 12. Widgetbook
+
+Widgetbook is the preferred development environment for visually inspecting reusable components.
+
+Current demonstrations include:
+
+- A2UI Text.
+- A2UI Button.
+- A2UI Card.
+- DoctorCard.
+
+Guidelines:
+
+- Add a use case when a component requires independent visual inspection.
+- Demonstrate important component variations.
+- Use representative sample data.
+- Inspect components at different viewport sizes.
+- Keep use cases focused on the component being demonstrated.
+
+Widgetbook is a development tool and should not introduce runtime dependencies into the production application.
+
+See [WIDGETBOOK.md](WIDGETBOOK.md) for setup and usage.
+
+## 13. Testing UI Components
+
+Important UI components should have widget tests where appropriate.
+
+Tests should verify:
+
+- Correct rendering.
+- Important text and content.
+- User interactions.
+- Callback execution.
+- Relevant visual states.
+- Behavior with different content lengths.
+
+Widgetbook is intended for visual inspection, while Flutter widget tests provide automated verification of component behavior.
+
+## 14. UI Development Workflow
+
+The recommended workflow is:
+
+1. Define the component's responsibility.
+2. Identify its visual and interaction requirements.
+3. Implement the component using the application theme.
+4. Create a Widgetbook use case when independent visual inspection is useful.
+5. Inspect the component across relevant viewport sizes.
+6. Add widget tests for important behavior.
+7. Integrate the component into its feature.
+8. Run Flutter analysis and relevant tests.
+
+## 15. Future Design Considerations
+
+As MedChat develops, the design system may expand to include:
+
+- A more comprehensive semantic color system.
+- Light and dark theme refinements.
+- Standardized spacing and radius tokens.
+- Shared form components.
+- Healthcare-specific cards and selectors.
+- Loading and streaming response indicators.
+- Empty-state and error-state patterns.
+- Accessibility improvements.
+- Consistent A2UI component styling.
+
+These are potential improvements, not all currently implemented features.
+
+---
+
+For the technical structure, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+For the overall product direction, see [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md).

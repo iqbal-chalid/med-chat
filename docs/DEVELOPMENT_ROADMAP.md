@@ -1,75 +1,278 @@
-# Development Roadmap
+# MedChat — Development Roadmap
 
-This roadmap records the intended development sequence. Update the status as work is completed; planned items are not implemented functionality.
+## Overview
 
-## Phase 1 — Foundation and UI development tooling
+This roadmap describes the planned development stages of MedChat, from the initial Flutter foundation to a functional AI-powered healthcare assistant.
 
-**Current phase — foundation and Widgetbook setup are in place; reusable component catalog is next.**
+Development follows an incremental approach. Each milestone should establish a working foundation before introducing additional complexity.
+
+## Milestone 1 — Project Foundation
+
+<badge color="success">Completed</badge>
+
+Establish the Flutter application structure, navigation, theme, and development environment.
+
+### Tasks
 
 - [x] Initialize Flutter project.
+- [x] Configure application structure.
 - [x] Configure GoRouter.
-- [x] Create ChatPage.
-- [x] Create shared AppColors and AppTheme.
-- [x] Add `shadcn_flutter`.
-- [x] Add `shadcn_flutter_material`.
-- [x] Create UI Playground for component exploration.
-- [x] Verify navigation from ChatPage to `/playground`.
-- [x] Create a separate Flutter project for Widgetbook under `widgetbook/`.
-- [x] Add the main MedChat project as a local Widgetbook dependency.
-- [x] Configure Widgetbook device viewport previews with `ViewportAddon`.
-- [x] Configure Widgetbook Material theme preview using `AppTheme.light` and `MaterialThemeAddon`.
-- [x] Run `flutter analyze` in Widgetbook successfully.
-- [ ] Build the first reusable MedChat component catalog (buttons, text fields, cards, etc.).
-- [ ] Add Widgetbook use cases for component variants, states, and responsive behavior.
-- [ ] Integrate the shadcn theme configuration into Widgetbook use cases.
-- [ ] Finalize the web URL strategy decision.
-- [ ] Clean up temporary playground navigation when appropriate.
-- [ ] Establish initial tests and project conventions.
+- [x] Create application theme and color definitions.
+- [x] Add UI Playground route.
+- [x] Add initial UI component dependencies.
+- [x] Verify application runs successfully.
 
-## Phase 2 — AI integration
+## Milestone 2 — Widgetbook and UI Development Environment
 
-- [ ] Define the chat message and conversation data models.
-- [ ] Define an AI service interface independent of a specific model.
-- [ ] Evaluate Gemma 4 and suitable smaller on-device models for the target devices.
-- [ ] Implement a basic local inference experiment.
-- [ ] Handle loading, errors, cancellation, and conversation state.
-- [ ] Keep model output separate from business operations.
+<badge color="success">Completed</badge>
 
-## Phase 3 — GenUI
+Create a separate environment for developing and visually inspecting reusable UI components.
 
-- [ ] Define a constrained, versioned UI-description format.
-- [ ] Define the supported component catalog.
-- [ ] Implement a renderer for supported components.
-- [ ] Validate model-produced UI descriptions before rendering.
-- [ ] Connect UI actions to application callbacks/use cases.
-- [ ] Add tests for valid, invalid, and unsupported UI descriptions.
+### Tasks
 
-## Phase 4 — Healthcare workflows
+- [x] Create separate Widgetbook Flutter application.
+- [x] Configure MedChat as a local path dependency.
+- [x] Configure viewport addon.
+- [x] Configure Material theme addon.
+- [x] Create initial component demonstrations.
+- [x] Configure manual Widgetbook registration.
+- [x] Verify Widgetbook using Flutter analysis.
 
-Use simulated data initially.
+## Milestone 3 — Local Infrastructure
 
-- [ ] Define doctor and specialty domain models.
+<badge color="success">Completed</badge>
+
+Establish the local persistence foundation and application preference management.
+
+### Tasks
+
+- [x] Add Drift database dependency.
+- [x] Create AppDatabase.
+- [x] Create Conversations table.
+- [x] Create Messages table.
+- [x] Configure conversation-message relationship.
+- [x] Configure cascade deletion.
+- [x] Generate Drift database code.
+- [x] Add database tests.
+- [x] Create SharedPreferences service.
+- [x] Add preferences service tests.
+
+### Notes
+
+The database foundation is implemented and tested. ChatCubit is not yet connected to Drift.
+
+## Milestone 4 — A2UI Integration
+
+<badge color="success">Completed</badge>
+
+Explore A2UI as the foundation for rendering structured interactive UI in conversations.
+
+### Tasks
+
+- [x] Add a2ui_core dependency.
+- [x] Add a2ui_flutter dependency.
+- [x] Integrate MessageProcessor.
+- [x] Integrate basicCatalog().
+- [x] Integrate A2uiSurface.
+- [x] Create A2UI smoke test.
+- [x] Implement native DoctorCard component.
+- [x] Add DoctorCard widget tests.
+- [x] Create A2UI Text demonstration.
+- [x] Create A2UI Button demonstration.
+- [x] Create A2UI Card demonstration.
+- [x] Add DoctorCard to Widgetbook.
+
+### Notes
+
+A2UI integration and component demonstrations are working. The complete AI-to-A2UI workflow is not yet implemented.
+
+## Milestone 5 — Chat UI and State Management
+
+<badge color="success">Completed</badge>
+
+Build the initial conversational interface and introduce Cubit-based state management.
+
+### Tasks
+
+- [x] Create ChatMessage model.
+- [x] Implement ChatAppBar.
+- [x] Implement MessageBubble.
+- [x] Implement MessageList.
+- [x] Implement MessageInput.
+- [x] Create initial ChatPage.
+- [x] Support sending user messages.
+- [x] Support starting a new chat.
+- [x] Add ChatState.
+- [x] Add ChatCubit.
+- [x] Connect ChatPage to ChatCubit.
+- [x] Add ChatCubit unit tests.
+- [x] Verify chat interactions in the running application.
+
+### Notes
+
+The current chat implementation manages messages in memory.
+
+Assistant messages are currently sample data. Actual AI responses and conversation persistence are not implemented.
+
+## Milestone 6 — Chat Data Layer
+
+<badge color="warning">Next</badge>
+
+Connect the chat state management layer to the existing Drift database.
+
+### Tasks
+
+- [ ] Define ChatRepository.
+- [ ] Implement Drift-backed chat data access.
+- [ ] Integrate ChatRepository with ChatCubit.
+- [ ] Create conversations.
+- [ ] Save user messages.
+- [ ] Load conversation messages.
+- [ ] Implement conversation history.
+- [ ] Update conversation timestamps.
+- [ ] Support clearing or deleting conversations.
+- [ ] Add repository tests.
+- [ ] Add Cubit tests for asynchronous data operations.
+
+### Expected architecture
+
+```text id="f85ykr"
+ChatPage
+   |
+   v
+ChatCubit
+   |
+   v
+ChatRepository
+   |
+   v
+AppDatabase (Drift)
+```
+
+## Milestone 7 — AI Integration
+
+<badge color="info">Planned</badge>
+
+Introduce an AI service for generating assistant responses.
+
+### Tasks
+
+- [ ] Define AI service abstraction.
+- [ ] Evaluate local and remote model options.
+- [ ] Explore Gemma and on-device inference.
+- [ ] Implement conversation context management.
+- [ ] Send user messages to the AI service.
+- [ ] Receive assistant responses.
+- [ ] Display assistant responses in Chat UI.
+- [ ] Handle loading and error states.
+- [ ] Support streaming responses if appropriate.
+- [ ] Add AI service tests.
+
+### Notes
+
+The AI service should remain independent of the chat UI and healthcare business logic.
+
+## Milestone 8 — Dynamic UI with A2UI
+
+<badge color="info">Planned</badge>
+
+Connect AI-generated structured responses to the A2UI rendering system.
+
+### Tasks
+
+- [ ] Define the AI-to-A2UI response contract.
+- [ ] Integrate structured A2UI responses into chat messages.
+- [ ] Render A2UI surfaces inside the conversation.
+- [ ] Support interactive component actions.
+- [ ] Handle component events and responses.
+- [ ] Add reusable healthcare components.
+- [ ] Test dynamic UI rendering and interactions.
+
+### Potential components
+
+- DoctorCard.
+- AppointmentCard.
+- AvailabilitySelector.
+- AppointmentConfirmation.
+- PatientInformationCard.
+
+These components are examples of possible future functionality.
+
+## Milestone 9 — Healthcare Workflows
+
+<badge color="info">Planned</badge>
+
+Introduce healthcare-specific functionality independently of AI conversation management.
+
+### Tasks
+
+- [ ] Define doctor data models.
 - [ ] Implement doctor discovery.
-- [ ] Display doctor details.
-- [ ] Define appointment and availability models.
-- [ ] Implement appointment selection and booking simulation.
-- [ ] Implement appointment viewing and management.
-- [ ] Add a basic patient profile experience.
-- [ ] Validate all workflow actions in application/domain logic rather than relying on AI output.
+- [ ] Implement doctor details.
+- [ ] Define appointment data models.
+- [ ] Implement appointment availability.
+- [ ] Implement appointment booking.
+- [ ] Implement appointment management.
+- [ ] Implement patient profile.
+- [ ] Add relevant business logic and tests.
 
-## Phase 5 — Refinement
+Initial implementations may use simulated data.
 
-- [ ] Improve responsive layouts and accessibility.
-- [ ] Add empty, loading, and error states.
-- [ ] Add unit and widget tests.
-- [ ] Review privacy and security assumptions.
-- [ ] Review healthcare safety messaging.
-- [ ] Evaluate performance and model suitability.
-- [ ] Prepare a demo flow and screenshots.
+## Milestone 10 — Backend Integration
 
-## Development notes
+<badge color="info">Planned</badge>
 
-- Prefer incremental implementation and test each step before adding another layer.
-- Use mock data until real persistence or backend integration is justified.
-- Do not describe a planned feature as complete in the README.
-- Keep this roadmap updated when scope or priorities change.
+Introduce backend services when the prototype requires remote data, authentication, or multi-device synchronization.
+
+### Tasks
+
+- [ ] Define backend API contracts.
+- [ ] Implement authentication.
+- [ ] Integrate remote data sources.
+- [ ] Synchronize local and remote conversations where appropriate.
+- [ ] Integrate doctor and appointment services.
+- [ ] Design secure patient data handling.
+- [ ] Implement error handling and network resilience.
+
+## Milestone 11 — Quality and Production Readiness
+
+<badge color="info">Planned</badge>
+
+Prepare the application for broader testing and potential production use.
+
+### Tasks
+
+- [ ] Review application architecture.
+- [ ] Expand unit and widget test coverage.
+- [ ] Add integration tests for important workflows.
+- [ ] Review performance.
+- [ ] Review accessibility.
+- [ ] Review application security and privacy.
+- [ ] Add logging and error reporting.
+- [ ] Prepare release configuration.
+- [ ] Test on supported Android and iOS devices.
+
+## Development Principles
+
+The following principles guide the implementation:
+
+1. Work incrementally and maintain a working application.
+2. Complete and verify foundational work before introducing additional complexity.
+3. Keep UI, state management, and data access responsibilities separate.
+4. Prefer Cubit for straightforward feature state management.
+5. Use Drift for structured local persistence.
+6. Keep AI integration independent of healthcare business rules.
+7. Use Widgetbook for visual inspection of reusable components.
+8. Write tests for meaningful behavior and business logic.
+9. Avoid introducing architectural abstractions before they provide practical value.
+10. Treat healthcare information as sensitive.
+
+---
+
+## Current Development Position
+
+The project has completed its initial foundation, local infrastructure, A2UI exploration, and first Chat UI implementation.
+
+**The next milestone is Milestone 6 — Chat Data Layer.**
+
+The immediate objective is to connect ChatCubit to the existing Drift database through a ChatRepository, enabling conversations and messages to persist locally before implementing AI integration.
