@@ -1,0 +1,14 @@
+{
+    "output": "backups",
+    "archive_name": "med-chat-docs",
+    "include": [
+        "docs/"
+    ],
+    "exclude": [
+        "__pycache__/",
+        "*.pyc",
+        ".venv/",
+        ".git/",
+        ".dart_tool/"
+    ]
+}

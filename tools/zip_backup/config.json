@@ -1,0 +1,20 @@
+{
+    "output": "backups",
+    "archive_name": "med-chat",
+    "include": [
+        ".gitignore",
+        "README.md",
+        "docs/",
+        "med_chat/lib/",
+        "med_chat/pubspec.yaml",
+        "med_chat/widgetbook/lib/",
+        "med_chat/widgetbook/pubspec.yaml"
+    ],
+    "exclude": [
+        "__pycache__/",
+        "*.pyc",
+        ".venv/",
+        ".git/",
+        ".dart_tool/"
+    ]
+}
