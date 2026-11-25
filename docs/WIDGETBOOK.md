@@ -137,11 +137,7 @@ This helps identify layout problems and responsive behavior.
 
 Provides MedChat's Material theme for component previews.
 
-The current configuration uses:
-
-```dart
-AppTheme.light
-```
+The current configuration uses `AppTheme.light` from the main application.
 
 This allows components to be inspected using the application's Material `ThemeData`.
 
@@ -327,3 +323,8 @@ These improvements will be introduced as the component library and application r
 For application design conventions, see [UI_GUIDELINES.md](UI_GUIDELINES.md).
 
 For technical architecture, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+
+## 13. Current Project Verification
+
+Widgetbook remains a separate visual development application. The main application verification reported on 25 November 2026 (`flutter analyze` and 16 passing tests) should not be interpreted as a separate Widgetbook test result.

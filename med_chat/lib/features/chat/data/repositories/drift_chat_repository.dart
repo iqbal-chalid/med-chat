@@ -1,0 +1,143 @@
+import 'package:drift/drift.dart';
+
+import '../../../../core/database/app_database.dart';
+import '../../domain/repositories/chat_repository.dart';
+import '../../models/chat_message.dart';
+
+class DriftChatRepository implements ChatRepository {
+  DriftChatRepository(this._database);
+
+  final AppDatabase _database;
+
+  @override
+  Future<List<ConversationSummary>> getConversations(String userId) async {
+    final query = _database.select(_database.conversations)
+      ..where((table) => table.userId.equals(userId))
+      ..orderBy([(table) => OrderingTerm.desc(table.updatedAt)]);
+
+    final rows = await query.get();
+
+    return rows
+        .map(
+          (row) => ConversationSummary(
+            id: row.id,
+            title: row.title,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<int> createConversation({
+    required String userId,
+    String title = 'New conversation',
+  }) {
+    return _database
+        .into(_database.conversations)
+        .insert(
+          ConversationsCompanion.insert(
+            userId: Value(userId),
+            title: Value(title),
+          ),
+        );
+  }
+
+  @override
+  Future<List<ChatMessage>> getMessages(int conversationId) async {
+    final query = _database.select(_database.messages)
+      ..where((table) => table.conversationId.equals(conversationId))
+      ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]);
+
+    final rows = await query.get();
+
+    return rows.map((row) {
+      return ChatMessage(
+        id: row.id.toString(),
+        sender: row.role == 'user'
+            ? MessageSender.user
+            : MessageSender.assistant,
+        content: row.content,
+        createdAt: row.createdAt,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> addMessage({
+    required int conversationId,
+    required ChatMessage message,
+  }) async {
+    await _database
+        .into(_database.messages)
+        .insert(
+          MessagesCompanion.insert(
+            conversationId: conversationId,
+            role: message.sender == MessageSender.user ? 'user' : 'assistant',
+            content: message.content,
+            createdAt: Value(message.createdAt),
+          ),
+        );
+
+    await (_database.update(_database.conversations)
+          ..where((table) => table.id.equals(conversationId)))
+        .write(ConversationsCompanion(updatedAt: Value(DateTime.now())));
+  }
+
+  @override
+  Future<void> deleteConversation(int conversationId) async {
+    await (_database.delete(
+      _database.conversations,
+    )..where((table) => table.id.equals(conversationId))).go();
+  }
+
+  @override
+  Future<void> deleteAllConversations(String userId) async {
+    await (_database.delete(
+      _database.conversations,
+    )..where((table) => table.userId.equals(userId))).go();
+  }
+
+  @override
+  Future<void> resetDemoData(String userId) async {
+    await _database.transaction(() async {
+      await deleteAllConversations(userId);
+
+      final conversationId = await createConversation(
+        userId: userId,
+        title: 'Welcome to MedChat',
+      );
+
+      final now = DateTime.now();
+
+      final sampleMessages = [
+        ChatMessage(
+          id: '1',
+          sender: MessageSender.assistant,
+          content:
+              "Hello! I'm your MedChat assistant. How can I help you today?",
+          createdAt: now.subtract(const Duration(minutes: 3)),
+        ),
+        ChatMessage(
+          id: '2',
+          sender: MessageSender.user,
+          content: "I've been having a headache since yesterday.",
+          createdAt: now.subtract(const Duration(minutes: 2)),
+        ),
+        ChatMessage(
+          id: '3',
+          sender: MessageSender.assistant,
+          content:
+              'I\'m sorry to hear that. Could you tell me where the headache '
+              'is located and how severe it feels?',
+          createdAt: now.subtract(const Duration(minutes: 1)),
+        ),
+      ];
+
+      for (final message in sampleMessages) {
+        await addMessage(conversationId: conversationId, message: message);
+      }
+    });
+  }
+}

@@ -2,282 +2,266 @@
 
 ## 1. Overview
 
-MedChat follows a feature-first Flutter architecture with a separation of responsibilities between the application, core infrastructure, and individual features.
+MedChat uses a feature-first Flutter structure with separation between application composition, shared infrastructure, and feature-specific code.
 
-The architecture aims to:
+The current architecture separates:
+- Presentation widgets and pages.
+- Cubit-based feature state management.
+- Domain-facing repository contracts.
+- Data implementations backed by local storage.
 
-- Keep UI code separate from business logic.
-- Make application features independently maintainable.
-- Support local persistence and future backend integration.
-- Allow AI-generated interactive UI through A2UI.
-- Keep healthcare business logic independent of AI conversation logic.
-
-The architecture will evolve as the application grows. Not every feature needs to implement all architectural layers from the beginning.
+The architecture is intentionally incremental. Additional layers such as use cases, remote data sources, or dependency injection should be introduced when they solve a concrete problem.
 
 ## 2. Technology Stack
 
-| Technology        | Responsibility                              |
-| ----------------- | ------------------------------------------- |
-| Flutter / Dart    | Application UI and client                   |
-| Material 3        | Application design foundation               |
-| GoRouter          | Navigation and routing                      |
-| flutter_bloc      | State management using Cubit                |
-| Drift             | Local SQLite database                       |
-| SharedPreferences | Lightweight application preferences         |
-| A2UI              | Structured interactive UI rendering         |
-| Widgetbook        | Component development and visual inspection |
+| Technology | Responsibility |
+|---|---|
+| Flutter / Dart | Application UI and client |
+| Material 3 | UI foundation and theming |
+| GoRouter | Navigation |
+| `flutter_bloc` / Cubit | Feature state management |
+| Drift | Local relational database |
+| SharedPreferences | Lightweight local session and preference storage |
+| A2UI | Structured interactive UI exploration |
+| Widgetbook | Component development and visual inspection |
 
-## 3. High-Level Architecture
-
-The application is organized into three main areas:
+## 3. High-Level Structure
 
 ```text
 lib/
 ├── app/
 ├── core/
 └── features/
+    ├── auth/
+    ├── chat/
+    └── playground/
 ```
 
-### app/
+### `app/`
 
-Contains application-level configuration and composition.
-
-Responsibilities include:
-
-- Application entry point and root widget.
+Application-level composition:
+- Root application widget.
 - Route configuration.
-- Dependency injection and application-wide setup.
+- Application-wide providers and setup.
 
-### core/
+### `core/`
 
-Contains shared infrastructure and functionality used across multiple features.
+Shared infrastructure:
+- Theme and colors.
+- Drift database and tables.
+- Preferences and storage utilities.
+- A2UI integration and shared components.
 
-Examples:
+### `features/`
 
-- Theme and application colors.
-- Local database.
-- Application preferences.
-- A2UI integration.
-- Shared utilities and reusable components.
+Feature-specific models, repositories, state management, and UI:
+- `auth`: demo authentication and session lifecycle.
+- `chat`: conversations, messages, local persistence, and chat UI.
+- `playground`: UI experimentation.
 
-### features/
+Doctors and appointments are future feature areas.
 
-Contains application-specific functionality organized by feature.
+## 4. Authentication
 
-Current and planned features include:
-
-- Chat
-- Doctors
-- Appointments
-- Patient profile
-
-Each feature should own its relevant models, state management, UI, and business logic.
-
-## 4. Current Project Structure
-
-The following represents the current implemented structure at a high level:
+Authentication is organized under `features/auth/`.
 
 ```text
-lib/
-├── app/
-│   ├── app.dart
-│   ├── router.dart
-│   └── di/
-│
-├── core/
-│   ├── a2ui/
-│   │   └── components/
-│   │       └── doctor_card/
-│   ├── database/
-│   │   ├── app_database.dart
-│   │   └── tables/
-│   │       ├── conversations.dart
-│   │       └── messages.dart
-│   ├── storage/
-│   │   └── preferences_service.dart
-│   └── theme/
-│
-└── features/
-    └── chat/
-        ├── models/
-        │   └── chat_message.dart
-        └── presentation/
-            ├── cubit/
-            │   ├── chat_cubit.dart
-            │   └── chat_state.dart
-            ├── pages/
-            │   └── chat_page.dart
-            └── widgets/
-                ├── chat_app_bar.dart
-                ├── message_bubble.dart
-                ├── message_input.dart
-                └── message_list.dart
+features/auth/
+├── data/
+│   ├── datasources/
+│   │   └── auth_session_storage.dart
+│   └── repositories/
+│       └── demo_auth_repository.dart
+├── domain/
+│   ├── models/
+│   │   └── app_user.dart
+│   └── repositories/
+│       └── auth_repository.dart
+└── presentation/
+    ├── cubit/
+    │   ├── auth_cubit.dart
+    │   └── auth_state.dart
+    └── pages/
+        └── login_page.dart
 ```
 
-This is a representative structure, not an exhaustive listing of every project file.
+### 4.1 Domain model
 
-## 5. State Management
+`AppUser` currently contains:
+- `id`
+- `username`
+- `authMode`
 
-The application uses `flutter_bloc`, with Cubit as the preferred state management approach.
+`AuthMode` distinguishes `demo` and `account`. This distinction is used by the application to select the appropriate behavior and to identify demo-only UI actions.
 
-Cubit provides a simple way to manage feature state without requiring event classes.
+### 4.2 Repository contract
 
-### 5.1 Cubit responsibilities
+`AuthRepository` defines:
+- `signIn(...)`
+- `restoreSession()`
+- `signOut()`
 
-A Cubit:
+`DemoAuthRepository` is the implemented repository. It accepts the demo credentials `demo` / `demo`, returns the stable local user ID `demo-user-001`, and stores the session through `AuthSessionStorage`.
 
-- Holds and exposes the current feature state.
-- Provides methods for user actions.
-- Applies business logic.
-- Emits new states when data changes.
+The Account mode is not connected to a remote repository. `AuthRepository` is an abstraction that can support a future remote implementation; it does not mean remote authentication already exists.
 
-Widgets should display state and forward user interactions to the Cubit rather than directly managing feature data.
+### 4.3 Session storage and lifecycle
 
-### 5.2 Chat example
+`AuthSessionStorage` uses SharedPreferences to store the user ID, username, and auth mode. At application startup, `AuthCubit.restoreSession()` asks the repository to restore a session. The root app listens to authentication state and navigates to the chat or login route.
 
-The current chat architecture follows this structure:
+Logout calls the repository's `signOut()` and clears the stored session. Local conversations are not deleted by logout.
+
+**Security limitation:** SharedPreferences session data is a local prototype mechanism, not secure credential or token storage. A production remote-auth implementation must use an appropriate secure session strategy and server-side authorization.
+
+## 5. Chat Feature Architecture
+
+The chat feature is organized around a repository contract and a Cubit:
 
 ```text
 ChatPage
    |
    v
-ChatCubit
-   |
-   v
-ChatState
-   |
-   v
-Chat UI
-```
-
-`ChatCubit` manages chat messages and provides operations such as:
-
-- `addUserMessage()`
-- `newChat()`
-
-`ChatState` contains the current message list.
-
-The UI uses:
-
-- `BlocProvider` to provide the Cubit.
-- `BlocBuilder` or `BlocConsumer` to react to state changes.
-- `BlocListener` functionality when side effects are needed.
-
-The current implementation uses in-memory state. Chat persistence has not yet been connected to Drift.
-
-## 6. Data Persistence
-
-MedChat uses Drift for structured local data and SharedPreferences for lightweight application settings.
-
-### 6.1 Drift database
-
-The database foundation is located in:
-
-```text
-core/database/
-├── app_database.dart
-└── tables/
-    ├── conversations.dart
-    └── messages.dart
-```
-
-Two tables are currently defined:
-
-**Conversations**
-
-Stores conversation information, including:
-
-- Conversation ID.
-- Title.
-- Creation timestamp.
-- Last update timestamp.
-
-**Messages**
-
-Stores individual conversation messages, including:
-
-- Message ID.
-- Conversation ID.
-- Role.
-- Content.
-- Creation timestamp.
-- Message status.
-
-Relationship:
-
-```text
-Conversations
-     |
-     | 1-to-many
-     |
-     v
-  Messages
-```
-
-Messages reference their parent conversation through a foreign key. Deleting a conversation cascades to its messages.
-
-The database foundation and basic database operations have been implemented and tested.
-
-### 6.2 SharedPreferences
-
-`PreferencesService` handles lightweight application preferences.
-
-Current preferences include:
-
-- Theme mode.
-- Onboarding completion.
-- Language code.
-
-SharedPreferences should not be used for structured relational data such as conversations and messages.
-
-### 6.3 Planned repository layer
-
-The next step is to introduce a repository between ChatCubit and the database.
-
-The intended data flow is:
-
-```text
-ChatPage
-   |
-   v
-ChatCubit
+ChatCubit <----> ChatState
    |
    v
 ChatRepository
    |
    v
+DriftChatRepository
+   |
+   v
 AppDatabase (Drift)
 ```
 
-Responsibilities:
+### 5.1 Chat model
 
-- ChatPage: display chat data and forward user interactions.
-- ChatCubit: manage chat state and coordinate operations.
-- ChatRepository: provide an abstraction for chat data access.
-- AppDatabase: persist structured data locally.
+`ChatMessage` represents a message with:
+- ID.
+- Sender (`user` or `assistant`).
+- Content.
+- Creation timestamp.
 
-This repository layer is planned and is not yet implemented.
+`ConversationSummary` represents a conversation with its ID, title, creation time, and last-updated time.
 
-## 7. A2UI Integration
+### 5.2 Repository contract
 
-MedChat explores A2UI (Agent-to-User Interface) to support structured interactive UI generated from conversational context.
+`ChatRepository` defines operations to:
+- Get conversations for a user.
+- Create a conversation.
+- Get messages for a conversation.
+- Add a message.
+- Delete a conversation.
+- Delete all conversations for a user.
+- Reset demo data.
 
-A2UI provides a way to describe UI components as structured data rather than requiring the AI to generate arbitrary Flutter code.
+The contract keeps `ChatCubit` independent of Drift-specific query details.
 
-The current integration includes:
+### 5.3 Drift implementation
 
-- `a2ui_core`.
-- `a2ui_flutter`.
-- A2UI message processing using `MessageProcessor`.
-- The standard `basicCatalog()`.
-- `A2uiSurface` for rendering.
-- A custom native Flutter `DoctorCard` component.
+`DriftChatRepository` implements `ChatRepository` using `AppDatabase`.
 
-A2UI examples are available in the separate Widgetbook application.
+Its current behavior includes:
+- Filtering conversations by `userId`.
+- Sorting conversations by `updatedAt` descending.
+- Loading messages in chronological order.
+- Persisting a message and updating its conversation timestamp.
+- Deleting a conversation (with child-message cascade behavior configured in the database).
+- Deleting conversations scoped to a user.
+- Recreating a seeded demo conversation and sample messages inside a database transaction.
 
-### 7.1 Intended architecture
+### 5.4 ChatCubit behavior
 
-The future integration is expected to follow this general flow:
+`ChatCubit` coordinates chat state and repository operations.
+
+Current operations include:
+- `initialize()`: load the user's conversations; seed demo data when the demo user has no conversations; create an empty conversation for a user with no existing conversations; otherwise open the most recently updated conversation.
+- `addUserMessage()`: trim input, persist a non-empty user message, and reload messages and conversation summaries.
+- `newChat()`: create and activate a new empty conversation.
+- `resetDemoData()`: allow reset only for a demo user, recreate demo sample data, and reload the active conversation.
+
+The chat UI displays loading and error states and exposes reset only for demo users.
+
+The current chat implementation does not call an AI service. Persisted assistant messages in the initial demo conversation are seeded sample content.
+
+## 6. Local Data Persistence
+
+MedChat uses Drift for structured data and SharedPreferences for lightweight local values.
+
+### 6.1 Database schema
+
+The database is defined in `core/database/app_database.dart`.
+
+Current schema version: **2**.
+
+Tables:
+
+**Conversations**
+- `id`: auto-incrementing integer primary key.
+- `userId`: conversation owner identifier; defaults to `demo-user-001` for existing/default demo data.
+- `title`: conversation title.
+- `createdAt`: creation timestamp.
+- `updatedAt`: last-updated timestamp.
+
+**Messages**
+- `id`: auto-incrementing integer primary key.
+- `conversationId`: foreign key to Conversations.
+- `role`: message role.
+- `content`: message content.
+- `createdAt`: creation timestamp.
+- `status`: message status, defaulting to `sent`.
+
+Messages reference their parent conversation. The foreign key is configured with cascade deletion, and foreign-key enforcement is enabled before the database is opened.
+
+### 6.2 Migration
+
+Schema version 2 adds `userId` to Conversations. The migration adds the column when upgrading from a schema version earlier than 2. The column's default value assigns existing rows to the demo user ID.
+
+Future schema changes must update the schema version and migration strategy, then regenerate Drift code as required.
+
+### 6.3 User scoping
+
+The repository filters conversation reads and bulk deletes by `userId`. The current demo uses `demo-user-001`.
+
+This is local data organization, not a complete security boundary. A future remote backend must derive the authenticated user from the server-side session and authorize every conversation and message operation. It must not trust a client-provided user ID as proof of ownership.
+
+### 6.4 Web configuration
+
+`AppDatabase` configures Drift Web with:
+- `sqlite3.wasm`
+- `drift_worker.js`
+
+The configured paths must match the actual web assets served by the Flutter Web application. A mismatch can cause the browser to receive fallback HTML instead of the expected worker or WASM asset.
+
+## 7. Application Composition and Navigation
+
+`MedChatApp` receives an initialized `SharedPreferences` instance from `main()`.
+
+The root application:
+- Creates the shared `AppDatabase` provider.
+- Creates and provides `AuthCubit`.
+- Restores the session after the authentication listener is mounted.
+- Uses `BlocListener` to navigate to `chat` when authenticated and `login` when unauthenticated.
+- Configures `MaterialApp.router` with `appRouter`.
+
+Current routes:
+- `/` — LoginPage.
+- `/chat` — ChatPage.
+- `/playground` — UiPlaygroundPage.
+
+`ChatPage` obtains the authenticated user from `AuthCubit`, creates a `DriftChatRepository` using the shared database, and constructs a `ChatCubit` with the user's ID and demo-mode flag.
+
+## 8. A2UI Integration
+
+The current A2UI exploration includes:
+- `a2ui_core` and `a2ui_flutter`.
+- `MessageProcessor`.
+- `basicCatalog()`.
+- `A2uiSurface`.
+- A custom native Flutter `DoctorCard`.
+
+Widgetbook contains demonstrations for A2UI Text, Button, and Card, plus the native DoctorCard.
+
+The intended future flow is:
 
 ```text
 User
@@ -304,114 +288,55 @@ A2UI Surface
 Interactive Flutter UI
 ```
 
-The complete AI-to-A2UI workflow is not yet implemented.
+The complete AI-to-A2UI workflow is not currently connected to live chat messages.
 
-### 7.2 Component catalog
+## 9. Widgetbook
 
-The component catalog provides the available UI components that can be rendered through A2UI.
+Widgetbook is a separate Flutter application under `med_chat/widgetbook/`. It uses the main application as a local path dependency and manually registers folders, components, and use cases.
 
-MedChat can use standard A2UI components and extend the catalog with custom components when needed.
+Current use cases include A2UI Text, Button, Card, and native DoctorCard. The configured addons include viewport presets and the Material theme.
 
-Custom components should be implemented as reusable Flutter widgets where appropriate.
+See [WIDGETBOOK.md](WIDGETBOOK.md) for setup and usage.
 
-`DoctorCard` is an example of a custom native Flutter component.
+## 10. Testing Strategy and Current Verification
 
-## 8. Widgetbook
+Use automated tests to verify meaningful behavior at the appropriate layer:
+- Unit tests for Cubit and repository behavior.
+- Database tests for persistence and relationships.
+- Widget tests for rendering and interactions.
+- Integration tests for end-to-end workflows as they are introduced.
 
-Widgetbook is maintained as a separate Flutter application under:
+On 25 November 2026, the developer reported:
+- `flutter analyze`: no issues found.
+- `flutter test`: all 16 tests passed.
 
-```text
-widgetbook/
-```
+The uploaded project archive did not include a `test/` directory, so this document records the reported verification result rather than listing individual test files or test cases.
 
-It uses the main MedChat project as a local path dependency.
+## 11. Future Architectural Considerations
 
-Its purpose is to provide an isolated environment for developing, previewing, and inspecting UI components.
+Potential next steps include:
+- A remote authentication repository.
+- API client and remote data sources.
+- Secure token/session handling.
+- Backend authorization and user-scoped API endpoints.
+- Local/remote synchronization strategy.
+- AI service abstraction and response streaming.
+- A2UI message integration in the chat timeline.
+- Doctor and appointment repositories and workflows.
 
-Current demos include:
+These are future directions. The current implementation should remain understandable and working while each capability is introduced incrementally.
 
-- A2UI Text.
-- A2UI Button.
-- A2UI Card.
-- Native DoctorCard.
+## 12. Architectural Principles
 
-Widgetbook uses manual registration of folders, components, and use cases in its `main.dart`.
-
-It also includes viewport and Material theme addons for visual inspection across different screen sizes.
-
-Widgetbook is a development tool and is not part of the production application runtime.
-
-See [WIDGETBOOK.md](WIDGETBOOK.md) for setup and usage instructions.
-
-## 9. Testing Strategy
-
-Testing is organized around the responsibilities of each layer.
-
-### Unit tests
-
-Test individual classes and business logic independently.
-
-Examples:
-
-- ChatCubit state transitions.
-- Database operations.
-- Preferences service behavior.
-
-### Widget tests
-
-Test individual Flutter widgets and their interactions.
-
-Examples:
-
-- DoctorCard rendering.
-- Button interactions.
-- Message UI behavior.
-
-### Integration tests
-
-Future integration tests can cover complete workflows across multiple application layers.
-
-Examples:
-
-- Creating and loading conversations.
-- Sending and persisting messages.
-- Rendering interactive A2UI responses.
-
-Tests should focus on meaningful behavior rather than simply increasing test coverage numbers.
-
-## 10. Future Architectural Considerations
-
-As the project develops, the architecture may introduce:
-
-- ChatRepository and other feature repositories.
-- Data sources for local and remote data.
-- Domain entities and use cases where business complexity justifies them.
-- Dependency injection for feature services.
-- AI service abstraction.
-- Backend API integration.
-- Doctor and appointment domain models.
-- Authentication and patient data security.
-- More comprehensive A2UI integration.
-
-These are future architectural directions, not requirements to introduce every layer immediately.
-
-The guiding principle is to keep the architecture understandable and introduce additional abstractions when they provide real value.
-
-## 11. Architectural Principles
-
-The following principles guide MedChat development:
-
-1. **Feature-first organization:** Group code by application feature.
-2. **Separation of concerns:** Keep UI, state management, and data access responsibilities distinct.
-3. **Incremental architecture:** Introduce abstractions when the project needs them.
-4. **Reusable components:** Build UI components that can be independently developed and tested.
-5. **Testability:** Keep business logic independent of Flutter widget implementation where practical.
-6. **Data ownership:** Keep structured persistent data in the database rather than UI state.
-7. **AI separation:** Do not make healthcare business rules dependent on a particular AI model or provider.
-8. **Safety and privacy:** Treat healthcare-related information as sensitive and design appropriate safeguards before handling real patient data.
+1. **Feature-first organization:** group code by application capability.
+2. **Separation of concerns:** keep presentation, state, and data access distinct.
+3. **Incremental architecture:** introduce abstractions when they provide practical value.
+4. **Repository boundaries:** keep Cubits independent of storage implementation details.
+5. **Data ownership:** scope local conversation access by user and enforce ownership again on the server in a remote system.
+6. **AI separation:** keep healthcare business rules independent of a specific AI provider.
+7. **Testability:** verify meaningful behavior at each layer.
+8. **Safety and privacy:** do not use real patient data in the prototype; design safeguards before production use.
 
 ---
 
-For implementation progress, see [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
-
-For the product vision and scope, see [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md).
+For implementation progress, see [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md). For product direction, see [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md).

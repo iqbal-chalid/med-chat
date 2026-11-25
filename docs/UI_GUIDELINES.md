@@ -165,6 +165,8 @@ Current elements:
 - Application title: MedChat.
 - Subtitle: Your AI health assistant.
 - New Chat action.
+- Demo-only Reset Demo Data action.
+- Logout action.
 
 Guidelines:
 
@@ -226,6 +228,14 @@ Guidelines:
 - Prevent empty or whitespace-only messages from being sent.
 - Handle keyboard appearance without obscuring the input.
 - Provide visual feedback for disabled or loading states when implemented.
+
+### 6.5 Authentication UI
+
+The login page provides an explicit mode selector:
+- Demo: local demo authentication using the sample credentials shown in the UI.
+- Account: placeholder for future remote account authentication.
+
+The Account option is not currently connected to a backend. UI copy and interaction must not imply that remote sign-in is already available.
 
 ## 7. Reusable Components
 
@@ -371,7 +381,15 @@ The recommended workflow is:
 7. Integrate the component into its feature.
 8. Run Flutter analysis and relevant tests.
 
-## 15. Future Design Considerations
+## 15. Current Interaction Notes
+
+- The chat page displays a loading indicator while chat data is being initialized or reset.
+- Chat errors are displayed in an inline error area.
+- Reset Demo Data is shown only for demo users and requires confirmation.
+- Logout requires confirmation.
+- The reset behavior has been implemented, but the developer deferred investigation of an observed empty-chat result. Do not treat the reset UX as fully validated.
+
+## 16. Future Design Considerations
 
 As MedChat develops, the design system may expand to include:
 

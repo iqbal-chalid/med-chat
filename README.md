@@ -1,89 +1,79 @@
 # MedChat
 
-**MedChat** is an AI-powered healthcare assistant prototype built with Flutter. It aims to provide a chat-first healthcare experience, combining AI-assisted conversations with interactive healthcare components and services.
+**MedChat** is an AI-powered healthcare assistant prototype built with Flutter. It explores a chat-first healthcare experience, combining conversational AI with structured and interactive UI through A2UI (Agent-to-UI).
 
-The project explores the integration of conversational AI and dynamic UI rendering using A2UI (Agent-to-UI).
-
-## Project Goals
-
-MedChat aims to provide a unified healthcare experience through:
-
-- **AI Healthcare Assistant** — Conversational assistance for healthcare-related questions.
-- **Doctor Discovery** — Explore doctors and their professional information.
-- **Appointment Management** — Check availability and manage appointments.
-- **Interactive UI** — Display structured and interactive content within conversations.
-- **Patient Experience** — Provide a convenient interface for future healthcare services.
+The project is being developed incrementally. The current milestone establishes demo authentication, locally persisted conversations and messages, and the application foundation needed before remote backend and AI integration.
 
 ## Current Development Status
 
-The project is under active development.
-
 ### Implemented
 
-- Flutter application foundation.
-- Material 3 theme and application styling.
+- Flutter application foundation and Material 3 theme.
 - Navigation using GoRouter.
-- Chat interface with message input and message bubbles.
+- Login screen with explicit Demo and Account mode selection.
+- Demo authentication using `AuthCubit` and `DemoAuthRepository`.
+- Local demo-session persistence using SharedPreferences.
+- Logout and session restoration.
 - Chat state management using Cubit and `flutter_bloc`.
-- Local database foundation using Drift.
-- Local preferences using SharedPreferences.
-- A2UI integration using `a2ui_core` and `a2ui_flutter`.
+- Chat repository abstraction and Drift-backed implementation.
+- Local conversation and message persistence using Drift.
+- Conversation ownership field (`userId`) and user-scoped conversation queries.
+- New conversation creation and message loading.
+- Demo data initialization and reset operation.
+- Drift Web configuration using `sqlite3.wasm` and `drift_worker.js`.
+- A2UI integration and component exploration.
 - Native `DoctorCard` component.
-- Widgetbook application for component development and visual inspection.
-- A2UI demonstrations for Text, Button, and Card components.
+- Separate Widgetbook application for component development.
+- A2UI Text, Button, and Card demonstrations.
 
-### In Progress / Planned
+### Not yet implemented
 
-- Chat repository and Drift persistence integration.
-- AI model integration and real assistant responses.
-- Dynamic A2UI rendering driven by AI responses.
-- Doctor discovery and appointment workflows.
-- Patient profile and healthcare services.
-- Backend integration and authentication.
-- Production readiness and security improvements.
+- Remote account authentication. The Account option is a UI placeholder and is not connected to a backend.
+- AI response generation. The chat currently persists user messages and uses seeded sample messages; it is not yet connected to an AI service.
+- Remote conversation storage or multi-device synchronization.
+- Complete AI-driven A2UI rendering in the chat flow.
+- Doctor discovery, appointment workflows, and patient profile services.
+- Production-grade security, privacy, and healthcare compliance controls.
 
-**Important:** The current chat interface is a working UI prototype. AI response generation and persistent chat history are not yet integrated.
+**Current verification:** the developer reported that `flutter analyze` completed with no issues and `flutter test` passed all 16 tests on 25 November 2026.
 
 ## Technology Stack
 
-| Area                  | Technology           |
-| --------------------- | -------------------- |
-| Application           | Flutter, Dart        |
-| State Management      | flutter_bloc (Cubit) |
-| Navigation            | GoRouter             |
-| UI                    | Material 3           |
-| Dynamic UI            | A2UI                 |
-| Local Database        | Drift, SQLite        |
-| Local Preferences     | SharedPreferences    |
-| Component Development | Widgetbook           |
-
-AI model selection and backend technologies remain subject to future implementation decisions.
+| Area | Technology |
+|---|---|
+| Application | Flutter, Dart |
+| State management | `flutter_bloc` / Cubit |
+| Navigation | GoRouter |
+| UI | Material 3, `shadcn_flutter` |
+| Local database | Drift / SQLite |
+| Lightweight local storage | SharedPreferences |
+| Dynamic UI exploration | A2UI |
+| Component development | Widgetbook |
 
 ## Repository Structure
 
 ```text
 med-chat/
 ├── docs/
-│   ├── PROJECT_OVERVIEW.md
 │   ├── ARCHITECTURE.md
 │   ├── DEVELOPMENT_ROADMAP.md
+│   ├── PROJECT_OVERVIEW.md
 │   ├── UI_GUIDELINES.md
-│   └── WIDGETBOOK.md
-│
+│   ├── WIDGETBOOK.md
+│   └── med_chat/
+│       ├── README.md
+│       └── widgetbook/
+│           └── README.md
 ├── med_chat/
 │   ├── lib/
 │   ├── test/
-│   └── README.md
-│
-├── med_chat/widgetbook/
-│   └── README.md
-│
+│   └── widgetbook/
 └── README.md
 ```
 
 ## Getting Started
 
-The main Flutter application is located in `med_chat/`.
+Run the main application:
 
 ```bash
 cd med_chat
@@ -91,7 +81,20 @@ flutter pub get
 flutter run
 ```
 
-To run the Widgetbook application:
+Run static analysis and tests:
+
+```bash
+flutter analyze
+flutter test
+```
+
+Generate Drift code after changing database tables or schema definitions:
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Run Widgetbook:
 
 ```bash
 cd med_chat/widgetbook
@@ -99,38 +102,31 @@ flutter pub get
 flutter run
 ```
 
-See the application-specific README files for more detailed instructions.
+For Flutter Web, the application uses the Drift web assets configured in `AppDatabase`: `sqlite3.wasm` and `drift_worker.js`. Keep the configured asset names aligned with the files served from the web directory.
 
 ## Documentation
 
-The `docs/` directory contains the project's technical and development documentation.
-
-| Document                                           | Description                                                           |
-| -------------------------------------------------- | --------------------------------------------------------------------- |
-| [Project Overview](docs/PROJECT_OVERVIEW.md)       | Product vision, goals, scope, and features.                           |
-| [Architecture](docs/ARCHITECTURE.md)               | Application structure, architectural decisions, and technical design. |
-| [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) | Implementation milestones and planned development.                    |
-| [UI Guidelines](docs/UI_GUIDELINES.md)             | UI design principles, styling, and component guidelines.              |
-| [Widgetbook Guide](docs/WIDGETBOOK.md)             | Widgetbook setup, organization, and component demonstrations.         |
-
-### Application Guides
-
-- [Main Flutter Application](med_chat/README.md)
-- [Widgetbook Application](med_chat/widgetbook/README.md)
+| Document | Description |
+|---|---|
+| [Project Overview](docs/PROJECT_OVERVIEW.md) | Product vision, scope, current capabilities, and limitations. |
+| [Architecture](docs/ARCHITECTURE.md) | Feature structure, authentication, chat state, repositories, and local persistence. |
+| [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) | Completed milestones and upcoming implementation work. |
+| [UI Guidelines](docs/UI_GUIDELINES.md) | Visual design and component conventions. |
+| [Widgetbook Guide](docs/WIDGETBOOK.md) | Widgetbook setup and component catalog workflow. |
+| [Main Flutter App Guide](docs/med_chat/README.md) | Commands and implementation notes for the Flutter app. |
+| [Widgetbook App Guide](docs/med_chat/widgetbook/README.md) | Commands and use-case registration for Widgetbook. |
 
 ## Development Principles
 
-The project follows these principles:
-
-- Build incrementally and keep the architecture maintainable.
-- Separate application features from shared infrastructure.
-- Use reusable Flutter components.
-- Keep UI development independent from backend and AI integration where practical.
-- Test important business logic and application behavior.
-- Treat healthcare information responsibly.
+- Build incrementally and keep the application runnable.
+- Separate presentation, state management, and data access.
+- Prefer Cubit for straightforward feature state management.
+- Use repositories to isolate feature state from persistence details.
+- Use Drift for structured relational data and SharedPreferences for lightweight preferences.
+- Keep AI integration independent of healthcare business rules.
+- Test meaningful behavior and verify changes with analysis and tests.
+- Treat healthcare-related information as sensitive.
 
 ## Healthcare Disclaimer
 
-MedChat is a development prototype, not a medical device or a substitute for professional medical advice, diagnosis, or treatment.
-
-Any future healthcare-related functionality must be designed with appropriate safety, privacy, and security considerations.
+MedChat is a development prototype, not a medical device or a substitute for professional medical advice, diagnosis, or treatment. It must not present AI-generated information as a definitive diagnosis. Any future production implementation requires appropriate clinical safety, privacy, security, and regulatory review.

@@ -2,56 +2,51 @@
 
 This directory contains the main Flutter application for **MedChat**, an AI-powered healthcare assistant prototype.
 
-The application provides a chat-first interface designed to support future healthcare workflows, including AI-assisted conversations, doctor discovery, and appointment management.
+The current application includes demo authentication, local chat persistence using Drift, a chat UI managed with Cubit, A2UI component exploration, and a separate Widgetbook project.
 
 ## Requirements
 
-- Flutter SDK 3.47.7 or compatible
-- Dart SDK 3.13.5 or compatible
+- Flutter SDK compatible with the project's `pubspec.yaml`.
+- Dart SDK compatible with the project's `pubspec.yaml`.
+
+Check the `environment` section in `pubspec.yaml` for the exact Dart SDK constraint.
 
 ## Getting Started
 
-From this directory, run:
+From this directory:
 
 ```bash
 flutter pub get
-```
-
-Start the application:
-
-```bash
 flutter run
 ```
 
-To run on a specific device, first check available devices:
+List available devices:
 
 ```bash
 flutter devices
 ```
 
-Then specify the target:
+Run on a specific device:
 
 ```bash
 flutter run -d <device_id>
 ```
 
-## Development
+## Development Commands
 
-### Analyze the code
+Analyze the application:
 
 ```bash
 flutter analyze
 ```
 
-### Run tests
+Run automated tests:
 
 ```bash
 flutter test
 ```
 
-### Generate Drift database code
-
-When modifying Drift tables or database definitions, run:
+Regenerate Drift code after changing database tables or schema definitions:
 
 ```bash
 dart run build_runner build --delete-conflicting-outputs
@@ -59,48 +54,64 @@ dart run build_runner build --delete-conflicting-outputs
 
 ## Current Implementation
 
-The application currently includes:
+- GoRouter navigation and Material 3 application theme.
+- Login UI with Demo and Account mode selection.
+- Demo authentication through `AuthCubit` and `DemoAuthRepository`.
+- Session persistence and restoration using SharedPreferences.
+- Logout and session clearing.
+- Chat state management using `flutter_bloc` / Cubit.
+- `ChatRepository` and `DriftChatRepository`.
+- Local conversation and message storage using Drift.
+- User-scoped conversation queries.
+- New Chat and demo data reset operations.
+- A2UI integration and native DoctorCard component.
+- UI Playground.
 
-- Chat interface with message bubbles and message input.
-- Chat state management using `flutter_bloc` and Cubit.
-- Conversation and message database tables using Drift.
-- Local preferences using SharedPreferences.
-- Navigation using GoRouter.
-- Material 3 application theme.
-- A2UI integration using `a2ui_core` and `a2ui_flutter`.
-- A native DoctorCard component.
-- UI playground for component experimentation.
+## Current Limitations
 
-**Note:** Chat messages are currently managed in memory. Drift database persistence has not yet been integrated into the chat workflow. AI response generation and real healthcare services are also not implemented yet.
+- Account mode is a UI placeholder; remote authentication is not implemented.
+- The chat does not generate AI responses.
+- Remote conversation storage and synchronization are not implemented.
+- Local user ID filtering is not a production security boundary.
+- Doctor discovery, appointments, and patient profile workflows are not implemented.
+- The demo reset interaction has an observed empty-chat behavior that was deferred for later investigation.
+
+The developer reported on 25 November 2026 that `flutter analyze` found no issues and all 16 tests passed.
 
 ## Project Structure
 
 ```text
 lib/
 ├── app/
+│   ├── app.dart
+│   └── router.dart
 ├── core/
 │   ├── a2ui/
 │   ├── database/
 │   ├── storage/
 │   └── theme/
 └── features/
-    └── chat/
-        ├── models/
-        └── presentation/
-            ├── cubit/
-            ├── pages/
-            └── widgets/
+    ├── auth/
+    │   ├── data/
+    │   ├── domain/
+    │   └── presentation/
+    ├── chat/
+    │   ├── data/
+    │   ├── domain/
+    │   ├── models/
+    │   └── presentation/
+    └── playground/
 ```
 
 ## Related Documentation
 
-For more information about the project, see:
+From this directory, the project documentation is available at:
 
-- [Project Overview](../docs/PROJECT_OVERVIEW.md)
-- [Architecture](../docs/ARCHITECTURE.md)
-- [Development Roadmap](../docs/DEVELOPMENT_ROADMAP.md)
-- [UI Guidelines](../docs/UI_GUIDELINES.md)
-- [Widgetbook](../docs/WIDGETBOOK.md)
+- [Project Overview](../PROJECT_OVERVIEW.md)
+- [Architecture](../ARCHITECTURE.md)
+- [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
+- [UI Guidelines](../UI_GUIDELINES.md)
+- [Widgetbook Guide](../WIDGETBOOK.md)
 
 ## Disclaimer
 
