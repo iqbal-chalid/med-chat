@@ -1,10 +1,13 @@
-# Backup 
+# ==================================================
+# Backup
+# ==================================================
 backups/
 
+# ==================================================
 # Miscellaneous
+# ==================================================
 *.class
 *.log
-*.pyc
 *.swp
 .DS_Store
 .atom/
@@ -12,17 +15,23 @@ backups/
 .history/
 .svn/
 
+# ==================================================
 # IntelliJ / Android Studio
+# ==================================================
 .idea/
 *.iml
 *.ipr
 *.iws
 
+# ==================================================
 # VS Code
+# ==================================================
 .vscode/
 !.vscode/extensions.json
 
+# ==================================================
 # Flutter / Dart
+# ==================================================
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
@@ -31,14 +40,15 @@ backups/
 .pub/
 build/
 coverage/
-.flutter-plugins-dependencies
 
 # Generated files
 *.freezed.dart
 *.g.dart
 *.mocks.dart
 
+# ==================================================
 # Android
+# ==================================================
 android/.gradle/
 android/local.properties
 android/captures/
@@ -47,7 +57,9 @@ android/app/debug/
 android/app/profile/
 android/app/release/
 
+# ==================================================
 # iOS
+# ==================================================
 ios/Pods/
 ios/.symlinks/
 ios/Flutter/.last_build_id
@@ -55,19 +67,79 @@ ios/Flutter/Generated.xcconfig
 ios/ServiceDefinitions.json
 ios/Runner/GeneratedPluginRegistrant.*
 
+# ==================================================
 # macOS
+# ==================================================
 macos/Pods/
 
+# ==================================================
 # Linux
+# ==================================================
 linux/flutter/ephemeral/
 
+# ==================================================
 # Windows
+# ==================================================
 windows/flutter/ephemeral/
 
+# ==================================================
 # Web
+# ==================================================
 web/flutter_service_worker.js
 
+# ==================================================
+# Python
+# ==================================================
+
+# Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python packaging
+.Python
+build/
+dist/
+pip-wheel-metadata/
+*.egg-info/
+
+# Testing and coverage
+.pytest_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+
+# Type checking and linting
+.mypy_cache/
+.dmypy.json
+.ruff_cache/
+.pytype/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ==================================================
+# Django
+# ==================================================
+
+# Local database
+*.sqlite3
+*.sqlite3-journal
+
+# Generated static files
+staticfiles/
+
+# ==================================================
 # Environment / Secrets
+# ==================================================
 .env
 .env.*
 !.env.example
@@ -75,7 +147,9 @@ web/flutter_service_worker.js
 *.jks
 secrets/
 
+# ==================================================
 # Local AI models
+# ==================================================
 *.gguf
 *.task
 *.tflite
@@ -83,6 +157,8 @@ secrets/
 *.onnx
 models/
 
+# ==================================================
 # Temporary files
+# ==================================================
 *.tmp
 *.bak

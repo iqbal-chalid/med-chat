@@ -2,7 +2,7 @@
 
 This directory contains the main Flutter application for **MedChat**, an AI-powered healthcare assistant prototype.
 
-The current application includes demo authentication, local chat persistence using Drift, a chat UI managed with Cubit, A2UI component exploration, and a separate Widgetbook project.
+The current application includes demo authentication, local chat persistence using Drift, a chat UI managed with Cubit, A2UI component exploration, and a separate Widgetbook project. The repository also contains a Django REST Framework backend under `backends/django_chat/`; the Flutter app is not connected to it yet.
 
 ## Requirements
 
@@ -71,7 +71,7 @@ dart run build_runner build --delete-conflicting-outputs
 
 - Account mode is a UI placeholder; remote authentication is not implemented.
 - The chat does not generate AI responses.
-- Remote conversation storage and synchronization are not implemented.
+- Remote conversation storage and synchronization are not implemented in the Flutter app. The separate Django backend has Conversation and Message CRUD APIs, but the client does not call them yet.
 - Local user ID filtering is not a production security boundary.
 - Doctor discovery, appointments, and patient profile workflows are not implemented.
 - The demo reset interaction has an observed empty-chat behavior that was deferred for later investigation.
@@ -108,6 +108,8 @@ lib/
 From this directory, the project documentation is available at:
 
 - [Project Overview](../PROJECT_OVERVIEW.md)
+- [Backend Architecture](../backends/ARCHITECTURE.md)
+- [Django Backend Guide](../backends/django_chat/README.md)
 - [Architecture](../ARCHITECTURE.md)
 - [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
 - [UI Guidelines](../UI_GUIDELINES.md)
