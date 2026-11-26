@@ -95,23 +95,23 @@ void main() {
 }
 
 class FakeChatRepository implements ChatRepository {
-  final Map<int, List<ChatMessage>> _messages = {};
+  final Map<String, List<ChatMessage>> _messages = {};
   final List<ConversationSummary> _conversations = [];
 
   int _nextConversationId = 1;
 
   @override
   Future<List<ConversationSummary>> getConversations(String userId) async {
-    return _conversations.where((conversation) => true).toList()
+    return _conversations.toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   @override
-  Future<int> createConversation({
+  Future<String> createConversation({
     required String userId,
     String title = 'New conversation',
   }) async {
-    final id = _nextConversationId++;
+    final id = (_nextConversationId++).toString();
     final now = DateTime.now();
 
     _messages[id] = [];
@@ -124,13 +124,13 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
-  Future<List<ChatMessage>> getMessages(int conversationId) async {
+  Future<List<ChatMessage>> getMessages(String conversationId) async {
     return List.unmodifiable(_messages[conversationId] ?? []);
   }
 
   @override
   Future<void> addMessage({
-    required int conversationId,
+    required String conversationId,
     required ChatMessage message,
   }) async {
     _messages[conversationId]!.add(message);
@@ -152,10 +152,11 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
-  Future<void> deleteConversation(int conversationId) async {
+  Future<void> deleteConversation(String conversationId) async {
     _conversations.removeWhere(
       (conversation) => conversation.id == conversationId,
     );
+
     _messages.remove(conversationId);
   }
 
@@ -168,6 +169,7 @@ class FakeChatRepository implements ChatRepository {
   @override
   Future<void> resetDemoData(String userId) async {
     await deleteAllConversations(userId);
+
     await createConversation(userId: userId, title: 'Welcome to MedChat');
   }
 }

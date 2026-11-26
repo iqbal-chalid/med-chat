@@ -2,11 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/network/api_client.dart';
+
 import '../../../auth/domain/models/app_user.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+
+import '../../data/datasources/remote_chat_data_source.dart';
 import '../../data/repositories/drift_chat_repository.dart';
+import '../../data/repositories/remote_chat_repository.dart';
+import '../../domain/repositories/chat_repository.dart';
+
 import '../cubit/chat_cubit.dart';
 import '../cubit/chat_state.dart';
+
 import '../widgets/message_input.dart';
 import '../widgets/message_list.dart';
 
@@ -29,8 +37,20 @@ class _ChatPageState extends State<ChatPage> {
     final authState = context.read<AuthCubit>().state;
     final user = authState.user!;
 
-    final database = context.read<AppDatabase>();
-    final repository = DriftChatRepository(database);
+    // Select repository based on authentication mode.
+    final ChatRepository repository;
+
+    if (user.authMode == AuthMode.demo) {
+      final database = context.read<AppDatabase>();
+
+      repository = DriftChatRepository(database);
+    } else {
+      final apiClient = context.read<ApiClient>();
+
+      final remoteDataSource = RemoteChatDataSource(apiClient.dio);
+
+      repository = RemoteChatRepository(remoteDataSource);
+    }
 
     _chatCubit = ChatCubit(
       repository: repository,

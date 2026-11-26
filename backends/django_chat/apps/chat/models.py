@@ -11,7 +11,12 @@ class Conversation(models.Model):
         editable=False,
     )
 
-    external_user_id = models.CharField(max_length=255)
+    account = models.ForeignKey(
+        "accounts.Account",
+        on_delete=models.CASCADE,
+        related_name="conversations",
+        null=True,
+    )
 
     title = models.CharField(
         max_length=255,

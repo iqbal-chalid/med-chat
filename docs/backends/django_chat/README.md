@@ -1,30 +1,35 @@
 # Django Chat Backend
 
-This directory contains MedChat's first backend service, built with Django and Django REST Framework. It currently provides CRUD APIs for conversations and messages.
+This directory contains MedChat's Django REST Framework backend. The service is a modular monolith with two current Django apps:
 
-The service starts as a modular monolith. Chat functionality is organized in the `apps.chat` Django application.
+- `apps.accounts`: application Account, AuthIdentity, login, and JWT refresh.
+- `apps.chat`: Conversation and Message models and APIs.
+
+**Last updated:** 26 November 2026
 
 ## Current Status
 
 Implemented:
 - Django project configuration in `config/`.
-- Chat app in `apps/chat/`.
-- Conversation and Message models.
-- Model serializers.
-- Conversation list/create and detail APIs.
-- Nested message list/create and message detail APIs.
-- Django Admin registration for both models.
-- Manual CRUD verification using `curl`.
+- Account and AuthIdentity identity models.
+- Django built-in User authentication by email and password.
+- Identity mapping from Django User to application Account.
+- JWT login and refresh endpoints using SimpleJWT.
+- Account-scoped Conversation and Message API operations.
+- Conversation and Message UUID primary keys.
+- Django Admin registration for account/chat data as configured in the service.
+- Automated chat API/security tests.
+- Flutter integration for login and the basic conversation/message API flow, manually verified from Flutter Web.
 
-Not yet implemented:
-- Authentication and authorization.
-- Per-user query filtering and ownership checks.
-- Automated Django tests.
-- AI model integration.
-- Flutter client integration and local/remote synchronization.
+Not yet implemented or incomplete:
+- AI response generation and AI provider integration.
+- Registration and password-reset flows in the Flutter client.
+- Client-side automatic token refresh/retry and expired-session recovery.
+- Full conversation history/switch/delete/clear-all UI in Flutter.
+- Full automated end-to-end Flutter/Django tests.
 - Production deployment hardening.
 
-**Do not expose this development API publicly or use it with real patient data in its current state.**
+The local development setup intentionally retains SQLite and `DEBUG=True`. Do not expose this development service publicly or use it with real patient data.
 
 ## Project Structure
 
@@ -32,42 +37,134 @@ Not yet implemented:
 backends/django_chat/
 ├── config/                 # Django project settings and root URLs
 ├── apps/
-│   └── chat/
-│       ├── migrations/
-│       ├── admin.py
-│       ├── apps.py
-│       ├── models.py
-│       ├── serializers.py
-│       ├── urls.py
-│       └── views.py
+│   ├── accounts/           # Account, AuthIdentity, authentication API
+│   └── chat/               # Conversation and Message API
 ├── requirements/           # Python dependency files
-├── manage.py
-└── .venv/                  # Local virtual environment; do not commit
+├── .env                    # Local secrets; ignored by Git
+└── manage.py
 ```
+
+The local virtual environment and database files are development state and should not be committed.
 
 ## Development Setup
 
-Use the Python virtual environment created for this service. From this directory, activate it in Windows CMD:
+Open Windows CMD in `backends/django_chat/`, activate the backend virtual environment, and ensure dependencies are installed from the service's requirement files.
+
+Start the Django development server with:
 
 ```cmd
-.venv\Scripts\activate
+py manage.py runserver 0.0.0.0:8000
 ```
 
-Install dependencies according to the requirement file(s) in `requirements/`. The dependency filenames are intentionally not assumed here; use the files present in the repository.
+Using `0.0.0.0` allows host and Android Emulator access. Flutter Web currently calls Django at `http://127.0.0.1:8000`.
 
-Apply migrations:
+Apply migrations when required:
 
 ```cmd
-python manage.py migrate
+py manage.py migrate
 ```
 
-Start the development server:
+Run Django system checks:
 
 ```cmd
-python manage.py runserver
+py manage.py check
 ```
 
-The API is mounted under `/api/`. In the current local setup, requests have been made against `http://localhost/`.
+Run the chat API/security test package:
+
+```cmd
+py manage.py test apps.chat.tests
+```
+
+The explicit `apps.chat.tests` target is the verified command. A broader `python manage.py test apps.chat` invocation previously encountered a test discovery import issue; use the explicit package target unless discovery is deliberately repaired and retested.
+
+## Development Environment
+
+Current development configuration includes:
+- Django `DEBUG=True`.
+- SQLite.
+- `SECRET_KEY` loaded from `.env`.
+- `.env` ignored by Git.
+- Local CORS configured permissively for Flutter Web development.
+- `ALLOWED_HOSTS` entries for the local development hostnames/IPs used by the client.
+
+For local Flutter Web, the Flutter development server may select a different origin port between runs. `CORS_ALLOW_ALL_ORIGINS=True` is currently a development convenience, not a production recommendation. The Android app also has a development cleartext-HTTP allowance for local testing. Production must use HTTPS and restrictive CORS/host settings.
+
+## Identity and Authentication
+
+### Account and AuthIdentity
+
+`Account` represents the MedChat application identity and has a UUID primary key, `created_at`, and `updated_at`.
+
+`AuthIdentity` links an Account to an external identity provider:
+- `account`: foreign key to `Account`.
+- `provider`: provider name.
+- `provider_user_id`: identifier within the provider.
+- Unique constraint on `(provider, provider_user_id)`.
+
+The current provider name for Django credentials is `django`.
+
+### Django User
+
+The built-in Django User model stores username, email, password hash, and active status. The Account model does not store email/password credentials.
+
+`LoginSerializer`:
+1. Validates the request email and password fields.
+2. Finds Django User records with `email__iexact`.
+3. Requires exactly one matching user.
+4. Authenticates with Django's `authenticate()` function.
+5. Rejects invalid credentials and inactive users.
+
+`get_account_for_django_user(user)` retrieves the associated `AuthIdentity`. If none exists, it creates an Account and an AuthIdentity within a transaction. The mapping is created on the first successful login.
+
+### Login endpoint
+
+```http
+POST /api/auth/login/
+Content-Type: application/json
+```
+
+Request:
+
+```json
+{
+  "email": "user@example.com",
+  "password": "<password>"
+}
+```
+
+Successful response:
+
+```json
+{
+  "access": "<access-token>",
+  "refresh": "<refresh-token>",
+  "account": {
+    "id": "<account-uuid>"
+  }
+}
+```
+
+The access token includes the application `account_id` claim. The client sends the access token in the `Authorization: Bearer <token>` header for protected chat APIs.
+
+There is no public registration endpoint in the current API. Create development users through Django Admin or a controlled Django shell workflow. Ensure each email has exactly one Django User record: the login serializer intentionally rejects duplicate email matches.
+
+### Refresh endpoint
+
+```http
+POST /api/auth/refresh/
+Content-Type: application/json
+```
+
+Request:
+
+```json
+{
+  "refresh": "<refresh-token>"
+}
+```
+
+The endpoint validates the refresh token and verifies that the referenced Account exists. It returns a new `access` token. Flutter currently stores the refresh token but does not yet automatically call this endpoint when an access token expires.
 
 ## Data Models
 
@@ -76,10 +173,10 @@ The API is mounted under `/api/`. In the current local setup, requests have been
 | Field | Type / behavior |
 |---|---|
 | `id` | UUID primary key, generated automatically |
-| `external_user_id` | String identity placeholder supplied by the current development client |
-| `title` | Optional/blank string |
+| `account` | Foreign key to Account; assigned by backend ownership logic and read-only to clients |
+| `title` | Conversation title |
 | `created_at` | Automatically set on creation |
-| `updated_at` | Automatically updated on save |
+| `updated_at` | Automatically updated |
 
 ### Message
 
@@ -88,100 +185,91 @@ The API is mounted under `/api/`. In the current local setup, requests have been
 | `id` | UUID primary key, generated automatically |
 | `conversation` | Foreign key to Conversation; cascade deletion; reverse name `messages` |
 | `role` | `USER`, `ASSISTANT`, or `SYSTEM` |
-| `content` | Text field; blank values allowed by the current model |
-| `payload` | Nullable JSON field for structured message data |
+| `content` | Message text |
+| `payload` | Nullable JSON field for structured content |
 | `created_at` | Automatically set on creation |
 
-Messages are ordered by `created_at`. A composite index on `(conversation, created_at)` supports chronological retrieval within a conversation. Deleting a conversation cascades to its messages.
+The roles identify the message speaker/type. `ASSISTANT` is a stored role, not an AI generation trigger. `SYSTEM` is reserved for internal instructions/context and is filtered from the normal Flutter chat UI. Automatic assistant response generation is not implemented.
 
 ## API Endpoints
 
-The root `config/urls.py` includes `apps.chat.urls` under `api/`.
+All routes are mounted under `/api/`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/conversations/` | List conversations |
-| POST | `/api/conversations/` | Create a conversation |
-| GET | `/api/conversations/{conversation_id}/` | Retrieve a conversation |
-| PUT | `/api/conversations/{conversation_id}/` | Full update |
-| PATCH | `/api/conversations/{conversation_id}/` | Partial update |
-| DELETE | `/api/conversations/{conversation_id}/` | Delete a conversation |
-| GET | `/api/conversations/{conversation_id}/messages/` | List messages for a conversation |
-| POST | `/api/conversations/{conversation_id}/messages/` | Create a message in a conversation |
-| GET | `/api/messages/{message_id}/` | Retrieve a message |
-| PUT | `/api/messages/{message_id}/` | Full update |
-| PATCH | `/api/messages/{message_id}/` | Partial update |
-| DELETE | `/api/messages/{message_id}/` | Delete a message |
-
-### Create a conversation
-
-```cmd
-curl -X POST http://localhost/api/conversations/ -H "Content-Type: application/json" -d "{\"external_user_id\":\"user-123\",\"title\":\"Message API test\"}"
-```
-
-The response includes the generated conversation UUID. Use that UUID in nested message URLs.
+| POST | `/api/auth/login/` | Authenticate a Django User and return tokens plus Account UUID |
+| POST | `/api/auth/refresh/` | Validate refresh token and return a new access token |
+| GET | `/api/conversations/` | List conversations belonging to the authenticated Account |
+| POST | `/api/conversations/` | Create a conversation for the authenticated Account |
+| GET | `/api/conversations/{conversation_id}/` | Retrieve an owned conversation |
+| PUT | `/api/conversations/{conversation_id}/` | Fully update an owned conversation |
+| PATCH | `/api/conversations/{conversation_id}/` | Partially update an owned conversation |
+| DELETE | `/api/conversations/{conversation_id}/` | Delete an owned conversation |
+| GET | `/api/conversations/{conversation_id}/messages/` | List messages in an owned conversation |
+| POST | `/api/conversations/{conversation_id}/messages/` | Create a message in an owned conversation |
+| GET | `/api/messages/{message_id}/` | Retrieve a message owned through its conversation |
+| PUT/PATCH | `/api/messages/{message_id}/` | Update an owned message |
+| DELETE | `/api/messages/{message_id}/` | Delete an owned message |
 
 ### Create a message
 
-```cmd
-curl -i -X POST http://localhost/api/conversations/{conversation_id}/messages/ -H "Content-Type: application/json" -d "{\"role\":\"USER\",\"content\":\"I have a headache.\",\"payload\":null}"
+```http
+POST /api/conversations/{conversation_id}/messages/
+Authorization: Bearer <access-token>
+Content-Type: application/json
 ```
 
-The parent conversation is taken from the URL and assigned by the view. The client does not send `conversation` in the JSON body because that serializer field is read-only.
+Example request body:
 
-### List messages
-
-```cmd
-curl -i http://localhost/api/conversations/{conversation_id}/messages/
+```json
+{
+  "role": "USER",
+  "content": "I have a headache.",
+  "payload": null
+}
 ```
 
-### Retrieve a message
+The parent conversation is taken from the URL and assigned by the view. The client does not send a writable `conversation` field in the JSON body.
 
-```cmd
-curl -i http://localhost/api/messages/{message_id}/
-```
+### Create an assistant message manually for development
 
-For updates, use `PATCH` with only the fields to change, or `PUT` with all writable fields. `DELETE` normally returns `204 No Content` when successful.
+For a temporary manual response test, create or edit a Message through Django Admin and set its `role` to `ASSISTANT`. Flutter maps this role to an assistant bubble. This is only a test technique; there is no automatic AI generation behind the role field.
 
-Replace `{conversation_id}` and `{message_id}` with actual UUID values before running commands. Do not type the braces or placeholder names literally in Windows CMD.
+## Authorization Model
 
-## Serializer Behavior
+The authenticated JWT contains the application `account_id`. Conversation querysets are scoped to that Account. Message collection and detail operations are scoped through the parent conversation's Account. The client does not send an Account ID as proof of ownership.
 
-`ConversationSerializer` exposes:
-- `id`
-- `external_user_id`
-- `title`
-- `created_at`
-- `updated_at`
+The backend security test package previously passed 13 tests, including account ownership scenarios. Use `python manage.py test apps.chat.tests` for the verified test command.
 
-The ID and timestamps are read-only. `external_user_id` is currently writable for development and must not be treated as verified identity.
+## Flutter Integration Notes
 
-`MessageSerializer` exposes:
-- `id`
-- `conversation`
-- `role`
-- `content`
-- `payload`
-- `created_at`
+Flutter Web uses the development base URL `http://127.0.0.1:8000`. Android Emulator uses `http://10.0.2.2:8000`; emulator verification remains outstanding. Start the server with `0.0.0.0:8000` when host/emulator connectivity is needed.
 
-The ID, conversation, and creation timestamp are read-only. The nested create view assigns `conversation` from the URL.
+The client uses Dio and attaches the access token to protected requests. The current manual integration verification showed:
+- `GET /api/conversations/` → `200`.
+- `GET /api/conversations/{uuid}/messages/` → `200`.
+- `POST /api/conversations/{uuid}/messages/` → `201`.
+- A subsequent message GET returned the updated list.
 
-## Important Security Limitations
+The above were manual requests observed in the Django development-server log, not automated end-to-end tests.
 
-The current API has no authentication or ownership authorization. In particular:
-- A client can submit an arbitrary `external_user_id` when creating a conversation.
-- Conversation list/detail views are not scoped to an authenticated user.
-- Message detail views are not scoped through an authorized parent conversation.
+## Security and Production Limitations
 
-Before production use, authenticate each request, derive identity from verified credentials, scope every conversation and message operation to that identity, and add tests for unauthorized cross-user access. Authentication and authorization are separate requirements: identifying a requester does not automatically grant access to every record.
+Authentication and account ownership enforcement are implemented, but the current service remains development-only:
+- `DEBUG=True` and SQLite are retained intentionally.
+- Local CORS is permissive to support the changing Flutter Web dev-server port.
+- Local development uses HTTP.
+- Production secret management, database deployment, TLS, restrictive CORS, rate limiting, logging/monitoring, backup/restore, and privacy/compliance review remain deferred.
 
-Do not use real patient data with this backend until security, privacy, clinical safety, and applicable regulatory requirements have been reviewed.
+Do not expose the current development service publicly or use real patient data before production security, privacy, clinical safety, and applicable regulatory requirements have been reviewed.
 
 ## Verification Record
 
-On 25 November 2026, Conversation and Message CRUD endpoints were manually tested with `curl`. Successful responses included `201 Created`, `200 OK`, and `204 No Content`; deleted resources were checked for `404 Not Found` behavior where applicable.
-
-Automated Django tests have not yet been added. Manual command-line checks are not a substitute for automated regression tests.
+- Backend system checks previously completed without issues.
+- `python manage.py test apps.chat.tests` passed 13 tests in the current development history.
+- Manual account login from Flutter Web succeeded on 26 November 2026.
+- Manual authenticated conversation/message requests succeeded, including user-message creation (`201 Created`).
+- Manual assistant-bubble display was tested by changing a message's role to `ASSISTANT` in Django Admin.
 
 ## Related Documentation
 

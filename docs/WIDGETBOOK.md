@@ -1,5 +1,7 @@
 # MedChat — Widgetbook
 
+**Last updated:** 26 November 2026
+
 ## 1. Overview
 
 MedChat uses Widgetbook as a separate Flutter application for developing, previewing, and visually inspecting reusable UI components.
@@ -16,6 +18,8 @@ It is particularly useful for:
 - Reviewing UI consistency.
 
 Widgetbook is a development tool and is not part of the production application runtime.
+
+The main application now supports both local Demo chat and remote Account chat. This does not change Widgetbook registration or use cases; Widgetbook remains an isolated component-preview application. AI-generated chat responses and live-chat A2UI rendering are not implemented.
 
 ## 2. Project Structure
 
@@ -327,4 +331,4 @@ For technical architecture, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 13. Current Project Verification
 
-Widgetbook remains a separate visual development application. The main application verification reported on 25 November 2026 (`flutter analyze` and 16 passing tests) should not be interpreted as a separate Widgetbook test result.
+Widgetbook remains a separate visual development application. On 26 November 2026, the main application reported a clean `flutter analyze` run and 5 passing focused ChatCubit tests. These checks should not be interpreted as a separate Widgetbook test result.

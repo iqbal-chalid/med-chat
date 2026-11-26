@@ -20,7 +20,7 @@ class DriftChatRepository implements ChatRepository {
     return rows
         .map(
           (row) => ConversationSummary(
-            id: row.id,
+            id: row.id.toString(),
             title: row.title,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
@@ -30,11 +30,11 @@ class DriftChatRepository implements ChatRepository {
   }
 
   @override
-  Future<int> createConversation({
+  Future<String> createConversation({
     required String userId,
     String title = 'New conversation',
-  }) {
-    return _database
+  }) async {
+    final id = await _database
         .into(_database.conversations)
         .insert(
           ConversationsCompanion.insert(
@@ -42,12 +42,16 @@ class DriftChatRepository implements ChatRepository {
             title: Value(title),
           ),
         );
+
+    return id.toString();
   }
 
   @override
-  Future<List<ChatMessage>> getMessages(int conversationId) async {
+  Future<List<ChatMessage>> getMessages(String conversationId) async {
+    final localId = int.parse(conversationId);
+
     final query = _database.select(_database.messages)
-      ..where((table) => table.conversationId.equals(conversationId))
+      ..where((table) => table.conversationId.equals(localId))
       ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]);
 
     final rows = await query.get();
@@ -66,14 +70,16 @@ class DriftChatRepository implements ChatRepository {
 
   @override
   Future<void> addMessage({
-    required int conversationId,
+    required String conversationId,
     required ChatMessage message,
   }) async {
+    final localId = int.parse(conversationId);
+
     await _database
         .into(_database.messages)
         .insert(
           MessagesCompanion.insert(
-            conversationId: conversationId,
+            conversationId: localId,
             role: message.sender == MessageSender.user ? 'user' : 'assistant',
             content: message.content,
             createdAt: Value(message.createdAt),
@@ -81,15 +87,17 @@ class DriftChatRepository implements ChatRepository {
         );
 
     await (_database.update(_database.conversations)
-          ..where((table) => table.id.equals(conversationId)))
+          ..where((table) => table.id.equals(localId)))
         .write(ConversationsCompanion(updatedAt: Value(DateTime.now())));
   }
 
   @override
-  Future<void> deleteConversation(int conversationId) async {
+  Future<void> deleteConversation(String conversationId) async {
+    final localId = int.parse(conversationId);
+
     await (_database.delete(
       _database.conversations,
-    )..where((table) => table.id.equals(conversationId))).go();
+    )..where((table) => table.id.equals(localId))).go();
   }
 
   @override

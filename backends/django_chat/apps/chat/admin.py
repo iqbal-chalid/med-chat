@@ -7,7 +7,7 @@ from .models import Conversation, Message
 class ConversationAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "external_user_id",
+        "account",
         "title",
         "created_at",
         "updated_at",
@@ -19,6 +19,7 @@ class MessageAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "conversation",
+        "content",
         "role",
         "created_at",
     )

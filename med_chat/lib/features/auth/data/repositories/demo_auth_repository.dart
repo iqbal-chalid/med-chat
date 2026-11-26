@@ -8,13 +8,14 @@ class DemoAuthRepository implements AuthRepository {
   final AuthSessionStorage _sessionStorage;
 
   @override
+  @override
   Future<AppUser> signIn({
-    required String username,
+    required String identifier,
     required String password,
   }) async {
     await Future.delayed(const Duration(milliseconds: 500));
 
-    if (username != 'demo' || password != 'demo') {
+    if (identifier != 'demo' || password != 'demo') {
       throw Exception('Invalid username or password.');
     }
 

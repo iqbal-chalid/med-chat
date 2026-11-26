@@ -9,13 +9,14 @@ class ConversationSerializer(serializers.ModelSerializer):
         model = Conversation
         fields = [
             "id",
-            "external_user_id",
+            "account",
             "title",
             "created_at",
             "updated_at",
         ]
         read_only_fields = [
             "id",
+            "account",
             "created_at",
             "updated_at",
         ]

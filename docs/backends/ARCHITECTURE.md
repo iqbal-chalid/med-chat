@@ -1,13 +1,13 @@
 # MedChat — Backend Architecture
 
 **Status:** Current architecture and implementation record  
-**Last updated:** 25 November 2026
+**Last updated:** 26 November 2026
 
 ## 1. Purpose
 
 This document records how backend services are organized in the MedChat repository and distinguishes implemented functionality from possible future services.
 
-The repository uses `backends/` as the parent directory for backend services. The plural form allows the project to add more than one service if product and operational requirements justify it. It does not mean that MedChat currently has multiple backend services.
+The repository uses `backends/` as the parent directory for backend services. The plural form allows additional services when product and operational requirements justify them. MedChat currently has one backend service: `backends/django_chat/`.
 
 ## 2. Repository Organization
 
@@ -17,12 +17,8 @@ med-chat/
 ├── backends/                       # Backend services
 │   └── django_chat/                # Current and only backend service
 ├── docs/
-├── tools/
-├── backups/
 └── README.md
 ```
-
-The first backend service is `backends/django_chat/`, built with Django and Django REST Framework.
 
 ## 3. Backend Naming Convention
 
@@ -32,155 +28,163 @@ Backend service directories follow:
 {technology}_{service}
 ```
 
-This makes both the primary technology and the service responsibility visible in the directory name.
+This makes the primary technology and service responsibility visible in the directory name.
 
-Examples of possible future services (not implemented or committed as current requirements):
-
-| Possible directory | Technology | Possible responsibility |
-|---|---|---|
-| `fastapi_ai/` | FastAPI | AI orchestration or model integration |
-| `fastapi_notification/` | FastAPI | Notification processing |
-| `node_realtime/` | Node.js | Realtime communication |
-
-Do not create these services merely because they appear in this list. A separate service should be introduced only when there is a concrete need for independent deployment, scaling, runtime, ownership, or operational isolation.
+Possible future services such as `fastapi_ai/`, `fastapi_notification/`, or `node_realtime/` are examples only; they are not implemented or committed as current requirements. Introduce a separate service only when there is a concrete need for independent deployment, scaling, runtime, ownership, or operational isolation.
 
 ## 4. Current Backend: `django_chat`
 
-The current service uses:
-- Django.
-- Django REST Framework.
-- Django ORM.
-- One Django application: `apps.chat`.
+The current service uses Django, Django REST Framework, Django ORM, and SimpleJWT. The Django project configuration package is named `config`. Current Django apps include:
 
-The Django project configuration package is named `config`. The project was created from inside the service directory with:
+- `apps.accounts`: application Account, provider identity mapping, login, and token refresh.
+- `apps.chat`: Conversation and Message models, serializers, and APIs.
 
-```cmd
-django-admin startproject config .
-```
-
-The trailing dot places `manage.py` and the `config` package in the current service directory.
-
-Current logical structure:
+The service is a modular monolith: one Django project and deployable application with functionality separated into Django apps and modules.
 
 ```text
 backends/django_chat/
 ├── config/                         # Django settings and root URL configuration
 ├── apps/
-│   └── chat/                       # Chat domain and API implementation
-├── requirements/                  # Python dependency files
-├── manage.py
-└── .venv/                          # Local environment; not source-controlled
+│   ├── accounts/                   # Account, AuthIdentity, auth API
+│   └── chat/                       # Conversation and Message API
+├── requirements/
+├── .env                            # Local secrets; ignored by Git
+└── manage.py
 ```
 
-The exact local environment files and dependency filenames are maintained in the service directory. The virtual environment is local development state and should not be committed.
+The local virtual environment and database are development state and should not be committed unless the repository explicitly requires a fixture or migration.
 
 ## 5. Modular Monolith First
 
-The Django backend starts as a **modular monolith**: one deployable Django application with functionality separated into Django apps and modules.
+The Django backend starts as a modular monolith. This keeps development, testing, and deployment simpler while allowing clear internal boundaries. It avoids introducing network calls and distributed-system complexity before there is a real need.
 
-This keeps development, testing, and deployment simpler while allowing clear internal boundaries. It avoids introducing network calls and distributed-system complexity before there is a real need.
+A responsibility may become a separate service when it has materially different scaling or performance needs, requires an independent deployment cycle, has a distinct runtime, or benefits from independent ownership and an API boundary. AI orchestration has not yet been implemented; whether it belongs in Django initially or later becomes a separate service remains open.
 
-A responsibility may become a separate service when it has materially different scaling or performance needs, requires an independent deployment cycle, has a distinct runtime, or benefits from a clear independent ownership and API boundary.
+## 6. Account and Identity Domain
 
-## 6. Current Chat Domain
+### Account
 
-The `apps.chat` application currently owns the Conversation and Message models and their REST API.
+- `id`: UUID primary key generated by Django.
+- `created_at`: creation timestamp.
+- `updated_at`: automatically updated timestamp.
+- Exposes `is_authenticated` as `True` for use as the application-level authenticated principal where required.
+
+### AuthIdentity
+
+- `account`: foreign key to Account.
+- `provider`: identity provider label.
+- `provider_user_id`: identifier in that provider.
+- `created_at`: creation timestamp.
+- Unique constraint on `(provider, provider_user_id)`.
+
+The current provider value for Django credentials is `django`.
+
+### Django User relationship
+
+The built-in Django User model stores email/username/password credentials and active status. `LoginSerializer` looks up exactly one user using `email__iexact`, validates the password through Django `authenticate()`, and rejects inactive or ambiguous user records.
+
+`get_account_for_django_user(user)` finds the identity mapping using provider `django` and the Django User primary key. If the mapping does not exist, it creates an Account and AuthIdentity in a transaction. Therefore, the first successful login automatically provisions the application identity. Credentials are not stored in the Account model.
+
+## 7. Chat Domain
 
 ### Conversation
 
 - `id`: UUID primary key generated by Django.
-- `external_user_id`: string field used as an external identity placeholder in the current development API.
-- `title`: optional/blank title.
-- `created_at`: automatically set on creation.
-- `updated_at`: automatically updated when the model is saved.
+- `account`: foreign key to the application Account; server-controlled and read-only in the API serializer.
+- `title`: conversation title.
+- `created_at`: creation timestamp.
+- `updated_at`: automatically maintained timestamp.
 
 ### Message
 
 - `id`: UUID primary key generated by Django.
-- `conversation`: foreign key to Conversation.
-- `role`: `USER`, `ASSISTANT`, or `SYSTEM`.
-- `content`: text field; blank values are allowed by the current model.
-- `payload`: nullable JSON field for structured content.
-- `created_at`: automatically set on creation.
+- `conversation`: foreign key to Conversation, with `on_delete=models.CASCADE` and reverse name `messages`.
+- `role`: one of `USER`, `ASSISTANT`, or `SYSTEM`.
+- `content`: text content.
+- `payload`: nullable JSON field for structured message data.
+- `created_at`: creation timestamp.
 
-Messages use `related_name="messages"` and `on_delete=models.CASCADE`. Deleting a conversation therefore deletes its associated messages. Messages are ordered by `created_at`, and the model defines a composite index on `(conversation, created_at)` for conversation-scoped chronological retrieval.
+The parent conversation for nested message creation is selected from the URL and assigned by the view; the client cannot choose another parent through the serialized `conversation` field.
 
-## 7. Current API
+## 8. Current API
 
-The API routes are mounted under `/api/`.
+The project root URL configuration mounts `apps.chat.urls` and `apps.accounts.urls` under `/api/`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/conversations/` | List conversations |
-| POST | `/api/conversations/` | Create a conversation |
-| GET | `/api/conversations/{conversation_id}/` | Retrieve a conversation |
-| PUT | `/api/conversations/{conversation_id}/` | Fully update a conversation's writable fields |
-| PATCH | `/api/conversations/{conversation_id}/` | Partially update a conversation |
-| DELETE | `/api/conversations/{conversation_id}/` | Delete a conversation |
-| GET | `/api/conversations/{conversation_id}/messages/` | List messages for a conversation |
-| POST | `/api/conversations/{conversation_id}/messages/` | Create a message in a conversation |
-| GET | `/api/messages/{message_id}/` | Retrieve a message |
-| PUT | `/api/messages/{message_id}/` | Fully update a message's writable fields |
-| PATCH | `/api/messages/{message_id}/` | Partially update a message |
-| DELETE | `/api/messages/{message_id}/` | Delete a message |
+| POST | `/api/auth/login/` | Validate email/password and issue JWT access/refresh tokens plus Account UUID |
+| POST | `/api/auth/refresh/` | Validate a refresh token and issue a new access token |
+| GET | `/api/conversations/` | List the authenticated Account's conversations |
+| POST | `/api/conversations/` | Create a conversation for the authenticated Account |
+| GET | `/api/conversations/{conversation_id}/` | Retrieve an owned conversation |
+| PUT | `/api/conversations/{conversation_id}/` | Fully update an owned conversation's writable fields |
+| PATCH | `/api/conversations/{conversation_id}/` | Partially update an owned conversation |
+| DELETE | `/api/conversations/{conversation_id}/` | Delete an owned conversation |
+| GET | `/api/conversations/{conversation_id}/messages/` | List messages in an owned conversation |
+| POST | `/api/conversations/{conversation_id}/messages/` | Create a message in an owned conversation |
+| GET | `/api/messages/{message_id}/` | Retrieve a message through its owned conversation |
+| PUT/PATCH | `/api/messages/{message_id}/` | Update an owned message |
+| DELETE | `/api/messages/{message_id}/` | Delete an owned message |
 
-The nested message-create view takes the parent conversation ID from the URL and assigns the relationship on the server. The `conversation` field is read-only in `MessageSerializer`, so clients do not choose or change the parent conversation through the request body.
+The exact request/response fields and development commands are documented in [Django Chat Service](django_chat/README.md).
 
-## 8. Current Implementation and Verification
+## 9. Current Implementation and Verification
 
-Implemented in `apps/chat/`:
-- `models.py`: Conversation and Message models.
-- `serializers.py`: `ConversationSerializer` and `MessageSerializer`.
-- `views.py`: list/create and detail generic views for both resources.
-- `urls.py`: collection, nested message collection, and detail routes.
-- `admin.py`: model registration for Django Admin.
+Implemented in `apps.accounts`:
+- `Account` and `AuthIdentity` models.
+- Email/password login serializer using Django's built-in User model.
+- Identity adapter that resolves or creates the application Account.
+- JWT login and refresh views.
+- Account ID claim used by authenticated chat requests.
 
-The developer manually tested Conversation and Message CRUD using `curl` on 25 November 2026. The observed results included successful `201 Created`, `200 OK`, and `204 No Content` responses, and a `404 Not Found` response after deleting a conversation.
+Implemented in `apps.chat`:
+- Conversation and Message models.
+- Serializers and Django Admin registration.
+- Account-scoped conversation and message querysets.
+- Nested message list/create endpoint.
+- Automated security tests.
 
-These are manual API checks. Automated Django tests have not yet been added.
+Verification recorded in the current development history:
+- `python manage.py test apps.chat.tests` passed 13 tests, including ownership/security coverage.
+- Manual API tests confirmed account isolation: a different account cannot list or retrieve another account's resources.
+- On 26 November 2026, Flutter Web login and authenticated conversation/message requests were manually exercised. Django logs confirmed conversation retrieval, message retrieval, and message creation (`201 Created`).
 
-## 9. Security Status and Required Work
+Manual request logs and manual tests should not be described as automated end-to-end tests.
 
-**The current API is not ready for public or real-patient-data use.** Authentication and ownership authorization have not been implemented.
+## 10. Security and Environment Status
 
-Current development limitations include:
-- Conversation creation accepts `external_user_id` from the request body.
-- Conversation collection and detail views are not scoped to an authenticated owner.
-- Message detail operations are not restricted through the owning conversation.
-- No authentication provider or token-verification mechanism has been selected.
+**The backend is a development system and is not ready for public deployment or real patient data.** Authentication and account-based ownership enforcement are implemented, but production hardening is intentionally deferred while the Flutter/backend workflow is being completed.
 
-Before exposing the API beyond a controlled development environment:
+Current development configuration:
+- Django `DEBUG=True`.
+- SQLite database.
+- `SECRET_KEY` loaded from `.env` using the current environment-loading setup.
+- `.env` ignored by Git.
+- CORS configured permissively for local Flutter Web development because its dev-server port can change.
+- Local development server is run on `0.0.0.0:8000` when host/emulator access is needed.
 
-1. Select an authentication provider or trusted identity mechanism.
-2. Verify credentials or tokens on the backend.
-3. Derive the external user identity from the verified requester, not from request data.
-4. Filter conversation list and detail operations by the authenticated owner.
-5. Scope message list/create/detail/update/delete operations through the owning conversation.
-6. Add tests proving that one user cannot access another user's conversations or messages.
-7. Review validation, error handling, logging, deployment configuration, and data protection.
+Before deployment, review production `DEBUG`, allowed hosts, secret management, HTTPS, restrictive CORS, database, backups, logging, rate limiting, access control, privacy, and clinical safety. Development-only CORS and HTTP allowances must not be used as production settings.
 
-Authentication identifies the requester. Authorization determines whether that requester may access a particular conversation or message. Both are required.
+## 11. Future Architecture Decisions
 
-## 10. Future Architecture Decisions
-
-The following remain open and should be decided when the relevant work begins:
-- Authentication provider and token/session validation approach.
-- Production database and deployment configuration.
-- Whether AI orchestration belongs in Django initially or should later become a separate service.
-- API contracts between the Flutter client and backend.
+The following remain open and should be decided when relevant work begins:
+- Whether AI orchestration initially belongs in Django or later becomes a separate service.
+- AI provider selection and provider adapter contract.
+- Conversation context assembly and handling of `SYSTEM` messages.
+- Whether realtime delivery or streaming is required.
 - Local/remote synchronization and offline behavior.
 - Background processing and event delivery.
-- Whether realtime communication is required.
+- Production database and deployment configuration.
 
-The immediate next backend work should be authentication/authorization design and automated API tests, not creating additional services preemptively.
+The immediate application work is to complete non-AI conversation creation, history, switching, deletion, and persistence verification. Do not start a separate AI service before a concrete need has been established.
 
-## 11. Development Principles
+## 12. Development Principles
 
 1. One repository may contain multiple services, but only create services when justified.
 2. Use `{technology}_{service}` naming for backend service directories.
 3. Start with a modular monolith.
 4. Keep domain responsibilities and API boundaries explicit.
 5. Do not share another service's database tables as an inter-service integration mechanism.
-6. Do not trust client-supplied identity fields.
+6. Derive identity from verified authentication, never from client-supplied ownership fields.
 7. Distinguish manual verification from automated test coverage.
-8. Keep patient data out of the prototype until appropriate security and privacy controls exist.
+8. Keep real patient data out of the prototype until appropriate security and privacy controls exist.

@@ -1,27 +1,36 @@
 # MedChat — Application Architecture
 
+**Last updated:** 26 November 2026
+
 ## 1. Overview
 
-MedChat is organized as a single repository containing a Flutter client and backend services. The Flutter client uses a feature-first structure with separation between application composition, shared infrastructure, and feature-specific code. The first backend is a Django REST Framework modular monolith located in `backends/django_chat/`.
+MedChat is a single repository containing a Flutter client and backend services. The Flutter client uses a feature-first structure with separation between application composition, shared infrastructure, and feature-specific code. The current backend is a Django REST Framework modular monolith at `backends/django_chat/`.
 
-The client and backend currently have separate persistence implementations. The Flutter app uses Drift locally; the Django service exposes remote Conversation and Message APIs. They are not connected yet, and no synchronization contract has been implemented.
+The client has two chat data paths:
+- Demo users use the local Drift database.
+- Account users authenticate with Django and use remote Conversation and Message APIs.
 
-For repository-level backend decisions, see [Backend Architecture](backends/ARCHITECTURE.md).
+The remote account chat flow is integrated and has been manually exercised from Flutter Web. Conversation history selection, complete conversation management, automatic token refresh, offline synchronization, and AI response generation are not yet complete.
+
+For backend structure and service boundaries, see [Backend Architecture](backends/ARCHITECTURE.md).
 
 ## 2. Technology Stack
 
 | Area | Technology | Responsibility |
 |---|---|---|
 | Client | Flutter / Dart | Application UI and client behavior |
-| Client theme | Material 3 | UI foundation and theming |
+| Theme | Material 3 | UI foundation and theming |
 | Navigation | GoRouter | Client navigation |
 | Client state | `flutter_bloc` / Cubit | Feature state management |
-| Local persistence | Drift / SQLite | Local relational data |
-| Local session/preferences | SharedPreferences | Demo session and lightweight values |
+| HTTP client | Dio | REST calls and interceptors |
+| Client token storage | `flutter_secure_storage` | JWT access and refresh token storage |
+| Local persistence | Drift / SQLite | Demo conversations and messages |
+| Session/preferences | SharedPreferences | Lightweight preferences and non-secret session metadata |
 | Dynamic UI | A2UI | Structured interactive UI exploration |
 | Component development | Widgetbook | Component development and visual inspection |
-| Backend | Django / Django REST Framework | REST API and application data access |
-| Backend ORM | Django ORM | Backend model persistence |
+| Backend | Django / Django REST Framework | Authentication and REST API |
+| Token authentication | SimpleJWT | JWT validation and token issuance |
+| Backend ORM | Django ORM | Account and chat persistence |
 
 ## 3. Repository-Level Structure
 
@@ -30,19 +39,18 @@ med-chat/
 ├── med_chat/                       # Flutter client
 │   └── widgetbook/                 # Separate Widgetbook application
 ├── backends/
-│   └── django_chat/                # First backend service
+│   └── django_chat/                # Django backend service
 │       ├── config/                 # Django project configuration
 │       ├── apps/
-│       │   └── chat/               # Conversation and Message functionality
+│       │   ├── accounts/           # Account and AuthIdentity
+│       │   └── chat/               # Conversation and Message APIs
 │       ├── requirements/
 │       └── manage.py
 ├── docs/
-├── tools/
-├── backups/
 └── README.md
 ```
 
-The backend service directory uses the `{technology}_{service}` naming convention. The repository uses the plural `backends/` parent so additional services can be added if justified; no additional backend services have been implemented or committed as part of the current scope.
+Backend service directories follow the `{technology}_{service}` naming convention. The plural `backends/` parent permits future services when justified; only `django_chat` is currently implemented.
 
 ## 4. Flutter Client Architecture
 
@@ -52,53 +60,97 @@ The Flutter app uses a feature-first structure:
 lib/
 ├── app/
 ├── core/
+│   ├── config/
+│   ├── database/
+│   ├── network/
+│   ├── storage/
+│   └── theme/
 └── features/
     ├── auth/
+    │   ├── data/
+    │   ├── domain/
+    │   └── presentation/
     ├── chat/
+    │   ├── data/
+    │   ├── domain/
+    │   ├── models/
+    │   └── presentation/
     └── playground/
 ```
 
 ### `app/`
 
-Application-level composition:
-- Root application widget.
-- Route configuration.
-- Application-wide providers and setup.
+Application composition, route configuration, and application-wide providers.
 
 ### `core/`
 
-Shared infrastructure:
-- Theme and colors.
-- Drift database and tables.
-- Preferences and storage utilities.
-- A2UI integration and shared components.
+Shared infrastructure including theme, Drift database, preferences, network client configuration, and A2UI integration.
 
 ### `features/`
 
-Feature-specific models, repositories, state management, and UI:
-- `auth`: demo authentication and session lifecycle.
-- `chat`: conversations, messages, local persistence, and chat UI.
-- `playground`: UI experimentation.
-
-Doctors and appointments are future feature areas.
+Feature-specific models, repositories, state management, and UI. Authentication and chat are the current application features; the playground is for UI experimentation.
 
 ## 5. Flutter Authentication
 
 Authentication is organized under `features/auth/`.
 
-`AppUser` currently contains an ID, username, and `authMode`. `AuthMode` distinguishes `demo` and `account`.
+`AppUser` contains an ID, username, and an authentication mode distinguishing `demo` and `account`. `AuthRepository` defines `signIn(...)`, `restoreSession()`, and `signOut()`.
 
-`AuthRepository` defines `signIn(...)`, `restoreSession()`, and `signOut()`. `DemoAuthRepository` is the implemented repository. It accepts the demo credentials `demo` / `demo`, returns the stable local user ID `demo-user-001`, and stores the session through `AuthSessionStorage`.
+Two repository implementations are selected by the authentication flow:
+- `DemoAuthRepository` handles the local `demo` / `demo` path and local session.
+- `RemoteAuthRepository` calls `AuthRemoteDataSource`, stores JWT tokens, stores account session metadata, and restores an Account session.
 
-The Account mode is not connected to remote authentication. `AuthRepository` is an abstraction that can support a future remote implementation; it does not mean remote authentication already exists.
+`AuthSessionStorage` uses SharedPreferences for non-secret session metadata. `AuthTokenStorage` uses `flutter_secure_storage` for access and refresh tokens. Do not store JWT values in ordinary SharedPreferences.
 
-`AuthSessionStorage` uses SharedPreferences to store the user ID, username, and auth mode. At startup, `AuthCubit.restoreSession()` asks the repository to restore a session. The root app listens to authentication state and navigates to the chat or login route. Logout clears the stored session; local conversations are not deleted by logout.
+`AuthCubit` receives both repositories. The root `MedChatApp` composes the storage objects, one shared `ApiClient`, the auth data source, repositories, and the Cubit. A `BlocListener` responds to authentication state and navigates between LoginPage and ChatPage.
 
-**Security limitation:** SharedPreferences session data is a local prototype mechanism, not secure credential or token storage.
+### 5.1 Login contract
+
+The remote login request is:
+
+```http
+POST /api/auth/login/
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "user@example.com",
+  "password": "<password>"
+}
+```
+
+The successful response contains `access`, `refresh`, and `account.id`. The Account UUID is the application identity. The Django built-in User is the credential principal; `AuthIdentity` maps it to the application Account.
+
+There is no Flutter registration or password-reset flow yet. Test users are provisioned through Django administration or a controlled backend shell workflow.
+
+### 5.2 Dio and authentication interceptor
+
+`ApiClient` creates a centralized Dio instance using the platform-aware API base URL. The request interceptor calls the injected access-token provider and adds:
+
+```http
+Authorization: Bearer <access-token>
+```
+
+The login and token-refresh endpoints are excluded from access-token injection. The same `ApiClient` instance is exposed through `RepositoryProvider` and reused by authentication and remote chat data sources.
+
+The interceptor currently attaches the stored access token; it does not yet refresh an expired token automatically. The backend refresh endpoint exists, but client-side retry/refresh and expired-session recovery remain future work.
+
+### 5.3 Development API URLs
+
+The platform-aware configuration uses:
+
+| Runtime | API base URL |
+|---|---|
+| Flutter Web / Chrome | `http://127.0.0.1:8000` |
+| Windows desktop | `http://127.0.0.1:8000` |
+| Android Emulator | `http://10.0.2.2:8000` |
+
+For local development, Django is started with `python manage.py runserver 0.0.0.0:8000`. Android cleartext HTTP and permissive CORS settings are development-only and must not be copied into production configuration.
 
 ## 6. Flutter Chat Feature
 
-The chat feature is organized around a repository contract and a Cubit:
+The feature is organized around `ChatRepository`, `ChatCubit`, and `ChatState`.
 
 ```text
 ChatPage
@@ -109,28 +161,80 @@ ChatCubit <----> ChatState
    v
 ChatRepository
    |
-   v
-DriftChatRepository
-   |
-   v
-AppDatabase (Drift)
+   +---------------------------+
+   |                           |
+   v                           v
+DriftChatRepository     RemoteChatRepository
+   |                           |
+   v                           v
+AppDatabase (Drift)     RemoteChatDataSource
+                               |
+                               v
+                         Shared ApiClient
+                               |
+                               v
+                         Django REST API
 ```
 
-`ChatRepository` defines operations to get conversations for a user, create a conversation, get messages, add a message, delete conversations, and reset demo data. `DriftChatRepository` implements the contract using `AppDatabase`.
+`ChatPage` selects the repository using the current authenticated user's mode:
+- Demo → `DriftChatRepository`.
+- Account → `RemoteChatRepository`.
 
-Current behavior includes filtering conversations by local `userId`, sorting conversations by `updatedAt` descending, loading messages chronologically, persisting messages, updating conversation timestamps, cascading deletion, and recreating seeded demo data in a transaction.
+Cubits and widgets depend on the repository contract rather than Dio or Drift implementation details.
 
-`ChatCubit` initializes the active conversation, adds non-empty user messages, starts a new chat, and supports demo-only data reset. The current chat does not call an AI service. Assistant messages in the initial demo conversation are seeded sample content.
+### 6.1 Chat repository contract
+
+The repository contract supports:
+- List conversations for a user context.
+- Create a conversation.
+- Retrieve messages for a conversation.
+- Add a message.
+- Delete one conversation.
+- Delete all conversations for a user.
+- Reset demo data.
+
+Conversation IDs are `String` values in the shared domain. The local Drift implementation retains integer primary keys and converts them to/from strings at its boundary. Remote conversations use UUID strings supplied by Django.
+
+### 6.2 Remote data flow
+
+`RemoteChatDataSource` calls:
+- `GET /api/conversations/`
+- `POST /api/conversations/`
+- `DELETE /api/conversations/{uuid}/`
+- `GET /api/conversations/{uuid}/messages/`
+- `POST /api/conversations/{uuid}/messages/`
+
+`RemoteChatRepository` maps response JSON into `ConversationSummary` and `ChatMessage`. It maps `USER` to `MessageSender.user`, `ASSISTANT` to `MessageSender.assistant`, and filters `SYSTEM` messages from the ordinary chat display. `SYSTEM` records remain available in Django for future backend/AI context processing.
+
+A remote user message is persisted by posting its role and content to the nested messages endpoint. Flutter then reloads the messages. The API server derives the account owner from the JWT; Flutter does not submit a trusted account ID with chat requests.
+
+### 6.3 Current non-AI behavior and limitations
+
+Implemented and manually verified:
+- Retrieve the authenticated account's conversation list.
+- Retrieve messages for a conversation.
+- Create a user message and retrieve the updated message list.
+- Display a message whose role is `ASSISTANT`; this was tested by changing a message role in Django Admin.
+- Hide `SYSTEM` records from the normal Flutter chat UI.
+
+Still in progress:
+- Verify remote creation of a new conversation with a clean account/test case.
+- Build a conversation history UI and allow switching between conversations.
+- Add account conversation deletion and clear-all UI flows.
+- Verify history restoration after a full browser reload.
+- Add remote repository tests and more end-to-end coverage.
+
+The New Chat action is present, and the remote repository implements conversation creation, but the create request still requires explicit integration verification. The history selection and deletion interface are not complete.
+
+There is no automatic assistant response generation. The `ASSISTANT` role only identifies the sender; it does not trigger a model or service.
 
 ## 7. Flutter Local Data Persistence
 
-MedChat uses Drift for structured data and SharedPreferences for lightweight local values.
-
-The Drift schema version documented by the uploaded Flutter project is **2**.
+MedChat uses Drift for structured local demo data and SharedPreferences for lightweight values. The documented Drift schema version in the supplied project snapshot is **2**; the local schema continues to use integer IDs.
 
 ### Conversations
 - `id`: auto-incrementing integer primary key.
-- `userId`: local conversation owner identifier; existing/default demo data uses `demo-user-001`.
+- `userId`: local conversation owner identifier; the demo user uses `demo-user-001`.
 - `title`: conversation title.
 - `createdAt`: creation timestamp.
 - `updatedAt`: last-updated timestamp.
@@ -143,110 +247,92 @@ The Drift schema version documented by the uploaded Flutter project is **2**.
 - `createdAt`: creation timestamp.
 - `status`: message status, defaulting to `sent`.
 
-Messages reference their parent conversation. The foreign key is configured with cascade deletion, and foreign-key enforcement is enabled before the database is opened.
+Messages reference their parent conversation with cascade deletion. The local `userId` filter is organizational behavior, not a security boundary. The backend independently authenticates and authorizes remote operations.
 
-Schema version 2 adds `userId` to Conversations. Future schema changes must update the schema version and migration strategy, then regenerate Drift code as required.
-
-The repository filters conversation reads and bulk deletes by `userId`. This is local data organization, not a security boundary. The backend must independently authenticate and authorize remote requests.
-
-For Flutter Web, `AppDatabase` configures Drift with `sqlite3.wasm` and `drift_worker.js`. Configured paths must match the actual served assets.
+For Flutter Web, `AppDatabase` configures Drift with `sqlite3.wasm` and `drift_worker.js`; configured paths must match the actual served assets.
 
 ## 8. Django Backend Architecture
 
-The backend is located at `backends/django_chat/` and uses Django with Django REST Framework. It currently starts as a modular monolith: one Django project with application functionality organized under `apps/`.
+The backend is a Django modular monolith under `backends/django_chat/`.
 
 ```text
 backends/django_chat/
-├── config/                       # Django project settings and root URLs
+├── config/                       # Django settings and root URLs
 ├── apps/
-│   └── chat/
-│       ├── models.py
-│       ├── serializers.py
-│       ├── views.py
-│       ├── urls.py
-│       └── admin.py
+│   ├── accounts/                 # Account, AuthIdentity, login and JWT
+│   └── chat/                     # Conversation and Message models/APIs
 ├── requirements/
 └── manage.py
 ```
 
-The current Django app is `apps.chat`. The project-level URL configuration includes the chat app under `/api/`.
+### 8.1 Accounts and identity mapping
 
-### 8.1 Conversation model
+`Account` is the application-level identity and has a UUID primary key. `AuthIdentity` associates an Account with a provider and provider user ID. The current provider for Django credentials is `django`.
 
-The current `Conversation` model contains:
-- `id`: UUID primary key generated by Django.
-- `external_user_id`: string identifier supplied by the API client for the current development workflow.
-- `title`: optional/blank conversation title.
+The built-in Django User model stores the username, email, password hash, and active status. The login serializer finds exactly one Django User matching the submitted email case-insensitively, authenticates the password, and rejects inactive or ambiguous users.
+
+`get_account_for_django_user()` looks up the `AuthIdentity` using provider `django` and the Django User primary key. If it does not exist, the service creates an Account and AuthIdentity in a transaction. The identity mapping is therefore created on the first successful login, not by the Flutter client.
+
+### 8.2 Conversation model
+
+The current Conversation model contains:
+- `id`: UUID primary key.
+- `account`: foreign key to the application Account; set by backend ownership logic and read-only to the client.
+- `title`: conversation title.
 - `created_at`: creation timestamp.
-- `updated_at`: automatically updated timestamp.
+- `updated_at`: update timestamp.
 
-### 8.2 Message model
+### 8.3 Message model
 
-The current `Message` model contains:
-- `id`: UUID primary key generated by Django.
-- `conversation`: foreign key to `Conversation`, with `on_delete=models.CASCADE` and `related_name="messages"`.
-- `role`: one of `USER`, `ASSISTANT`, or `SYSTEM`.
-- `content`: text content; blank values are allowed by the current model.
-- `payload`: nullable/blank JSON field for structured message data.
+The current Message model contains:
+- `id`: UUID primary key.
+- `conversation`: foreign key to Conversation, with cascade deletion and reverse name `messages`.
+- `role`: `USER`, `ASSISTANT`, or `SYSTEM`.
+- `content`: message text.
+- `payload`: nullable JSON field for structured message data.
 - `created_at`: creation timestamp.
 
-Messages are ordered by `created_at`. A composite index on `conversation` and `created_at` supports conversation-scoped chronological retrieval. Deleting a conversation cascades to its messages.
+The `conversation` field is read-only in the serializer for nested creation; the view assigns the parent using the conversation in the URL.
 
-### 8.3 Serializers and views
-
-`ConversationSerializer` exposes `id`, `external_user_id`, `title`, `created_at`, and `updated_at`; the ID and timestamps are read-only. `external_user_id` is currently writable for development and must not be trusted as authenticated identity.
-
-`MessageSerializer` exposes `id`, `conversation`, `role`, `content`, `payload`, and `created_at`. The ID, conversation, and creation timestamp are read-only. The nested message creation view obtains the conversation from the URL and assigns it in `perform_create()`.
-
-The API uses DRF generic views:
-- `ListCreateAPIView` for conversation collection and nested message collection.
-- `RetrieveUpdateDestroyAPIView` for conversation and message detail resources.
-
-### 8.4 Current API routes
+### 8.4 API routes
 
 | Method | Route | Behavior |
 |---|---|---|
-| GET, POST | `/api/conversations/` | List or create conversations |
-| GET, PUT, PATCH, DELETE | `/api/conversations/{pk}/` | Retrieve, fully update, partially update, or delete a conversation |
-| GET, POST | `/api/conversations/{conversation_id}/messages/` | List or create messages for a conversation |
-| GET, PUT, PATCH, DELETE | `/api/messages/{pk}/` | Retrieve, fully update, partially update, or delete a message |
+| POST | `/api/auth/login/` | Validate email/password and return JWT tokens plus Account UUID |
+| POST | `/api/auth/refresh/` | Validate refresh token and return a new access token |
+| GET, POST | `/api/conversations/` | List/create conversations for authenticated Account |
+| GET, PUT, PATCH, DELETE | `/api/conversations/{uuid}/` | Operate on an owned conversation |
+| GET, POST | `/api/conversations/{uuid}/messages/` | List/create messages in an owned conversation |
+| GET, PUT, PATCH, DELETE | `/api/messages/{uuid}/` | Operate on a message owned through its conversation |
 
-The conversation ID for message creation is taken from the URL; the client does not submit the parent conversation ID in the POST body.
+### 8.5 Security and development configuration
 
-### 8.5 Backend security status
+Conversation and message querysets are scoped through the authenticated JWT account identity. Cross-account access is covered by backend security tests.
 
-The current endpoints are development endpoints. Authentication and explicit permission/ownership filtering have not been implemented. The conversation collection currently queries all conversations, and the message detail view currently queries all messages. A client-supplied `external_user_id` is not a trustworthy identity assertion.
+The current development environment intentionally retains `DEBUG=True` and SQLite. `SECRET_KEY` is loaded from `.env`, and `.env` is ignored by Git. Local CORS is permissive to support Flutter Web's changing development port. These are development choices, not production recommendations.
 
-Before exposing the API beyond a controlled development environment:
-- Select and implement an authentication provider or trusted authentication mechanism.
-- Verify credentials/tokens on the server.
-- Derive the requester identity from the verified principal, not request data.
-- Restrict conversation list/detail operations to the authenticated owner.
-- Restrict message list/create/detail/update/delete operations through the owning conversation.
-- Add automated tests for cross-user access denial.
+Production security review, deployment settings, HTTPS-only traffic, restrictive CORS, database deployment, logging, backups, and healthcare privacy/regulatory review are deferred until the end-to-end development workflow is complete.
 
-See [Backend Architecture](backends/ARCHITECTURE.md) and [Django Backend Guide](backends/django_chat/README.md).
+## 9. Application Composition and Navigation
 
-## 9. Current Frontend/Backend Boundary
+`main()` initializes Flutter bindings and SharedPreferences, then creates `MedChatApp`.
 
-The Flutter application continues to use its local Drift repository. The Django API exists separately and has not yet been connected to Flutter. No remote repository, HTTP client, token handling, synchronization, conflict resolution, or offline/online policy has been implemented.
+The root application composes:
+- `AuthSessionStorage` and `AuthTokenStorage`.
+- One shared `ApiClient` with an access-token provider.
+- `AuthRemoteDataSource`.
+- Demo and remote auth repositories.
+- `AuthCubit`.
+- Shared `AppDatabase` and `ApiClient` providers for descendant pages.
 
-The future integration should preserve a clear client data boundary, likely by introducing remote data sources behind the existing repository contract rather than coupling widgets or Cubits directly to HTTP details. The exact synchronization strategy remains undecided.
+The shared ApiClient is used by remote chat data sources so authentication and chat requests use the same base URL and JWT interceptor.
 
-## 10. Application Composition and Navigation
-
-`MedChatApp` receives an initialized `SharedPreferences` instance from `main()`.
-
-The root application creates the shared `AppDatabase` provider, creates and provides `AuthCubit`, restores the session after the authentication listener is mounted, and uses `BlocListener` to navigate between login and chat. `MaterialApp.router` uses `appRouter`.
-
-Current routes:
+Current application routes include:
 - `/` — LoginPage.
 - `/chat` — ChatPage.
 - `/playground` — UiPlaygroundPage.
 
-`ChatPage` obtains the current local user from `AuthCubit`, creates a `DriftChatRepository`, and constructs a `ChatCubit` with the user's ID and demo-mode flag.
-
-## 11. A2UI Integration
+## 10. A2UI Integration
 
 The current A2UI exploration includes `a2ui_core`, `a2ui_flutter`, `MessageProcessor`, `basicCatalog()`, `A2uiSurface`, and a custom native Flutter `DoctorCard`.
 
@@ -277,41 +363,35 @@ A2UI Surface
 Interactive Flutter UI
 ```
 
-The complete AI-to-A2UI workflow is not currently connected to live chat messages. The current Django backend only provides conversation and message CRUD; it does not invoke an AI model or generate A2UI responses.
+The complete AI-to-A2UI workflow is not connected to live chat. AI response generation has not started and is deferred until the non-AI conversation lifecycle is complete.
 
-## 12. Widgetbook
+## 11. Widgetbook
 
-Widgetbook is a separate Flutter application under `med_chat/widgetbook/`. It uses the main application as a local path dependency and manually registers folders, components, and use cases.
+Widgetbook is a separate Flutter application under `med_chat/widgetbook/`. It uses the main application as a local path dependency and manually registers folders, components, and use cases. Current use cases include A2UI Text, Button, Card, and native DoctorCard. See [WIDGETBOOK.md](WIDGETBOOK.md).
 
-Current use cases include A2UI Text, Button, Card, and native DoctorCard. The configured addons include viewport presets and the Material theme. See [WIDGETBOOK.md](WIDGETBOOK.md).
+## 12. Testing and Verification
 
-## 13. Testing and Verification
+Verification recorded on 26 November 2026:
+- `flutter analyze`: no issues found after the current client integration changes.
+- `flutter test test/features/chat/presentation/cubit/chat_cubit_test.dart`: 5 tests passed.
+- Flutter Web Account login and authenticated conversation/message requests were manually exercised against Django.
+- Django request logs showed successful conversation list, message list, and message creation requests.
+- A manually promoted `ASSISTANT` message displayed as an assistant bubble.
+- Backend `python manage.py test apps.chat.tests`: 13 tests passed in the previously completed backend security-test milestone.
 
-Use automated tests to verify behavior at the appropriate layer:
-- Flutter unit tests for Cubit and repository behavior.
-- Flutter database tests for persistence and relationships.
-- Flutter widget tests for rendering and interactions.
-- Django model, serializer, and API tests.
-- Integration tests for end-to-end workflows as they are introduced.
+The 5 Flutter tests are the ChatCubit test file, not a claim that every test in the repository has been run in this session. Manual integration checks are not automated end-to-end tests.
 
-On 25 November 2026, the developer reported:
-- Flutter `flutter analyze`: no issues found.
-- Flutter `flutter test`: all 16 tests passed.
-- Django Conversation CRUD and Message CRUD: manually exercised with `curl`, including successful create/list/retrieve/update/delete responses.
-
-Automated Django test coverage has not yet been implemented. Manual `curl` verification must not be described as automated testing.
-
-## 14. Architectural Principles
+## 13. Architectural Principles
 
 1. **Feature-first client organization:** group Flutter code by application capability.
 2. **Separation of concerns:** keep presentation, state, and data access distinct.
-3. **Modular monolith first:** keep the initial Django service internally modular; split services only when justified.
-4. **Repository boundaries:** keep Cubits independent of storage and HTTP implementation details.
-5. **Data ownership:** enforce local user scoping in the client and authoritative ownership checks in the backend.
+3. **Modular monolith first:** split backend services only when justified.
+4. **Repository boundaries:** keep Cubits independent of storage and HTTP details.
+5. **Data ownership:** enforce authoritative ownership in the backend.
 6. **Identity integrity:** never treat a client-supplied user ID as proof of identity.
 7. **AI separation:** keep healthcare business rules independent of a specific AI provider.
-8. **Testability:** verify meaningful behavior at each layer.
-9. **Safety and privacy:** do not use real patient data in the prototype; design safeguards before production use.
+8. **Testability:** verify behavior at each layer and label manual tests accurately.
+9. **Safety and privacy:** do not use real patient data in the prototype.
 
 ---
 

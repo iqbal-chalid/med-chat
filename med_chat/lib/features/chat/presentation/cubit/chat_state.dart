@@ -1,5 +1,5 @@
-import '../../models/chat_message.dart';
 import '../../domain/repositories/chat_repository.dart';
+import '../../models/chat_message.dart';
 
 class ChatState {
   const ChatState({
@@ -12,14 +12,14 @@ class ChatState {
 
   final List<ChatMessage> messages;
   final List<ConversationSummary> conversations;
-  final int? activeConversationId;
+  final String? activeConversationId;
   final bool isLoading;
   final String? errorMessage;
 
   ChatState copyWith({
     List<ChatMessage>? messages,
     List<ConversationSummary>? conversations,
-    int? activeConversationId,
+    String? activeConversationId,
     bool? isLoading,
     String? errorMessage,
     bool clearError = false,

@@ -1,0 +1,155 @@
+from django.urls import reverse
+
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.accounts.models import Account
+from apps.chat.models import Conversation, Message
+
+
+class MessageAPITests(APITestCase):
+
+    def setUp(self):
+        # Create two independent accounts.
+        self.account_a = Account.objects.create()
+        self.account_b = Account.objects.create()
+
+        # Create one conversation for each account.
+        self.conversation_a = Conversation.objects.create(
+            account=self.account_a,
+            title="Account A conversation",
+        )
+
+        self.conversation_b = Conversation.objects.create(
+            account=self.account_b,
+            title="Account B conversation",
+        )
+
+        # Create a message for each conversation.
+        self.message_a = Message.objects.create(
+            conversation=self.conversation_a,
+            role=Message.Role.USER,
+            content="Message belonging to Account A",
+        )
+
+        self.message_b = Message.objects.create(
+            conversation=self.conversation_b,
+            role=Message.Role.USER,
+            content="Message belonging to Account B",
+        )
+
+        self.list_url = reverse(
+            "message-list-create",
+            kwargs={"conversation_id": self.conversation_a.id},
+        )
+
+        # Authenticate as Account A.
+        self.client.force_authenticate(user=self.account_a)
+
+    def test_list_own_messages(self):
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(
+            str(response.data[0]["id"]),
+            str(self.message_a.id),
+        )
+
+    def test_cannot_list_another_accounts_messages(self):
+        url = reverse(
+            "message-list-create",
+            kwargs={"conversation_id": self.conversation_b.id},
+        )
+
+        response = self.client.get(url)
+
+        # The endpoint exists, but the filtered queryset is empty.
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])
+
+    def test_create_message_in_own_conversation(self):
+        response = self.client.post(
+            self.list_url,
+            {
+                "role": "USER",
+                "content": "A new message from Account A",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        message = Message.objects.get(id=response.data["id"])
+
+        self.assertEqual(
+            message.conversation,
+            self.conversation_a,
+        )
+
+    def test_cannot_create_message_in_another_accounts_conversation(self):
+        url = reverse(
+            "message-list-create",
+            kwargs={"conversation_id": self.conversation_b.id},
+        )
+
+        response = self.client.post(
+            url,
+            {
+                "role": "USER",
+                "content": "Unauthorized message",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.assertFalse(
+            Message.objects.filter(
+                conversation=self.conversation_b,
+                content="Unauthorized message",
+            ).exists()
+        )
+
+    def test_cannot_retrieve_another_accounts_message(self):
+        url = reverse(
+            "message-detail",
+            kwargs={"pk": self.message_b.id},
+        )
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_cannot_update_another_accounts_message(self):
+        url = reverse(
+            "message-detail",
+            kwargs={"pk": self.message_b.id},
+        )
+
+        response = self.client.patch(
+            url,
+            {"content": "Unauthorized modification"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.message_b.refresh_from_db()
+
+        self.assertEqual(
+            self.message_b.content,
+            "Message belonging to Account B",
+        )
+
+    def test_cannot_delete_another_accounts_message(self):
+        url = reverse(
+            "message-detail",
+            kwargs={"pk": self.message_b.id},
+        )
+
+        response = self.client.delete(url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.assertTrue(Message.objects.filter(id=self.message_b.id).exists())

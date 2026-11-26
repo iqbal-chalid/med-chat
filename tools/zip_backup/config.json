@@ -5,6 +5,7 @@
         ".gitignore",
         "README.md",
         "docs/",
+        "backends/",
         "med_chat/lib/",
         "med_chat/pubspec.yaml",
         "med_chat/widgetbook/lib/",
@@ -12,9 +13,30 @@
     ],
     "exclude": [
         "__pycache__/",
-        "*.pyc",
+        "*.py[cod]",
         ".venv/",
+        "venv/",
+        "env/",
         ".git/",
-        ".dart_tool/"
+        ".dart_tool/",
+
+        "*.sqlite3",
+        "db.sqlite3",
+
+        ".pytest_cache/",
+        ".mypy_cache/",
+        ".ruff_cache/",
+        ".coverage",
+        "htmlcov/",
+
+        ".idea/",
+        ".vscode/",
+
+        "node_modules/",
+        "staticfiles/",
+        "media/",
+
+        ".DS_Store",
+        "Thumbs.db"
     ]
 }

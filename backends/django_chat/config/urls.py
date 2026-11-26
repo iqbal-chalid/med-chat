@@ -6,4 +6,5 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/hello/", hello_api),
     path("api/", include("apps.chat.urls")),
+    path("api/auth/", include("apps.accounts.urls")),
 ]

@@ -1,5 +1,7 @@
 # MedChat Widgetbook
 
+**Last updated:** 26 November 2026
+
 This directory contains the separate Widgetbook application for **MedChat**. Widgetbook provides an isolated environment for developing, previewing, and inspecting reusable UI components.
 
 ## Requirements
@@ -84,7 +86,7 @@ flutter test
 
 ## Relationship to the Main Application
 
-Widgetbook is a separate Flutter application that uses the main MedChat project as a local path dependency. The main application source remains in the parent `med_chat/` directory. Widgetbook is intended for component development and visual inspection, not as the production application.
+Widgetbook is a separate Flutter application that uses the main MedChat project as a local path dependency. The main application source remains in the parent `med_chat/` directory. Widgetbook is intended for component development and visual inspection, not as the production application. The main app now has a remote Account chat path in addition to local Demo chat; this does not change the Widgetbook app or its component use cases. AI response generation and live-chat A2UI rendering are still future work.
 
 For more information, see:
 - [Project Overview](../../PROJECT_OVERVIEW.md)

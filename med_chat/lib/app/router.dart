@@ -15,10 +15,20 @@ final GoRouter appRouter = GoRouter(
       name: 'login',
       builder: (context, state) => LoginPage(
         onDemoLogin: (username, password) async {
-          // Capture the Cubit before the async operation.
           final authCubit = context.read<AuthCubit>();
 
           await authCubit.loginDemo(username: username, password: password);
+
+          final authState = authCubit.state;
+
+          if (authState.status != AuthStatus.authenticated) {
+            throw Exception(authState.errorMessage ?? 'Authentication failed.');
+          }
+        },
+        onAccountLogin: (email, password) async {
+          final authCubit = context.read<AuthCubit>();
+
+          await authCubit.loginAccount(email: email, password: password);
 
           final authState = authCubit.state;
 

@@ -1,10 +1,12 @@
 # MedChat — Project Overview
 
+**Last updated:** 26 November 2026
+
 ## 1. Introduction
 
-MedChat is an AI-powered healthcare assistant prototype. The client is built with Flutter, and the repository now includes a Django REST Framework backend foundation. The product explores a conversational approach to healthcare assistance, with the longer-term goal of combining natural-language interaction and structured UI components through A2UI (Agent-to-UI).
+MedChat is a healthcare assistant prototype built around a conversational experience. The client is developed with Flutter, and the backend is a Django REST Framework application. The longer-term product direction combines conversational assistance with structured interactive experiences through A2UI (Agent-to-UI).
 
-The project is in active prototype development. The Flutter application currently provides demo authentication, local chat persistence, and A2UI experimentation. The Django backend currently provides Conversation and Message CRUD APIs. The frontend is not yet connected to that backend.
+The current implementation has completed the first authenticated Flutter-to-Django chat flow. Demo users continue to use local Drift persistence; Account users authenticate against Django and use remote conversation and message APIs. The application does not yet generate assistant responses automatically.
 
 ## 2. Vision
 
@@ -23,9 +25,7 @@ The longer-term direction is to combine conversational AI with structured health
 
 ## 4. Target Users
 
-The intended users are people who want a more accessible and conversational way to explore general healthcare information and healthcare services.
-
-Potential user groups include people looking for general health information, searching for doctors or medical specialties, exploring appointment availability, or managing healthcare appointments. These are intended user groups, not the result of validated market research.
+The intended users are people who want a more accessible and conversational way to explore general healthcare information and healthcare services. Potential user groups include people looking for general health information, searching for doctors or medical specialties, exploring appointment availability, or managing healthcare appointments. These are intended user groups, not the result of validated market research.
 
 ## 5. Core Product Experience
 
@@ -59,24 +59,26 @@ Relevant interactive UI may appear
 User completes a healthcare workflow
 ```
 
-Only parts of this journey are implemented. The Flutter chat currently persists conversations and messages locally. The Django backend separately exposes remote Conversation and Message CRUD APIs. There is no remote authentication, no server-side ownership enforcement, no Flutter/backend integration, and no AI response generation yet.
+Only the authentication and persisted chat foundation are currently implemented. Account users can send messages to Django and retrieve stored messages. No service currently generates an assistant response automatically. During development, an `ASSISTANT` message can be inserted manually in Django Admin to verify that Flutter displays it correctly.
 
 ## 6. Current Features and Status
 
 ### 6.1 Flutter Authentication
 
 **Implemented:**
-- Login screen with explicit Demo and Account mode selection.
-- Demo sign-in through `AuthCubit` and `DemoAuthRepository`.
-- Session details stored using SharedPreferences.
-- Session restoration when the application starts.
-- Logout clears the stored demo session.
+- Login screen with Demo and Account mode selection.
+- Demo sign-in through `AuthCubit` and `DemoAuthRepository` using the local demo credentials.
+- Remote Account sign-in through `RemoteAuthRepository` and the Django `/api/auth/login/` endpoint.
+- Session metadata stored using SharedPreferences.
+- JWT access and refresh tokens stored using `flutter_secure_storage`.
+- Startup session restoration and logout.
+- Dio client configured to attach the stored access token to protected API requests.
 
-**Not implemented:**
-- Remote account authentication.
-- Registration, password reset, token refresh, or backend authorization.
+**Not implemented or incomplete:**
+- Registration and password-reset UI/API.
+- Automatic access-token refresh and expired-session recovery in the Flutter client. Django exposes a refresh endpoint, but client-side refresh handling remains future work.
 
-The Account option is currently a UI placeholder. It should not be presented as working remote authentication.
+The backend authenticates against Django's built-in User model. A separate application-level `Account` is associated with that user through an `AuthIdentity` with provider `django`. The account/identity mapping is created on first successful login when it does not yet exist.
 
 ### 6.2 Flutter Chat and Local Persistence
 
@@ -84,52 +86,77 @@ The Account option is currently a UI placeholder. It should not be presented as 
 - Chat interface, message input, message bubbles, and message list.
 - Cubit-based chat state management.
 - `ChatRepository` abstraction and `DriftChatRepository`.
-- Local storage of conversations and messages in Drift.
-- Conversation queries scoped by local user ID.
-- Creation of new conversations and loading of messages.
-- Demo sample data initialization and reset operation.
+- Local conversation and message persistence using Drift.
+- Local conversation queries scoped by local user ID.
+- Demo sample data and demo-only reset operation.
+- Demo users continue to use Drift.
 
-**Not implemented:**
-- AI response generation.
-- Remote conversation storage or synchronization from Flutter.
-- Production-grade account isolation and authorization.
+The local Drift schema retains integer primary keys. The shared chat domain uses string conversation IDs; the Drift repository converts local integer IDs to strings at the repository boundary.
 
-The current demo uses a stable demo user ID. The database's `userId` field provides local ownership scoping; it is not a substitute for backend authorization.
+### 6.3 Flutter/Django Chat Integration
 
-### 6.3 Django Backend
+**Implemented and manually exercised:**
+- `ApiClient` centralizes Dio configuration and adds the JWT bearer token to protected requests.
+- `RemoteChatDataSource` calls the Django conversation and message endpoints.
+- `RemoteChatRepository` maps Django JSON into `ConversationSummary` and `ChatMessage` domain models.
+- Account users select the remote repository; Demo users select Drift.
+- Retrieve account conversations.
+- Retrieve messages for a conversation.
+- Create/persist user messages through the nested message endpoint.
+- Reload the message list after a user message is created.
+- Map `USER` and `ASSISTANT` roles to visible message bubbles.
+- Filter `SYSTEM` role messages from the normal chat UI.
+
+**Still to complete or explicitly verify:**
+- Remote new-conversation creation in a clean test case.
+- Conversation history UI and switching between conversations.
+- Conversation deletion and clear-all actions for Account users.
+- Persistence restoration after a full browser reload.
+- Remote repository tests and broader Flutter/Django integration tests.
+- Offline behavior and local/remote synchronization.
+
+The current Account chat page opens a conversation selected during initialization; a conversation history/switching interface is not yet complete. The New Chat action exists, but its remote creation behavior still needs explicit verification.
+
+### 6.4 Django Backend
 
 **Implemented:**
-- Backend service under `backends/django_chat/` using Django and Django REST Framework.
-- Django project configuration package `config`.
-- Chat application under `apps/chat/`.
-- `Conversation` and `Message` models using UUID primary keys.
-- A `Message` foreign key to `Conversation`, with cascade deletion.
-- Model serializers and API views.
-- Conversation list/create and detail endpoints.
-- Nested message list/create endpoint and message detail endpoint.
-- Manual `curl` verification of CRUD operations for both resources.
+- Django project under `backends/django_chat/`, with project package `config`.
+- `apps.accounts` contains `Account` and `AuthIdentity`.
+- Django built-in User model is used for email/password credentials.
+- Login and refresh endpoints use Django REST Framework and SimpleJWT.
+- JWT claims carry the application `account_id`.
+- `get_account_for_django_user()` resolves or creates the Account/AuthIdentity mapping.
+- `apps.chat` contains Conversation and Message models and their REST APIs.
+- Conversation and Message endpoints are scoped to the authenticated account.
+- Automated chat API security tests have been added.
+- Django `SECRET_KEY` is loaded from `.env`, and `.env` is ignored by Git.
 
-**Not implemented:**
-- Authentication and permission enforcement.
-- Filtering all API operations by authenticated conversation owner.
-- Automated backend API tests.
-- API integration with the Flutter application.
-- Production deployment and hardening.
+**Current development configuration:** Django uses SQLite and `DEBUG=True`. Production security review and deployment hardening are intentionally deferred until the mobile/web-to-backend workflow is complete.
 
-The current API accepts `external_user_id` in conversation creation for development. This field is not proof of identity. Before production use, the backend must authenticate the request, derive the trusted user identity from verified credentials, and enforce ownership on every conversation and message operation.
+### 6.5 Message Roles
 
-### 6.4 A2UI and Reusable Components
+Messages use three roles:
+
+| Role | Meaning | Normal Flutter chat UI |
+|---|---|---|
+| `USER` | Human user's message | Visible as a user bubble |
+| `ASSISTANT` | Assistant response (or manually entered response during testing) | Visible as an assistant bubble |
+| `SYSTEM` | Internal instruction or context for backend/AI processing | Hidden |
+
+The role is metadata that identifies the speaker. Setting a message role to `ASSISTANT` does not cause a response to be generated. Automatic generation has not been implemented.
+
+### 6.6 A2UI and Reusable Components
 
 **Implemented:**
 - `a2ui_core` and `a2ui_flutter` integration.
 - Standard A2UI catalog and rendering exploration.
-- A native Flutter `DoctorCard`.
+- Native Flutter `DoctorCard` component.
 - Widgetbook demonstrations for A2UI Text, Button, and Card, plus DoctorCard.
 
 **Not implemented:**
 - End-to-end AI-generated A2UI messages rendered inside the live chat workflow.
 
-### 6.5 Doctor Discovery, Appointments, and Patient Profile
+### 6.7 Doctor Discovery, Appointments, and Patient Profile
 
 A native `DoctorCard` component exists as a reusable UI example. Doctor search, doctor details, appointment availability and booking, appointment management, and patient profile services are not implemented.
 
@@ -140,33 +167,37 @@ A native `DoctorCard` component exists as a reusable UI example. Doctor search, 
 | Frontend | Flutter / Dart | Application UI and client |
 | Navigation | GoRouter | Client navigation |
 | State management | `flutter_bloc` / Cubit | Client feature state |
-| Local database | Drift / SQLite | Local conversation and message persistence |
-| Session and preferences | SharedPreferences | Demo session and lightweight preferences |
-| Interactive UI exploration | A2UI | Structured UI experimentation |
+| HTTP | Dio | HTTP requests and authentication interceptor |
+| Client token storage | `flutter_secure_storage` | JWT access and refresh tokens |
+| Local database | Drift / SQLite | Demo conversation and message persistence |
+| Session and preferences | SharedPreferences | Non-secret session metadata and preferences |
+| Interactive UI | A2UI | Structured UI experimentation |
 | Component development | Widgetbook | Component development and visual inspection |
-| Backend | Django / Django REST Framework | Conversation and Message REST APIs |
-| Backend ORM | Django ORM | Backend data models and persistence |
-
-The authentication provider, production database configuration, and AI provider have not yet been selected as implemented integrations.
+| Backend | Django / Django REST Framework | Authentication and chat REST APIs |
+| Token authentication | SimpleJWT | JWT access/refresh handling |
+| Backend ORM | Django ORM | Account, Conversation, and Message persistence |
 
 ## 8. Current Development Scope
 
 The current scope includes:
-- Flutter application structure, routing, theme, demo authentication, and local chat persistence.
+- Flutter application structure, routing, theme, and demo authentication.
+- Remote Account authentication against Django.
+- Authenticated remote conversation and message operations for Account users.
+- Local Drift-based chat for Demo users.
+- Django account identity mapping and account-scoped chat APIs.
 - A separate Widgetbook environment and A2UI component exploration.
-- A Django backend foundation with manually verified Conversation and Message CRUD APIs.
 
-Future scope includes server-side authentication and authorization, automated backend tests, Flutter/backend integration, local/remote synchronization, AI-powered responses, dynamic A2UI rendering, doctor discovery, appointment workflows, and patient profile functionality.
+The immediate work is to finish non-AI chat management: conversation creation, history, switching, deletion, and persistence verification. AI response generation is deliberately deferred until the basic chat lifecycle is complete.
 
 ## 9. Development Approach
 
 The project follows an incremental approach:
 - Build and verify a working foundation first.
+- Finish non-AI chat persistence and management before integrating AI.
 - Keep frontend, backend, AI, and healthcare business responsibilities explicit.
 - Start with one Django modular monolith; introduce another backend service only when a concrete operational or architectural need justifies it.
 - Keep UI, state management, and data access responsibilities distinct.
-- Introduce abstractions when they provide practical value.
-- Test important behavior throughout development and record whether verification was manual or automated.
+- Distinguish manual verification from automated test coverage.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [Backend Architecture](backends/ARCHITECTURE.md), and [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
 
@@ -174,10 +205,16 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [Backend Architecture](backends/ARCHITEC
 
 MedChat is a prototype, not a medical device, clinical service, or replacement for qualified healthcare professionals. It must not claim to provide definitive diagnoses or encourage users to ignore urgent symptoms. Emergency situations should be directed to appropriate emergency medical services.
 
-The current sample chat content is demonstration data and must not be interpreted as clinical guidance. Do not use real patient data with the current prototype. A production implementation will require appropriate privacy, security, access control, clinical safety, and regulatory review.
+The current sample chat content and manually entered assistant messages are demonstration data and must not be interpreted as clinical guidance. Do not use real patient data with the current prototype. A production implementation will require appropriate privacy, security, access control, clinical safety, and regulatory review.
 
-## 11. Project Status
+## 11. Project Status and Verification
 
-The Flutter foundation, demo authentication, local chat persistence, A2UI exploration, and Widgetbook environment are implemented. The Django backend now has manually tested Conversation and Message CRUD APIs. The two sides are not integrated yet.
+As of 26 November 2026:
+- Remote Account login from Flutter Web has been manually verified.
+- Authenticated conversation retrieval, message retrieval, and user-message creation have been manually verified through Django request logs.
+- Manual insertion of an `ASSISTANT` role message in Django Admin has been verified to display as an assistant bubble in Flutter.
+- `flutter analyze` completed with no issues after the integration changes.
+- `flutter test test/features/chat/presentation/cubit/chat_cubit_test.dart` passed all 5 tests.
+- `python manage.py test apps.chat.tests` previously passed 13 backend API/security tests.
 
-On 25 November 2026, the developer reported that Flutter analysis completed without issues and all 16 Flutter tests passed. Backend CRUD behavior was manually tested with `curl`; automated backend tests remain outstanding.
+Manual integration logs are not a substitute for automated end-to-end tests. Conversation creation, switching, deletion, and browser-reload restoration still require explicit verification.

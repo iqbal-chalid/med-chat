@@ -167,6 +167,7 @@ Current elements:
 - New Chat action.
 - Demo-only Reset Demo Data action.
 - Logout action.
+- Conversation history selection and Account conversation deletion are planned; they are not yet part of the current chat UI.
 
 Guidelines:
 
@@ -229,13 +230,17 @@ Guidelines:
 - Handle keyboard appearance without obscuring the input.
 - Provide visual feedback for disabled or loading states when implemented.
 
-### 6.5 Authentication UI
+### 6.5 Message Roles
+
+The backend defines `USER`, `ASSISTANT`, and `SYSTEM` message roles. The normal chat UI displays `USER` messages as user bubbles and `ASSISTANT` messages as assistant bubbles. `SYSTEM` messages are internal context/instructions and are not displayed as ordinary chat bubbles. The role identifies the speaker; it does not generate an assistant response.
+
+### 6.6 Authentication UI
 
 The login page provides an explicit mode selector:
-- Demo: local demo authentication using the sample credentials shown in the UI.
-- Account: placeholder for future remote account authentication.
+- Demo: local demo authentication through `DemoAuthRepository`.
+- Account: remote email/password authentication through Django and JWT.
 
-The Account option is not currently connected to a backend. UI copy and interaction must not imply that remote sign-in is already available.
+Both modes are currently supported. Account mode stores non-secret session metadata in SharedPreferences and JWT tokens in `flutter_secure_storage`. Registration and password-reset flows are not part of the current login UI. Avoid displaying development credentials or treating the prototype as a production authentication experience.
 
 ## 7. Reusable Components
 
