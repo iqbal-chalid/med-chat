@@ -12,6 +12,9 @@
         "med_chat/widgetbook/pubspec.yaml"
     ],
     "exclude": [
+        ".env",
+        "*.bat",
+        "migrations/",
         "__pycache__/",
         "*.py[cod]",
         ".venv/",

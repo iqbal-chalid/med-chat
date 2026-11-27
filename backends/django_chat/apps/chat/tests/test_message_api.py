@@ -82,9 +82,65 @@ class MessageAPITests(APITestCase):
 
         message = Message.objects.get(id=response.data["id"])
 
+        self.assertEqual(message.conversation, self.conversation_a)
+        self.assertEqual(message.role, Message.Role.USER)
+
+        assistant_message = Message.objects.get(
+            conversation=self.conversation_a,
+            role=Message.Role.ASSISTANT,
+        )
+        self.assertIn(
+            "The AI assistant is not yet connected.",
+            assistant_message.content,
+        )
+
+        messages = list(Message.objects.filter(conversation=self.conversation_a))
         self.assertEqual(
-            message.conversation,
-            self.conversation_a,
+            [item.role for item in messages],
+            [Message.Role.USER, Message.Role.USER, Message.Role.ASSISTANT],
+        )
+
+        list_response = self.client.get(self.list_url)
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [item["role"] for item in list_response.data],
+            ["USER", "USER", "ASSISTANT"],
+        )
+
+    def test_client_cannot_create_assistant_message(self):
+        response = self.client.post(
+            self.list_url,
+            {
+                "role": "ASSISTANT",
+                "content": "Pretend assistant response",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(
+            Message.objects.filter(
+                conversation=self.conversation_a,
+                content="Pretend assistant response",
+            ).exists()
+        )
+
+    def test_client_cannot_create_system_message(self):
+        response = self.client.post(
+            self.list_url,
+            {
+                "role": "SYSTEM",
+                "content": "Pretend system instruction",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(
+            Message.objects.filter(
+                conversation=self.conversation_a,
+                content="Pretend system instruction",
+            ).exists()
         )
 
     def test_cannot_create_message_in_another_accounts_conversation(self):
@@ -120,6 +176,22 @@ class MessageAPITests(APITestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_client_cannot_change_own_message_role_to_assistant(self):
+        url = reverse(
+            "message-detail",
+            kwargs={"pk": self.message_a.id},
+        )
+
+        response = self.client.patch(
+            url,
+            {"role": "ASSISTANT"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.message_a.refresh_from_db()
+        self.assertEqual(self.message_a.role, Message.Role.USER)
 
     def test_cannot_update_another_accounts_message(self):
         url = reverse(

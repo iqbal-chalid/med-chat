@@ -10,6 +10,7 @@ This directory contains MedChat's Django REST Framework backend. The service is 
 ## Current Status
 
 Implemented:
+
 - Django project configuration in `config/`.
 - Account and AuthIdentity identity models.
 - Django built-in User authentication by email and password.
@@ -22,6 +23,7 @@ Implemented:
 - Flutter integration for login and the basic conversation/message API flow, manually verified from Flutter Web.
 
 Not yet implemented or incomplete:
+
 - AI response generation and AI provider integration.
 - Registration and password-reset flows in the Flutter client.
 - Client-side automatic token refresh/retry and expired-session recovery.
@@ -41,6 +43,7 @@ backends/django_chat/
 │   └── chat/               # Conversation and Message API
 ├── requirements/           # Python dependency files
 ├── .env                    # Local secrets; ignored by Git
+├── .env.example            # Safe template for local setup
 └── manage.py
 ```
 
@@ -48,7 +51,7 @@ The local virtual environment and database files are development state and shoul
 
 ## Development Setup
 
-Open Windows CMD in `backends/django_chat/`, activate the backend virtual environment, and ensure dependencies are installed from the service's requirement files.
+Open Windows CMD in `backends/django_chat/`, activate the backend virtual environment, and ensure dependencies are installed from the service's requirement files. Copy `.env.example` to `.env` and replace the placeholder with a private random Django secret key before starting the backend. Do not commit or share `.env`.
 
 Start the Django development server with:
 
@@ -81,6 +84,7 @@ The explicit `apps.chat.tests` target is the verified command. A broader `python
 ## Development Environment
 
 Current development configuration includes:
+
 - Django `DEBUG=True`.
 - SQLite.
 - `SECRET_KEY` loaded from `.env`.
@@ -97,6 +101,7 @@ For local Flutter Web, the Flutter development server may select a different ori
 `Account` represents the MedChat application identity and has a UUID primary key, `created_at`, and `updated_at`.
 
 `AuthIdentity` links an Account to an external identity provider:
+
 - `account`: foreign key to `Account`.
 - `provider`: provider name.
 - `provider_user_id`: identifier within the provider.
@@ -109,6 +114,7 @@ The current provider name for Django credentials is `django`.
 The built-in Django User model stores username, email, password hash, and active status. The Account model does not store email/password credentials.
 
 `LoginSerializer`:
+
 1. Validates the request email and password fields.
 2. Finds Django User records with `email__iexact`.
 3. Requires exactly one matching user.
@@ -170,46 +176,46 @@ The endpoint validates the refresh token and verifies that the referenced Accoun
 
 ### Conversation
 
-| Field | Type / behavior |
-|---|---|
-| `id` | UUID primary key, generated automatically |
-| `account` | Foreign key to Account; assigned by backend ownership logic and read-only to clients |
-| `title` | Conversation title |
-| `created_at` | Automatically set on creation |
-| `updated_at` | Automatically updated |
+| Field        | Type / behavior                                                                      |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `id`         | UUID primary key, generated automatically                                            |
+| `account`    | Foreign key to Account; assigned by backend ownership logic and read-only to clients |
+| `title`      | Conversation title                                                                   |
+| `created_at` | Automatically set on creation                                                        |
+| `updated_at` | Automatically updated                                                                |
 
 ### Message
 
-| Field | Type / behavior |
-|---|---|
-| `id` | UUID primary key, generated automatically |
+| Field          | Type / behavior                                                        |
+| -------------- | ---------------------------------------------------------------------- |
+| `id`           | UUID primary key, generated automatically                              |
 | `conversation` | Foreign key to Conversation; cascade deletion; reverse name `messages` |
-| `role` | `USER`, `ASSISTANT`, or `SYSTEM` |
-| `content` | Message text |
-| `payload` | Nullable JSON field for structured content |
-| `created_at` | Automatically set on creation |
+| `role`         | `USER`, `ASSISTANT`, or `SYSTEM`                                       |
+| `content`      | Message text                                                           |
+| `payload`      | Nullable JSON field for structured content                             |
+| `created_at`   | Automatically set on creation                                          |
 
-The roles identify the message speaker/type. `ASSISTANT` is a stored role, not an AI generation trigger. `SYSTEM` is reserved for internal instructions/context and is filtered from the normal Flutter chat UI. Automatic assistant response generation is not implemented.
+The roles identify the message speaker/type. The message creation endpoint accepts only `USER` messages from the client. After saving a user message, the backend calls `SimpleResponder` and saves its fixed acknowledgement as an `ASSISTANT` message in the same transaction. `SYSTEM` remains reserved for backend/AI instructions and context, and is filtered from the normal Flutter chat UI. The current responder is not AI and does not interpret message content.
 
 ## API Endpoints
 
 All routes are mounted under `/api/`.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/login/` | Authenticate a Django User and return tokens plus Account UUID |
-| POST | `/api/auth/refresh/` | Validate refresh token and return a new access token |
-| GET | `/api/conversations/` | List conversations belonging to the authenticated Account |
-| POST | `/api/conversations/` | Create a conversation for the authenticated Account |
-| GET | `/api/conversations/{conversation_id}/` | Retrieve an owned conversation |
-| PUT | `/api/conversations/{conversation_id}/` | Fully update an owned conversation |
-| PATCH | `/api/conversations/{conversation_id}/` | Partially update an owned conversation |
-| DELETE | `/api/conversations/{conversation_id}/` | Delete an owned conversation |
-| GET | `/api/conversations/{conversation_id}/messages/` | List messages in an owned conversation |
-| POST | `/api/conversations/{conversation_id}/messages/` | Create a message in an owned conversation |
-| GET | `/api/messages/{message_id}/` | Retrieve a message owned through its conversation |
-| PUT/PATCH | `/api/messages/{message_id}/` | Update an owned message |
-| DELETE | `/api/messages/{message_id}/` | Delete an owned message |
+| Method    | Endpoint                                         | Description                                                    |
+| --------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| POST      | `/api/auth/login/`                               | Authenticate a Django User and return tokens plus Account UUID |
+| POST      | `/api/auth/refresh/`                             | Validate refresh token and return a new access token           |
+| GET       | `/api/conversations/`                            | List conversations belonging to the authenticated Account      |
+| POST      | `/api/conversations/`                            | Create a conversation for the authenticated Account            |
+| GET       | `/api/conversations/{conversation_id}/`          | Retrieve an owned conversation                                 |
+| PUT       | `/api/conversations/{conversation_id}/`          | Fully update an owned conversation                             |
+| PATCH     | `/api/conversations/{conversation_id}/`          | Partially update an owned conversation                         |
+| DELETE    | `/api/conversations/{conversation_id}/`          | Delete an owned conversation                                   |
+| GET       | `/api/conversations/{conversation_id}/messages/` | List messages in an owned conversation                         |
+| POST      | `/api/conversations/{conversation_id}/messages/` | Create a message in an owned conversation                      |
+| GET       | `/api/messages/{message_id}/`                    | Retrieve a message owned through its conversation              |
+| PUT/PATCH | `/api/messages/{message_id}/`                    | Update an owned message                                        |
+| DELETE    | `/api/messages/{message_id}/`                    | Delete an owned message                                        |
 
 ### Create a message
 
@@ -231,21 +237,22 @@ Example request body:
 
 The parent conversation is taken from the URL and assigned by the view. The client does not send a writable `conversation` field in the JSON body.
 
-### Create an assistant message manually for development
+### Automatic assistant response (Phase 1)
 
-For a temporary manual response test, create or edit a Message through Django Admin and set its `role` to `ASSISTANT`. Flutter maps this role to an assistant bubble. This is only a test technique; there is no automatic AI generation behind the role field.
+For Phase 1, submit a `USER` message through `POST /api/conversations/{conversation_id}/messages/`. The backend stores the user message and a fixed assistant acknowledgement. The API response body remains the created user message; retrieve the message list to see both records. Clients cannot create `ASSISTANT` or `SYSTEM` messages through this endpoint, nor change a user message role to impersonate the assistant. Non-user messages are backend-owned and cannot be edited by clients.
 
 ## Authorization Model
 
 The authenticated JWT contains the application `account_id`. Conversation querysets are scoped to that Account. Message collection and detail operations are scoped through the parent conversation's Account. The client does not send an Account ID as proof of ownership.
 
-The backend security test package previously passed 13 tests, including account ownership scenarios. Use `python manage.py test apps.chat.tests` for the verified test command.
+The backend security test package previously passed 13 tests, including account ownership scenarios. Phase 1 adds API tests for automatic response creation, client role restrictions, and prevention of client-side role changes; rerun the suite with `python manage.py test apps.chat.tests` because the new tests have not yet been executed.
 
 ## Flutter Integration Notes
 
 Flutter Web uses the development base URL `http://127.0.0.1:8000`. Android Emulator uses `http://10.0.2.2:8000`; emulator verification remains outstanding. Start the server with `0.0.0.0:8000` when host/emulator connectivity is needed.
 
 The client uses Dio and attaches the access token to protected requests. The current manual integration verification showed:
+
 - `GET /api/conversations/` → `200`.
 - `GET /api/conversations/{uuid}/messages/` → `200`.
 - `POST /api/conversations/{uuid}/messages/` → `201`.
@@ -256,6 +263,7 @@ The above were manual requests observed in the Django development-server log, no
 ## Security and Production Limitations
 
 Authentication and account ownership enforcement are implemented, but the current service remains development-only:
+
 - `DEBUG=True` and SQLite are retained intentionally.
 - Local CORS is permissive to support the changing Flutter Web dev-server port.
 - Local development uses HTTP.
@@ -269,7 +277,10 @@ Do not expose the current development service publicly or use real patient data 
 - `python manage.py test apps.chat.tests` passed 13 tests in the current development history.
 - Manual account login from Flutter Web succeeded on 26 November 2026.
 - Manual authenticated conversation/message requests succeeded, including user-message creation (`201 Created`).
-- Manual assistant-bubble display was tested by changing a message's role to `ASSISTANT` in Django Admin.
+- Added `apps/chat/responders.py` with the Phase 1 `SimpleResponder`.
+- `MessageListCreateView` creates the assistant acknowledgement in the same transaction as the user message.
+- Added API tests for the complete exchange and rejection of client-created `ASSISTANT`/`SYSTEM` messages.
+- Runtime test execution is pending in an environment with the backend requirements installed.
 
 ## Related Documentation
 
