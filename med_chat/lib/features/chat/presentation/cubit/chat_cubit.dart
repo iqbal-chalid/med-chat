@@ -76,7 +76,7 @@ class ChatCubit extends Cubit<ChatState> {
   Future<void> addUserMessage(String content) async {
     final trimmedContent = content.trim();
 
-    if (trimmedContent.isEmpty) return;
+    if (trimmedContent.isEmpty || state.isSending) return;
 
     final conversationId = state.activeConversationId;
 
@@ -89,12 +89,23 @@ class ChatCubit extends Cubit<ChatState> {
       createdAt: DateTime.now(),
     );
 
+    // Show the user's message immediately.
+    emit(
+      state.copyWith(
+        messages: [...state.messages, message],
+        isSending: true,
+        clearError: true,
+      ),
+    );
+
     try {
+      // Send message to the repository (Django or Drift).
       await _repository.addMessage(
         conversationId: conversationId,
         message: message,
       );
 
+      // Refresh messages to retrieve the persisted USER and ASSISTANT messages.
       final messages = await _repository.getMessages(conversationId);
       final conversations = await _repository.getConversations(_userId);
 
@@ -102,11 +113,12 @@ class ChatCubit extends Cubit<ChatState> {
         state.copyWith(
           messages: messages,
           conversations: conversations,
+          isSending: false,
           clearError: true,
         ),
       );
     } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
+      emit(state.copyWith(isSending: false, errorMessage: e.toString()));
     }
   }
 

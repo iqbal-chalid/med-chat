@@ -1,20 +1,34 @@
-# Backend Documentation
+# Backend Services
 
-This folder contains documentation for backend services in the MedChat repository. Backend source code remains under the repository-level `backends/` directory; documentation is centralized here.
+The `backends/` directory contains server-side services for MedChat. The current service is `django_chat/`, implemented with Django and Django REST Framework.
 
-## Documents
+## Architectural responsibility
 
-- [Backend Architecture](ARCHITECTURE.md) — backend directory convention, service boundaries, account identity, and architectural direction.
-- [Django Chat Service](django_chat/README.md) — setup, Account/AuthIdentity, JWT authentication, chat models, API endpoints, verification, and development limitations for `backends/django_chat/`.
+The backend is intended to become the application engine for the universal, server-driven conversational platform. It owns business rules, actions, workflow state, authorization, validation, persistence, application configuration, theme definitions, and server-generated UI descriptions.
 
-## Current Services
+AI is integrated behind a provider abstraction. The backend supplies context, interprets the provider's structured output, and controls application behavior. Flutter does not call the model service directly.
 
-| Service source | Documentation | Status |
-|---|---|---|
-| [`backends/django_chat/`](../../backends/django_chat/) | [Django Chat Service](django_chat/README.md) | Implemented development backend: JWT auth, account-scoped Conversation and Message APIs; Flutter integration manually verified |
+## Current service
 
-Future backend services should receive their own documentation subfolder only when they are actually introduced. Do not create placeholder service documentation for services that do not yet exist.
+- `django_chat/`: Django project with `apps.accounts` and `apps.chat`.
+- Authentication: Django built-in User credentials mapped to application Account/AuthIdentity records; JWT via SimpleJWT.
+- Chat: account-scoped Conversation and Message APIs.
+- AI: `BaseResponder`, `SimpleResponder`, and `GemmaResponder`.
+- Local inference: LiteRT-LM OpenAI-compatible API.
 
-## Current Backend Scope
+## Planned backend capabilities
 
-The Django service currently provides identity mapping, JWT login/refresh, and authenticated conversation/message endpoints. Automatic assistant response generation is not implemented. The immediate application work is to complete non-AI conversation management in Flutter before choosing an AI provider.
+These are architectural goals, not current implemented modules:
+
+- Action/capability registry and executor.
+- Workflow definitions and workflow instances/state.
+- Provider-neutral AI orchestration and response normalization.
+- Server-driven UI descriptions and GENUI protocol.
+- App branding/theme/configuration endpoints.
+- Business-domain modules (healthcare initially; other domains possible).
+
+## Directory convention
+
+Backend service directories use a technology/service naming convention, currently `django_chat/`. Keep cross-service API contracts and domain boundaries provider-neutral where practical.
+
+See [Backend Architecture](ARCHITECTURE.md) and [Django Chat Guide](django_chat/README.md).

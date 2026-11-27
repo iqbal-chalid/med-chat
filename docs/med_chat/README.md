@@ -1,177 +1,112 @@
-# MedChat Flutter App
+# MedChat Flutter Client
 
-This directory contains the main Flutter application for MedChat. It supports a local Demo mode and a remote Account mode connected to the Django backend.
+## Purpose
 
-**Last updated:** 26 November 2026
+The Flutter app is intended to evolve into the generic client runtime for a universal, server-driven conversational application platform. It should render supported GENUI components, apply server-provided theme/branding configuration, collect user interactions, and provide native/device capabilities.
+
+Business rules and business-specific workflow definitions belong on the backend. A new business case should normally use existing Flutter capabilities rather than require a new business-specific Flutter page. Flutter changes remain necessary when the generic widget catalog or native capability set must expand.
 
 ## Requirements
 
-- Flutter SDK compatible with the project's `pubspec.yaml`.
-- Dart SDK compatible with the project's `pubspec.yaml`.
+Use Flutter and Dart versions compatible with `pubspec.yaml`.
 
-Check the `environment` section in `pubspec.yaml` for the exact Dart SDK constraint.
+## Getting started
 
-## Getting Started
-
-From this directory:
-
-```cmd
+```powershell
 flutter pub get
 flutter run -d chrome
 ```
 
-List available devices and emulators:
+List devices:
 
-```cmd
+```powershell
 flutter devices
 flutter emulators
 ```
 
-Run on a specific device:
+## Development checks
 
-```cmd
-flutter run -d <device_id>
-```
-
-## Development Commands
-
-Analyze the application:
-
-```cmd
+```powershell
 flutter analyze
-```
-
-Run automated tests:
-
-```cmd
 flutter test
 ```
 
-Run the focused ChatCubit tests:
+Regenerate Drift code after database schema changes:
 
-```cmd
-flutter test test/features/chat/presentation/cubit/chat_cubit_test.dart
-```
-
-Regenerate Drift code after changing database tables or schema definitions:
-
-```cmd
+```powershell
 dart run build_runner build --delete-conflicting-outputs
 ```
 
-## Running with Django
+## Development API URLs
 
-Start the backend in a separate terminal from `backends/django_chat/`:
-
-```cmd
-py manage.py runserver 0.0.0.0:8000
-```
-
-The current platform-aware development API base URLs are:
-
-| Flutter runtime | API URL |
+| Runtime | API base URL |
 |---|---|
 | Chrome / Flutter Web | `http://127.0.0.1:8000` |
 | Windows desktop | `http://127.0.0.1:8000` |
 | Android Emulator | `http://10.0.2.2:8000` |
 
-The Chrome development server can choose a different local port at each run. Django CORS is configured permissively for development to accommodate that changing browser origin. This is development-only; production must use a restrictive origin allowlist and HTTPS.
+These are local development settings. Production must use HTTPS and environment-appropriate server configuration.
 
-For Android local HTTP development, the Android manifest currently allows cleartext traffic. This must not be carried into a production configuration.
-
-See [Django Backend Guide](../backends/django_chat/README.md) for API setup and [Application Architecture](../ARCHITECTURE.md) for the data flow.
-
-## Current Implementation
+## Current implementation
 
 ### Authentication
 
-- Login UI with Demo and Account mode selection.
-- `AuthCubit` with separate demo and account repositories.
-- Demo authentication through `DemoAuthRepository`.
-- Account authentication through `RemoteAuthRepository` and Django JWT login.
-- Session metadata stored in SharedPreferences.
-- JWT tokens stored in `flutter_secure_storage`.
-- Centralized Dio `ApiClient` with an access-token interceptor.
-- Shared ApiClient provided to authenticated chat data sources.
+- Demo and Account login modes.
+- `AuthCubit` with separate demo and remote repositories.
+- Account login through Django JWT API.
+- Session metadata in SharedPreferences.
+- JWT tokens in `flutter_secure_storage`.
+- Dio `ApiClient` with access-token attachment.
 
 ### Chat
 
-- `ChatRepository` contract.
-- `DriftChatRepository` for Demo users.
-- `RemoteChatDataSource` and `RemoteChatRepository` for Account users.
-- Repository selection based on the authenticated user's mode.
-- String conversation IDs in the domain; local Drift integer IDs are converted at the repository boundary, while remote IDs are UUID strings.
-- Remote conversation list retrieval.
-- Remote message retrieval and user-message creation.
-- `USER` and `ASSISTANT` role mapping for visible message bubbles.
-- `SYSTEM` messages filtered from the normal chat display.
-- New Chat action in the current chat app bar; remote new-conversation behavior still needs explicit verification.
+- `ChatRepository` abstraction.
+- Demo mode uses `DriftChatRepository`.
+- Account mode uses remote Django chat repository/data source.
+- String conversation IDs at the domain boundary.
+- USER and ASSISTANT messages render as chat bubbles; SYSTEM messages are filtered from normal chat display.
+- Optimistic display of user message while sending.
+- `ChatState.isSending` controls the typing indicator and input/send availability.
+- Current Dio settings: connect timeout 15 seconds, send timeout 30 seconds, receive timeout 120 seconds.
 
-### Other application areas
+### UI exploration
 
-- GoRouter navigation and Material 3 theme.
-- A2UI integration and native DoctorCard component.
+- Material 3 theme and centralized colors/theme files.
+- A2UI processor/catalog exploration.
+- Native DoctorCard component.
 - UI Playground.
+- Separate Widgetbook application.
 
-## Current Limitations and Next Work
+## Current AI exchange behavior
 
-- Account conversation history UI and switching between conversations are not complete.
-- Account single-conversation delete and clear-all flows are not complete in the UI.
-- Remote new-conversation creation and persistence after a full browser reload need explicit verification.
-- The client does not automatically refresh expired access tokens yet.
-- No local/remote synchronization or offline conflict policy is implemented.
-- No automatic assistant response generation exists. A message with role `ASSISTANT` is displayed as an assistant response, but the role does not invoke AI.
-- Registration and password-reset flows are not implemented in the Flutter client.
-- Doctor discovery, appointments, and patient profile workflows are not implemented.
-- Production deployment, security, privacy, and healthcare compliance work is deferred.
+In Account mode, Flutter submits a USER message to Django. Django invokes the configured responder and persists an ASSISTANT response. Flutter then reloads messages and conversation summaries. The local Gemma responder can take considerably longer than a normal API request; the sending indicator remains visible while the request is running.
 
-## Verification Record
+This is still a basic text response exchange. The canonical AI Response Contract, action/workflow orchestration, and live server-driven GENUI rendering are not yet implemented.
 
-On 26 November 2026:
-- `flutter analyze` completed with no issues after remote chat integration changes.
-- `flutter test test/features/chat/presentation/cubit/chat_cubit_test.dart` passed 5 tests.
-- Account login from Chrome and authenticated conversation/message requests were manually verified against Django.
-- Django logged a successful message creation response (`201 Created`) followed by message retrieval.
+## Long-term client responsibilities
 
-The focused five-test result is not a claim that every Flutter test suite has been executed in this verification pass. The Django request log is manual integration evidence, not automated end-to-end coverage.
+- Render generic chat and supported GENUI components.
+- Apply bounded server-provided branding/theme tokens.
+- Submit structured component events and user inputs.
+- Handle loading, empty, error, unsupported-component, and offline states.
+- Maintain compatibility with versioned server UI definitions.
+- Keep business rules and domain-specific workflow decisions out of Flutter.
 
-## Project Structure
+## Current limitations and follow-ups
 
-```text
-lib/
-├── app/
-│   ├── app.dart
-│   └── router.dart
-├── core/
-│   ├── a2ui/
-│   ├── config/
-│   ├── database/
-│   ├── network/
-│   ├── storage/
-│   └── theme/
-└── features/
-    ├── auth/
-    │   ├── data/
-    │   │   ├── datasources/
-    │   │   └── repositories/
-    │   ├── domain/
-    │   └── presentation/
-    ├── chat/
-    │   ├── data/
-    │   │   ├── datasources/
-    │   │   └── repositories/
-    │   ├── domain/
-    │   ├── models/
-    │   └── presentation/
-    └── playground/
-```
+- No completed server-driven theme/configuration API.
+- No complete dynamic server-driven GENUI workflow rendering in live chat.
+- No workflow/action protocol yet.
+- Token refresh and expired-session recovery require further work.
+- Retry/idempotency behavior for failed AI responses requires design.
+- Starting/switching conversations during an in-flight request should be reviewed.
+- Android device/emulator verification should complement Chrome testing.
+- Registration/password reset and healthcare domain workflows are not complete.
 
-## Related Documentation
+## Related documentation
 
 - [Project Overview](../PROJECT_OVERVIEW.md)
-- [Backend Architecture](../backends/ARCHITECTURE.md)
-- [Django Backend Guide](../backends/django_chat/README.md)
 - [Architecture](../ARCHITECTURE.md)
-- [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
 - [UI Guidelines](../UI_GUIDELINES.md)
-- [Widgetbook Guide](../WIDGETBOOK.md)
+- [Widgetbook](../WIDGETBOOK.md)
+- [Django Backend](../backends/django_chat/README.md)

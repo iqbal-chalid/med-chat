@@ -1,255 +1,165 @@
 # MedChat — Development Roadmap
 
-**Last updated:** 26 November 2026
+This roadmap distinguishes verified work from proposed architecture. It is intentionally incremental; the platform vision should guide decisions without forcing all future components into the current prototype at once.
 
-## Overview
+## Completed foundation
 
-This roadmap records completed implementation milestones, current work, and future stages. Development proceeds incrementally: verify a working foundation before adding the next layer of functionality. In particular, complete the ordinary non-AI chat lifecycle before selecting or integrating an AI provider.
+### Project and client foundation
 
-## Milestone 1 — Project Foundation
+- Flutter app structure and routing.
+- Demo and Account authentication modes.
+- Cubit-based state management.
+- Local Drift and remote Django chat repository abstraction.
+- Dio networking and JWT token storage.
+- A2UI/GENUI component exploration and Widgetbook catalog.
 
-**Status: Completed**
+### Django authentication and chat
 
-- [x] Initialize Flutter project and application structure.
-- [x] Configure GoRouter.
-- [x] Create application theme and color definitions.
-- [x] Add UI Playground route.
-- [x] Add initial UI component dependencies.
-- [x] Verify the application runs.
+- Django/DRF service structure.
+- Built-in Django User credentials mapped to application Account/AuthIdentity.
+- JWT login and refresh endpoints.
+- Account-scoped conversations and messages.
+- USER/ASSISTANT/SYSTEM message roles and backend ownership restrictions.
+- 17 chat tests passed in the latest recorded backend verification.
 
-## Milestone 2 — Widgetbook and UI Development Environment
+### Local AI integration
 
-**Status: Completed**
+- LiteRT-LM 0.20.0 installed on Windows.
+- Gemma 4 E2B imported and served locally.
+- Django `BaseResponder` abstraction with Simple and Gemma providers.
+- Environment-based provider/model/URL/timeout/system-prompt configuration.
+- Django saves user and assistant messages around inference.
+- Two real mobile exchanges completed successfully.
 
-- [x] Create a separate Widgetbook Flutter application.
-- [x] Configure MedChat as a local path dependency.
-- [x] Configure viewport and Material theme addons.
-- [x] Create initial component demonstrations.
-- [x] Configure manual Widgetbook registration.
-- [x] Verify Widgetbook with Flutter analysis.
+### Long-running inference UX
 
-## Milestone 3 — Local Infrastructure
+- Dio receive timeout increased to 120 seconds (connect 15s, send 30s).
+- `ChatState.isSending` added.
+- User message appears immediately.
+- Typing indicator remains visible while AI is generating.
+- Input/send control disabled during the request.
+- Flutter remains responsive and scrollable during inference.
+- `flutter analyze` passed after these changes.
 
-**Status: Completed**
+### Performance baseline
 
-- [x] Add Drift database dependency and create `AppDatabase`.
-- [x] Create Conversations and Messages tables.
-- [x] Configure conversation-message relationship and cascade deletion.
-- [x] Generate Drift database code.
-- [x] Create SharedPreferences service.
-- [x] Configure database access in the application.
-- [x] Configure Drift Web assets (`sqlite3.wasm` and `drift_worker.js`).
+- CPU/GPU/thread/speculative decoding experiments recorded in `docs/performance/medchat_local_llm_performance_baseline.md`.
+- Default CPU produced the best measured decode result in the recorded tests.
+- No permanent runtime tuning change was selected.
 
-## Milestone 4 — A2UI Integration and Component Exploration
+## Current stage: define the platform contracts
 
-**Status: Completed for exploration scope**
+### 1. Define the Application Workflow Model
 
-- [x] Add `a2ui_core` and `a2ui_flutter` dependencies.
-- [x] Explore `MessageProcessor`, `basicCatalog()`, and `A2uiSurface`.
-- [x] Create A2UI smoke test.
-- [x] Implement native DoctorCard component and widget tests.
-- [x] Create A2UI Text, Button, and Card demonstrations.
-- [x] Add DoctorCard to Widgetbook.
+This should precede finalizing the AI Response Contract because AI needs to understand the current workflow state and the valid next transitions.
 
-The complete AI-to-A2UI workflow inside live chat remains future work.
+Questions to resolve:
 
-## Milestone 5 — Chat UI and State Management
+- How are independent actions represented versus multi-step workflows?
+- How are workflow instances and collected parameters stored?
+- How can a workflow branch, revisit a previous step, pause, resume, or be cancelled?
+- How do natural-language changes and structured widget events enter the same workflow?
+- Which transitions can run automatically and which require user confirmation?
+- How are workflow versions handled when definitions change?
 
-**Status: Completed for initial chat UI**
+### 2. Define the Action Registry
 
-- [x] Create ChatMessage model and chat UI components.
-- [x] Create ChatPage.
-- [x] Support sending user messages and starting a new chat.
-- [x] Add ChatState and ChatCubit.
-- [x] Connect ChatPage to ChatCubit.
-- [x] Add Cubit tests.
-- [x] Verify chat interactions in the running application.
+- Stable action identifiers and descriptions.
+- Input/output schemas.
+- Required context and authorization.
+- Execution handler and result format.
+- Whether an action is read-only, state-changing, or consequential.
+- Whether confirmation is required.
+- Relationship between actions and workflow transitions.
 
-## Milestone 6 — Demo Authentication and Session Lifecycle
+### 3. Define the AI Response Contract
 
-**Status: Completed**
+After workflow/action concepts are clear, define a provider-neutral schema for:
 
-- [x] Add `AuthMode` and `AppUser`.
-- [x] Define `AuthRepository`.
-- [x] Implement `AuthSessionStorage` using SharedPreferences.
-- [x] Implement `DemoAuthRepository`.
-- [x] Add `AuthState` and `AuthCubit`.
-- [x] Implement demo login using `demo` / `demo`.
-- [x] Restore a saved demo session at application startup.
-- [x] Implement logout and clear the saved session.
-- [x] Connect authentication state to login/chat navigation.
+- Optional short natural-language message.
+- Intent and extracted parameters.
+- Proposed transition/action or clarification request.
+- References to known workflow context where necessary.
+- Confidence/uncertainty handling if it proves useful.
 
-## Milestone 7 — Local Chat Persistence
+The contract must express a proposal, not direct authorization to execute. Backend code owns action resolution and workflow progression. AI should not be required for deterministic widget events.
 
-**Status: Completed for Demo mode**
+### 4. Define the Server-driven UI / GENUI Protocol
 
-- [x] Add `userId` to the Conversations table and upgrade Drift schema to version 2.
-- [x] Define `ChatRepository` and implement `DriftChatRepository`.
-- [x] Load conversations for the active local user.
-- [x] Create a conversation when a demo user has none.
-- [x] Seed sample messages for a new demo user.
-- [x] Persist user messages and load messages from Drift.
-- [x] Update conversation timestamps when messages are added.
-- [x] Add New Chat behavior.
-- [x] Add demo-only Reset Demo Data behavior.
-- [x] Scope conversation queries and bulk deletion by local user ID.
-- [x] Configure Drift Web worker/WASM paths.
+- Component catalog and component identifiers.
+- Component property schemas.
+- Data binding and interaction/event identifiers.
+- Layout/composition rules.
+- Error and unsupported-component fallback.
+- Protocol/schema versioning and client capability negotiation.
+- Accessibility and responsive behavior.
 
-The Drift database continues to use integer IDs. The shared chat repository contract now exposes conversation IDs as strings so it can support remote UUIDs without changing the local database schema.
+### 5. Define server-driven app configuration
 
-## Milestone 8 — Backend Repository and Django CRUD Foundation
+- Business/app identity.
+- Logo and asset references.
+- Theme tokens and typography.
+- Welcome/onboarding content.
+- Feature/capability availability.
+- Configuration versioning and caching.
 
-**Status: Completed for initial CRUD scope**
+## Later implementation phases
 
-- [x] Establish `backends/` as the backend service parent.
-- [x] Adopt `{technology}_{service}` directory naming.
-- [x] Create `backends/django_chat/` and Django project package `config`.
-- [x] Organize Django code under `apps/`.
-- [x] Configure Django REST Framework.
-- [x] Implement Conversation and Message models, serializers, admin registration, and CRUD APIs.
-- [x] Define UUID primary keys and Message-to-Conversation cascade deletion.
-- [x] Add chronological Message ordering and conversation/time index.
-- [x] Manually test CRUD operations.
+### Phase A — backend orchestration foundation
 
-## Milestone 9 — Backend Identity, Authentication, Ownership, and Security Tests
+- Introduce workflow/action abstractions without coupling them to a specific model.
+- Keep existing chat API functional during migration.
+- Add deterministic workflow tests and action authorization tests.
+- Establish application context boundaries.
 
-**Status: Completed for development scope; production review deferred**
+### Phase B — GENUI runtime integration
 
-- [x] Define provider-independent `Account` and `AuthIdentity` identity architecture.
-- [x] Use Django's built-in User model for local email/password credentials.
-- [x] Implement the Django identity adapter using provider `django`.
-- [x] Implement JWT login at `POST /api/auth/login/`.
-- [x] Implement refresh endpoint at `POST /api/auth/refresh/`.
-- [x] Include application `account_id` in JWT claims.
-- [x] Migrate Conversation ownership to `Account`.
-- [x] Enforce authenticated account ownership in Conversation APIs.
-- [x] Enforce ownership in Message APIs through the parent conversation.
-- [x] Add automated API/security tests.
-- [x] Move Django `SECRET_KEY` to `.env` and ignore `.env` through Git.
-- [x] Manually verify account A cannot read account B's conversation/message records.
+- Implement a small generic Flutter renderer for a limited supported component set.
+- Connect component events to backend workflow transitions.
+- Use Widgetbook to test every generic component.
+- Avoid business-specific Flutter screens where a generic component composition is sufficient.
 
-**Backend test record:** `python manage.py test apps.chat.tests` passed 13 tests in the current development history. The explicit dotted test package path is used because running the broader `apps.chat` target triggered a test discovery import issue.
+### Phase C — server-driven branding/configuration
 
-**Deferred:** production environment review, DEBUG/production split, production database, HTTPS deployment, logging/monitoring, and broader deployment controls. The local development environment intentionally continues with `DEBUG=True` and SQLite until the application integration is complete.
+- Fetch app configuration and theme from backend.
+- Apply supported theme tokens and branding assets.
+- Define cache, refresh, and offline fallback behavior.
 
-## Milestone 10 — Flutter Account Authentication and Remote Chat Integration
+### Phase D — AI-assisted workflow coordination
 
-**Status: Core path implemented and manually verified; additional client hardening remains**
+- Connect provider-neutral AI contract to Django orchestration.
+- Provide current workflow context and allowed capabilities to the model.
+- Support intent interpretation, parameter extraction, clarification, and transition proposals.
+- Ensure backend controls execution and user confirmation.
+- Keep Gemma replaceable with another provider.
 
-- [x] Add Dio as the HTTP client.
-- [x] Add centralized `ApiClient` configuration.
-- [x] Add `AuthRemoteDataSource` for login and refresh endpoints.
-- [x] Add `flutter_secure_storage` token persistence.
-- [x] Keep non-secret session metadata in SharedPreferences.
-- [x] Add `RemoteAuthRepository` and integrate Account mode in `AuthCubit`.
-- [x] Preserve Demo mode and its local repository.
-- [x] Add an access-token interceptor for protected Dio requests.
-- [x] Share the ApiClient between authentication and chat.
-- [x] Add `RemoteChatDataSource` and `RemoteChatRepository`.
-- [x] Select Drift for Demo users and Django for Account users.
-- [x] Change the shared conversation ID type to `String` while retaining local Drift integer keys.
-- [x] Retrieve the authenticated user's conversations from Django.
-- [x] Retrieve messages for a conversation from Django.
-- [x] Create/persist a user message through the Django API and reload messages.
-- [x] Filter `SYSTEM` messages from the normal remote chat display.
+### Phase E — business-domain demonstrations
 
-**Manual verification on 26 November 2026:** Flutter Web Account login succeeded. Django logs confirmed conversation list retrieval, message retrieval, message creation (`201 Created`), and message reload. A manually changed `ASSISTANT` message was displayed as an assistant bubble.
+- Implement one complete business workflow (appointment booking is a possible example).
+- Demonstrate both natural-language and GENUI input paths.
+- Demonstrate user acceptance, rejection, modification, and redirection.
+- Measure model calls, latency, workflow completion, and fallback behavior.
 
-**Flutter verification:** `flutter analyze` reported no issues. `flutter test test/features/chat/presentation/cubit/chat_cubit_test.dart` passed 5 tests.
+### Phase F — platform hardening
 
-**Remaining client work:** automatic access-token refresh, expired-session handling, additional remote repository tests, end-to-end test automation, and explicit verification of conversation create/reload behavior.
+- Multi-tenant/business configuration if required.
+- API and UI protocol versioning.
+- Observability, retries, idempotency, and audit trail.
+- Security/privacy review and production deployment.
 
-## Milestone 11 — Complete Non-AI Conversation Management
+## Current known technical follow-ups
 
-**Status: In progress — next development focus**
+- Review retry behavior when Django persists a USER message but AI inference fails (current API returns 502 while the USER message remains stored).
+- Consider duplicate-send/idempotency handling before complex workflows.
+- Consider behavior when a conversation is switched or a new chat is started during an in-flight request.
+- Add a clear retry/resume UX for failed AI requests.
+- Evaluate token refresh and expired-session recovery on Flutter.
+- Test on Android Emulator/device in addition to Chrome.
+- Continue benchmarking with representative MedChat tasks only when optimization is needed; keep generic baseline separate from end-to-end latency.
 
-- [x] Retrieve the Account user's conversation list.
-- [x] Retrieve messages for the selected/initialized conversation.
-- [x] Persist and retrieve user messages.
-- [x] Display `ASSISTANT` messages and hide `SYSTEM` messages.
-- [ ] Verify remote new-conversation creation with a clean test account or explicit New Chat action.
-- [ ] Build a conversation history UI.
-- [ ] Allow users to switch between existing conversations.
-- [ ] Implement and expose single-conversation deletion in the Account UI.
-- [ ] Implement and expose clear-all-conversations with confirmation.
-- [ ] Verify conversation and message restoration after a full browser reload.
-- [ ] Add remote repository tests and broader client integration tests.
-- [ ] Check behavior for an account with zero conversations and after deleting the active conversation.
+## Deferred topics
 
-The current Account chat page can load remote data, but conversation history selection and deletion UI are not complete. Do not treat this milestone as finished until these flows are manually and automatically verified.
-
-## Milestone 12 — Assistant Response Generation
-
-**Status: Not started — intentionally deferred**
-
-- [ ] Decide on the first AI provider after the non-AI chat lifecycle is complete.
-- [ ] Define an assistant service/provider abstraction on the backend.
-- [ ] Define how conversation history and `SYSTEM` instructions are assembled.
-- [ ] Generate an assistant response after a user message is stored.
-- [ ] Persist the generated response with role `ASSISTANT`.
-- [ ] Return or retrieve the assistant response in Flutter.
-- [ ] Handle provider errors, timeouts, retries, and cancellation.
-- [ ] Consider streaming after the basic request/response flow works.
-- [ ] Add tests for provider adapters and assistant orchestration.
-
-The `ASSISTANT` role currently identifies a message as an assistant response; it does not generate one. A manual assistant message entered through Django Admin was used to verify Flutter's display behavior.
-
-## Milestone 13 — Dynamic UI with A2UI
-
-**Status: Planned**
-
-- [ ] Define the AI-to-A2UI response contract.
-- [ ] Represent structured A2UI content in the chat message model.
-- [ ] Render A2UI surfaces inside the conversation.
-- [ ] Support component actions and events.
-- [ ] Handle component event responses.
-- [ ] Add reusable healthcare components.
-- [ ] Test dynamic rendering and interactions.
-
-Potential components include DoctorCard, AppointmentCard, AvailabilitySelector, AppointmentConfirmation, and PatientInformationCard.
-
-## Milestone 14 — Healthcare Workflows
-
-**Status: Planned**
-
-- [ ] Define doctor data models and services.
-- [ ] Implement doctor discovery and details.
-- [ ] Define appointment data models.
-- [ ] Implement appointment availability.
-- [ ] Implement appointment booking and confirmation.
-- [ ] Implement appointment management.
-- [ ] Implement patient profile.
-- [ ] Add business logic and tests.
-
-Initial implementations may use simulated data. Real patient data must not be introduced without appropriate privacy and security controls.
-
-## Milestone 15 — Quality and Production Readiness
-
-**Status: Planned**
-
-- [ ] Review application and backend architecture.
-- [ ] Expand unit, widget, API, and end-to-end test coverage.
-- [ ] Review performance and accessibility.
-- [ ] Complete application security and privacy review.
-- [ ] Configure production secrets, database, CORS, hosts, and HTTPS.
-- [ ] Add logging, monitoring, backups, and error reporting.
-- [ ] Prepare release configuration.
-- [ ] Test supported Android, iOS, and web targets.
-- [ ] Conduct healthcare safety and regulatory review appropriate to the intended deployment.
-
-## Development Principles
-
-1. Keep the application working as development progresses.
-2. Complete and verify foundational work before adding complexity.
-3. Finish the non-AI conversation lifecycle before integrating AI.
-4. Keep UI, state management, data access, and backend responsibilities separate.
-5. Prefer Cubit for straightforward Flutter feature state management.
-6. Keep the backend a modular monolith until a separate service is justified.
-7. Keep AI integration independent of healthcare business rules.
-8. Distinguish manual verification from automated test coverage.
-9. Avoid abstractions before they provide practical value.
-10. Treat healthcare information as sensitive.
-
-## Current Development Position
-
-Milestones 1–9 are complete for their documented development scope. Milestone 10's core Account authentication and remote chat API path has been implemented and manually verified. The current task is **Milestone 11 — Complete Non-AI Conversation Management**. AI provider selection and response generation are deferred until this milestone is complete.
+- Customer deployment topology and multi-tenancy details.
+- Full healthcare domain model and production compliance.
+- Provider selection beyond the initial local Gemma implementation.
+- Broad native widget catalog beyond demonstrated business needs.

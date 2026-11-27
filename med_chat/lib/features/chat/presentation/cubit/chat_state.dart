@@ -7,6 +7,7 @@ class ChatState {
     this.conversations = const [],
     this.activeConversationId,
     this.isLoading = false,
+    this.isSending = false,
     this.errorMessage,
   });
 
@@ -14,6 +15,7 @@ class ChatState {
   final List<ConversationSummary> conversations;
   final String? activeConversationId;
   final bool isLoading;
+  final bool isSending;
   final String? errorMessage;
 
   ChatState copyWith({
@@ -21,6 +23,7 @@ class ChatState {
     List<ConversationSummary>? conversations,
     String? activeConversationId,
     bool? isLoading,
+    bool? isSending,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -29,6 +32,7 @@ class ChatState {
       conversations: conversations ?? this.conversations,
       activeConversationId: activeConversationId ?? this.activeConversationId,
       isLoading: isLoading ?? this.isLoading,
+      isSending: isSending ?? this.isSending,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }

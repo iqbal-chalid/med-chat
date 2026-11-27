@@ -2,6 +2,7 @@ from django.urls import reverse
 
 from rest_framework import status
 from rest_framework.test import APITestCase
+from unittest.mock import patch
 
 from apps.accounts.models import Account
 from apps.chat.models import Conversation, Message
@@ -68,7 +69,11 @@ class MessageAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data, [])
 
-    def test_create_message_in_own_conversation(self):
+    @patch("apps.chat.views.get_responder")
+    def test_create_message_in_own_conversation(self, mock_get_responder):
+        mock_responder = mock_get_responder.return_value
+        mock_responder.generate_response.return_value = "Test AI response"
+
         response = self.client.post(
             self.list_url,
             {
@@ -89,18 +94,35 @@ class MessageAPITests(APITestCase):
             conversation=self.conversation_a,
             role=Message.Role.ASSISTANT,
         )
-        self.assertIn(
-            "The AI assistant is not yet connected.",
-            assistant_message.content,
+
+        self.assertEqual(assistant_message.content, "Test AI response")
+
+        mock_responder.generate_response.assert_called_once_with(
+            [
+                {
+                    "role": "user",
+                    "content": "Message belonging to Account A",
+                },
+                {
+                    "role": "user",
+                    "content": "A new message from Account A",
+                },
+            ]
         )
 
         messages = list(Message.objects.filter(conversation=self.conversation_a))
+
         self.assertEqual(
             [item.role for item in messages],
-            [Message.Role.USER, Message.Role.USER, Message.Role.ASSISTANT],
+            [
+                Message.Role.USER,
+                Message.Role.USER,
+                Message.Role.ASSISTANT,
+            ],
         )
 
         list_response = self.client.get(self.list_url)
+
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             [item["role"] for item in list_response.data],
@@ -225,3 +247,45 @@ class MessageAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         self.assertTrue(Message.objects.filter(id=self.message_b.id).exists())
+
+    @patch("apps.chat.views.get_responder")
+    def test_conversation_history_includes_previous_assistant_message(
+        self,
+        mock_get_responder,
+    ):
+        mock_responder = mock_get_responder.return_value
+        mock_responder.generate_response.return_value = "Another AI response"
+
+        Message.objects.create(
+            conversation=self.conversation_a,
+            role=Message.Role.ASSISTANT,
+            content="Previous assistant response",
+        )
+
+        response = self.client.post(
+            self.list_url,
+            {
+                "role": "USER",
+                "content": "Follow-up question",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        mock_responder.generate_response.assert_called_once_with(
+            [
+                {
+                    "role": "user",
+                    "content": "Message belonging to Account A",
+                },
+                {
+                    "role": "assistant",
+                    "content": "Previous assistant response",
+                },
+                {
+                    "role": "user",
+                    "content": "Follow-up question",
+                },
+            ]
+        )

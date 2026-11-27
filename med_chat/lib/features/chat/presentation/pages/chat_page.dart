@@ -211,10 +211,14 @@ class _ChatPageState extends State<ChatPage> {
                   child: MessageList(
                     messages: state.messages,
                     scrollController: _scrollController,
+                    isSending: state.isSending,
                   ),
                 ),
 
-                MessageInput(onSend: _chatCubit.addUserMessage),
+                MessageInput(
+                  onSend: _chatCubit.addUserMessage,
+                  isSending: state.isSending,
+                ),
               ],
             ),
           );

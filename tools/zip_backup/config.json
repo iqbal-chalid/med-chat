@@ -13,6 +13,7 @@
     ],
     "exclude": [
         ".env",
+        ".env.example",
         "*.bat",
         "migrations/",
         "__pycache__/",

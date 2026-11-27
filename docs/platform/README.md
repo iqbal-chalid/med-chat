@@ -1,0 +1,20 @@
+# MedChat Platform Architecture Specifications
+
+This directory contains the platform-level design decisions agreed during the 27 November 2026 architecture session. These documents describe the intended architecture; they do not imply that the corresponding capabilities are already implemented. The implementation status remains documented in the project overview and development roadmap.
+
+## Documents
+
+- [Architecture](ARCHITECTURE.md)
+- [Application Workflow Model](APPLICATION_WORKFLOW_MODEL.md)
+- [AI Coordination Model](AI_COORDINATION_MODEL.md)
+- [Interaction Protocol](INTERACTION_PROTOCOL.md)
+- [GENUI Specification](GENUI_SPECIFICATION.md)
+- [Action System](ACTION_SYSTEM_SPECIFICATION.md)
+- [Workflow Engine](WORKFLOW_ENGINE_SPECIFICATION.md)
+- [Application Configuration](APPLICATION_CONFIGURATION_SPECIFICATION.md)
+- [Offline and Synchronization](OFFLINE_AND_SYNCHRONIZATION_SPECIFICATION.md)
+- [Security and Authentication](SECURITY_AND_AUTHENTICATION_SPECIFICATION.md)
+- [Error Handling and Observability](ERROR_HANDLING_AND_OBSERVABILITY_SPECIFICATION.md)
+- [Extensibility and Plugin Architecture](EXTENSIBILITY_AND_PLUGIN_ARCHITECTURE.md) — draft, not approved.
+
+These specifications are conceptual contracts. Concrete API schemas, database models, endpoint definitions, and implementation interfaces are deferred until the relevant development phase.

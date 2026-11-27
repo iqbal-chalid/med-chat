@@ -1,7 +1,6 @@
-from django.db import transaction
 from django.shortcuts import get_object_or_404
 
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.generics import (
     ListCreateAPIView,
     RetrieveUpdateDestroyAPIView,
@@ -10,7 +9,12 @@ from rest_framework.permissions import IsAuthenticated
 
 from .models import Conversation, Message
 from .serializers import ConversationSerializer, MessageSerializer
-from .responders import SimpleResponder
+from .responders import AIProviderError, get_responder
+
+import logging
+import time
+
+logger = logging.getLogger(__name__)
 
 
 class ConversationListCreateView(ListCreateAPIView):
@@ -36,6 +40,29 @@ class MessageListCreateView(ListCreateAPIView):
     serializer_class = MessageSerializer
     permission_classes = [IsAuthenticated]
 
+    HISTORY_LIMIT = 20
+
+    def create(self, request, *args, **kwargs):
+        request_start = time.perf_counter()
+
+        logger.info(
+            "[CHAT] Request received | conversation=%s",
+            self.kwargs["conversation_id"],
+        )
+
+        try:
+            response = super().create(request, *args, **kwargs)
+
+            return response
+
+        finally:
+            total_duration = time.perf_counter() - request_start
+
+            logger.info(
+                "[CHAT] Request finished | duration=%.2fs",
+                total_duration,
+            )
+
     def get_queryset(self):
         return Message.objects.filter(
             conversation__account=self.request.user,
@@ -43,9 +70,10 @@ class MessageListCreateView(ListCreateAPIView):
         )
 
     def perform_create(self, serializer):
+        total_start = time.perf_counter()
+
         role = serializer.validated_data.get("role")
 
-        # Assistant and system messages are created by the backend, never by the client.
         if role != Message.Role.USER:
             raise ValidationError({"role": "Only USER messages can be submitted."})
 
@@ -55,16 +83,82 @@ class MessageListCreateView(ListCreateAPIView):
             account=self.request.user,
         )
 
-        # Keep the user message and its automatic response as one atomic exchange.
-        with transaction.atomic():
-            user_message = serializer.save(conversation=conversation)
-            response_content = SimpleResponder().generate_response(user_message.content)
+        # 1. Save user message
+        stage_start = time.perf_counter()
 
-            Message.objects.create(
+        user_message = serializer.save(conversation=conversation)
+
+        logger.info(
+            "[CHAT] User message saved | duration=%.3fs",
+            time.perf_counter() - stage_start,
+        )
+
+        # 2. Retrieve conversation history
+        stage_start = time.perf_counter()
+
+        history = list(
+            Message.objects.filter(
                 conversation=conversation,
-                role=Message.Role.ASSISTANT,
-                content=response_content,
-            )
+                role__in=[
+                    Message.Role.USER,
+                    Message.Role.ASSISTANT,
+                ],
+            ).order_by("-created_at", "-id")[: self.HISTORY_LIMIT]
+        )
+
+        history.reverse()
+
+        messages = [
+            {
+                "role": message.role.lower(),
+                "content": message.content,
+            }
+            for message in history
+        ]
+
+        logger.info(
+            "[CHAT] History prepared | messages=%d | duration=%.3fs",
+            len(messages),
+            time.perf_counter() - stage_start,
+        )
+
+        # 3. Generate AI response
+        stage_start = time.perf_counter()
+
+        try:
+            responder = get_responder()
+            response_content = responder.generate_response(messages)
+
+        except AIProviderError as exc:
+            logger.exception("[CHAT] AI response generation failed")
+
+            raise AIServiceUnavailable(
+                detail=f"AI response generation failed: {exc}"
+            ) from exc
+
+        logger.info(
+            "[CHAT] AI response generated | duration=%.2fs",
+            time.perf_counter() - stage_start,
+        )
+
+        # 4. Save assistant response
+        stage_start = time.perf_counter()
+
+        Message.objects.create(
+            conversation=conversation,
+            role=Message.Role.ASSISTANT,
+            content=response_content,
+        )
+
+        logger.info(
+            "[CHAT] Assistant message saved | duration=%.3fs",
+            time.perf_counter() - stage_start,
+        )
+
+        logger.info(
+            "[CHAT] Message exchange completed | duration=%.2fs",
+            time.perf_counter() - total_start,
+        )
 
 
 class MessageDetailView(RetrieveUpdateDestroyAPIView):
@@ -82,6 +176,7 @@ class MessageDetailView(RetrieveUpdateDestroyAPIView):
             raise ValidationError({"detail": "Only USER messages can be edited."})
 
         requested_role = serializer.validated_data.get("role", message.role)
+
         if requested_role != Message.Role.USER:
             raise ValidationError(
                 {"role": "Message roles cannot be changed by clients."}

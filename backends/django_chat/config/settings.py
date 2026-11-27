@@ -174,3 +174,53 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+
+# --------------------------------------------------
+# AI Configuration
+# --------------------------------------------------
+
+AI_PROVIDER = os.getenv("AI_PROVIDER", "gemma").lower()
+
+GEMMA_API_URL = os.getenv(
+    "GEMMA_API_URL",
+    "http://127.0.0.1:9379/v1/chat/completions",
+)
+
+GEMMA_MODEL = os.getenv("GEMMA_MODEL", "gemma4-e2b")
+
+GEMMA_TIMEOUT = int(os.getenv("GEMMA_TIMEOUT", "120"))
+
+GEMMA_SYSTEM_PROMPT = os.getenv(
+    "GEMMA_SYSTEM_PROMPT",
+    (
+        "You are MedChat, a friendly and helpful healthcare conversation "
+        "assistant. Communicate naturally and clearly. Ask relevant follow-up "
+        "questions when information is insufficient. Do not claim to provide "
+        "a medical diagnosis. Do not replace professional medical advice. "
+        "For potentially urgent symptoms, encourage the user to seek "
+        "appropriate medical care."
+    ),
+)
+
+
+# --------------------------------------------------
+# Logging
+# --------------------------------------------------
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "loggers": {
+        "apps.chat": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
