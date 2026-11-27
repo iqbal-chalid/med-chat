@@ -73,34 +73,6 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
-  Future<void> _confirmLogout() async {
-    final authCubit = context.read<AuthCubit>();
-
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Logout'),
-          content: const Text('Are you sure you want to logout?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Logout'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted || shouldLogout != true) return;
-
-    await authCubit.logout();
-  }
-
   Future<void> _confirmResetDemoData() async {
     final shouldReset = await showDialog<bool>(
       context: context,
@@ -180,11 +152,6 @@ class _ChatPageState extends State<ChatPage> {
                       : () => _chatCubit.newChat(),
                   icon: const Icon(Icons.add_comment_outlined),
                   tooltip: 'New chat',
-                ),
-                IconButton(
-                  onPressed: _confirmLogout,
-                  icon: const Icon(Icons.logout_outlined),
-                  tooltip: 'Logout',
                 ),
                 const SizedBox(width: 8),
               ],

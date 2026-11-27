@@ -39,11 +39,11 @@ dart run build_runner build --delete-conflicting-outputs
 
 ## Development API URLs
 
-| Runtime | API base URL |
-|---|---|
+| Runtime              | API base URL            |
+| -------------------- | ----------------------- |
 | Chrome / Flutter Web | `http://127.0.0.1:8000` |
-| Windows desktop | `http://127.0.0.1:8000` |
-| Android Emulator | `http://10.0.2.2:8000` |
+| Windows desktop      | `http://127.0.0.1:8000` |
+| Android Emulator     | `http://10.0.2.2:8000`  |
 
 These are local development settings. Production must use HTTPS and environment-appropriate server configuration.
 
@@ -57,6 +57,23 @@ These are local development settings. Production must use HTTPS and environment-
 - Session metadata in SharedPreferences.
 - JWT tokens in `flutter_secure_storage`.
 - Dio `ApiClient` with access-token attachment.
+
+### Main navigation
+
+The authenticated application uses a persistent Material 3 bottom navigation bar with four destinations:
+
+| Destination | Route      | Responsibility                                                                                                                      | Current status                                                                                     |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Chat**    | `/chat`    | Conversational interface and access to conversation history. History is part of Chat, not a separate bottom-navigation destination. | Existing chat functionality is retained. The Chat toolbar does not provide logout.                 |
+| **Ongoing** | `/ongoing` | View active work and previously completed workflow activity.                                                                        | UI placeholder with **Active** and **History** tabs; workflow data integration is not implemented. |
+| **Actions** | `/actions` | Discover capabilities that users can initiate directly.                                                                             | UI placeholder; the Action Registry and action execution are not implemented.                      |
+| **Profile** | `/profile` | View account information and access logout.                                                                                         | Displays the current account information and provides logout. Settings are not implemented.        |
+
+The navigation is implemented by `app/router.dart` and `app/navigation/main_shell.dart`. GoRouter's `StatefulShellRoute.indexedStack` keeps each destination in its own navigation branch and preserves branch state while users switch destinations. Selecting the already-active destination returns that branch to its initial route.
+
+The **Ongoing** label is user-facing terminology. The underlying domain concept remains the workflow instance described in `docs/platform/APPLICATION_WORKFLOW_MODEL.md`; it is not a system-health or service-monitoring page.
+
+The Chat page remains the primary conversational experience. This navigation change does not replace or redesign its message list, message input, conversation handling, or AI response flow. Logout is accessed from Profile rather than the Chat toolbar.
 
 ### Chat
 
