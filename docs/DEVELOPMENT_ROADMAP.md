@@ -7,6 +7,8 @@ This roadmap distinguishes verified work from proposed architecture. It is inten
 ### Project and client foundation
 
 - Flutter app structure and routing.
+- Authenticated bottom navigation with Chat, Ongoing, Actions, and Profile destinations.
+- Ongoing Active/History placeholder, Actions placeholder, and Profile account/logout page.
 - Demo and Account authentication modes.
 - Cubit-based state management.
 - Local Drift and remote Django chat repository abstraction.
@@ -163,3 +165,8 @@ The contract must express a proposal, not direct authorization to execute. Backe
 - Full healthcare domain model and production compliance.
 - Provider selection beyond the initial local Gemma implementation.
 - Broad native widget catalog beyond demonstrated business needs.
+
+
+## Documentation
+
+Use the [Documentation Index](README.md) to navigate the project guides and specifications. The [Flutter Client Guide](med_chat/README.md) records the current navigation and client behavior.

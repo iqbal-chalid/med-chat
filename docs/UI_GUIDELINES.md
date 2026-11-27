@@ -124,7 +124,9 @@ Do not imply that an operation has completed merely because AI proposed it or th
 ## 8. Current Flutter UI implementation
 
 - Material 3 theme and centralized app colors/theme files.
+- Authenticated app shell with Chat, Ongoing, Actions, and Profile bottom-navigation destinations.
 - Chat page, message bubbles, message list, and message input.
+- Ongoing currently has Active and History placeholder tabs; Actions is a placeholder; Profile shows account information and logout.
 - Sending state with typing indicator and disabled input while awaiting response.
 - A2UI processor/catalog exploration and a native DoctorCard component.
 - UI Playground and separate Widgetbook app.
@@ -139,3 +141,13 @@ The current live chat does not yet render arbitrary server-provided workflow UI 
 - Hard-coding business rules in Flutter.
 - Treating every user interaction as a new AI chat request.
 - Hiding important confirmation or failure states inside conversational text only.
+
+
+## Related documentation
+
+- [Documentation Index](README.md)
+- [Project Overview](PROJECT_OVERVIEW.md)
+- [Flutter Client Guide](med_chat/README.md)
+- [Widgetbook Guide](WIDGETBOOK.md)
+- [GENUI Specification](platform/GENUI_SPECIFICATION.md)
+- [Platform Specifications](platform/README.md)

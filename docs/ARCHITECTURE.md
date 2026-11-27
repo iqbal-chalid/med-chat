@@ -1,4 +1,4 @@
-# Backend Architecture
+# Backend Application Architecture
 
 ## 1. Role of the backend
 
@@ -112,3 +112,12 @@ Not finalized. Candidate concepts include a short optional message, intent, extr
 ## 8. Future portability
 
 Django is the current backend, but the mobile client and AI contract should not rely on Django ORM models, Django auth internals, or LiteRT-LM-specific response structures. If the server implementation changes later, the public API and workflow/UI protocols should remain stable where possible.
+
+
+## Related documentation
+
+- [Project Overview](PROJECT_OVERVIEW.md)
+- [Backend Services Overview](backends/README.md)
+- [Backend Repository Architecture](backends/ARCHITECTURE.md)
+- [Platform Architecture](platform/ARCHITECTURE.md)
+- [Development Roadmap](DEVELOPMENT_ROADMAP.md)

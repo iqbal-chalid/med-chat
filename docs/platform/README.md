@@ -18,3 +18,13 @@ This directory contains the platform-level design decisions agreed during the 27
 - [Extensibility and Plugin Architecture](EXTENSIBILITY_AND_PLUGIN_ARCHITECTURE.md) — draft, not approved.
 
 These specifications are conceptual contracts. Concrete API schemas, database models, endpoint definitions, and implementation interfaces are deferred until the relevant development phase.
+
+
+## Project context
+
+- [Repository README](../../README.md)
+- [Documentation Index](../README.md)
+- [Project Overview](../PROJECT_OVERVIEW.md)
+- [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
+- [Backend Application Architecture](../ARCHITECTURE.md)
+- [UI and GENUI Guidelines](../UI_GUIDELINES.md)

@@ -1,68 +1,84 @@
-# MedChat Widgetbook
+# MedChat
 
-## Purpose
+MedChat is a conversational application platform prototype built around a reusable Flutter client and a replaceable backend. The long-term goal is to let backend capabilities, workflows, configuration, and declarative UI descriptions define business experiences while Flutter provides the shared application runtime.
 
-This is the separate Widgetbook application for developing and inspecting reusable Flutter components. In the target server-driven architecture, the supported component catalog is the vocabulary that the backend may use when describing UI for Flutter to render.
+The current repository contains a Flutter client, a Django REST Framework backend, local AI-provider integration, and exploratory A2UI/GENUI component work. The broader action/workflow orchestration and live server-driven UI architecture are documented as planned platform capabilities; they are not all implemented yet.
 
-## Run
+## Start here
+
+| If you want to... | Read |
+|---|---|
+| Understand the product vision, scope, and implementation status | [Project Overview](docs/PROJECT_OVERVIEW.md) |
+| Find any project document | [Documentation Index](docs/README.md) |
+| Develop the Flutter application | [Flutter Client Guide](docs/med_chat/README.md) |
+| Develop or inspect reusable UI components | [Widgetbook Guide](docs/WIDGETBOOK.md) |
+| Understand the backend services and repository layout | [Backend Services](docs/backends/README.md) |
+| Set up and work on the Django backend | [Django Chat Backend](docs/backends/django_chat/README.md) |
+| Review the development sequence and next work | [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) |
+| Understand the platform-level target architecture | [Platform Specifications](docs/platform/README.md) |
+
+## Repository layout
+
+```text
+med-chat/
+├── README.md
+├── med_chat/                         # Flutter production application
+│   └── widgetbook/                   # Separate Widgetbook Flutter application
+├── backends/
+│   └── django_chat/                  # Current Django + DRF backend
+└── docs/
+    ├── README.md                     # Documentation index
+    ├── PROJECT_OVERVIEW.md
+    ├── ARCHITECTURE.md               # Backend application responsibilities and target engine
+    ├── DEVELOPMENT_ROADMAP.md
+    ├── UI_GUIDELINES.md
+    ├── WIDGETBOOK.md
+    ├── med_chat/                     # Flutter-specific documentation
+    ├── backends/                     # Backend repository and service documentation
+    ├── platform/                     # Platform architecture specifications
+    └── performance/                  # Local model performance records
+```
+
+## Current implementation at a glance
+
+- **Flutter client:** Demo and Account authentication, Cubit-based state management, chat UI, local/remote chat repository abstraction, and four authenticated navigation destinations: Chat, Ongoing, Actions, and Profile.
+- **Django backend:** Account identity mapping, JWT login/refresh, account-scoped conversation/message APIs, and a responder abstraction.
+- **AI:** Django can use the local LiteRT-LM OpenAI-compatible endpoint through `GemmaResponder`; `SimpleResponder` remains available for development/testing. The provider is selected through `AI_PROVIDER`.
+- **Local persistence and networking:** Drift, Dio, SharedPreferences, and secure token storage are used in the Flutter client.
+- **Platform direction:** Action registry, workflow engine, provider-neutral structured AI response contract, server-driven app configuration, and live server-driven GENUI rendering remain future implementation work.
+
+For verified details and limitations, use the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
+
+## Development entry points
+
+Run commands from the relevant application directory.
+
+### Flutter application
 
 ```powershell
+cd med_chat
 flutter pub get
+flutter analyze
+flutter test
 flutter run
 ```
 
-For Chrome:
+### Widgetbook
 
 ```powershell
-flutter run -d chrome
+cd med_chat/widgetbook
+flutter pub get
+flutter analyze
+flutter test
+flutter run
 ```
 
-## Current use cases
+Widgetbook is a separate component-development and inspection application, not the production MedChat app. See the [Widgetbook Guide](docs/WIDGETBOOK.md).
 
-- A2UI Text.
-- A2UI Button.
-- A2UI Card.
-- Native Doctor Card.
+### Django backend
 
-Use cases are registered in `lib/main.dart`.
+Follow the environment setup in [Django Chat Backend](docs/backends/django_chat/README.md). The development server is started from `backends/django_chat/` after configuring its local environment.
 
-## Project relationship
+## Important status note
 
-Widgetbook is a separate Flutter application that uses the main MedChat project as a local path dependency. Keep reusable widget source in the main app and import it into Widgetbook. Do not duplicate production component implementations in the catalog app.
-
-## Future catalog direction
-
-Prioritize business-neutral components that can be reused across domains:
-
-- Text, rich text, buttons, cards.
-- Single/multiple selection lists.
-- Input fields and grouped forms.
-- Date/time and schedule selectors.
-- Review/summary panels.
-- Status, progress, loading, empty, and error components.
-
-This is a proposed catalog, not a statement that every item already exists.
-
-## Component requirements
-
-- Stable component identifier and versioned property schema.
-- Structured event names and typed values.
-- Responsive layouts and accessibility semantics.
-- Loading, empty, error, disabled, and selected states where relevant.
-- Safe handling of missing or malformed properties.
-- Widgetbook examples and tests for interactive behavior.
-
-The server may compose supported components and provide their data/properties. It cannot create a new native Flutter widget simply by naming it in JSON. Adding a new generic rendering/native capability may require a Flutter update.
-
-## A2UI notes
-
-The current demonstrations use the A2UI integration and its processor/catalog/surface renderer. Keep identifiers valid for the package in use. The future production protocol should be explicitly versioned, allowlisted, and declarative; do not execute arbitrary code supplied by the server.
-
-## Add a use case
-
-1. Add a Dart file under `lib/use_cases/`.
-2. Implement a focused component demonstration.
-3. Register it in `lib/main.dart`.
-4. Inspect different viewport sizes and component states.
-5. Add tests for important interactions.
-6. Update documentation when catalog conventions change.
+The architecture documents distinguish implemented behavior from proposed design. A specification or roadmap item does not mean its API, database model, UI, or runtime capability already exists. Check the [Project Overview](docs/PROJECT_OVERVIEW.md), [Flutter Client Guide](docs/med_chat/README.md), and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) for implementation status.

@@ -279,3 +279,12 @@ litert-lm benchmark --backend npu --runs 3
 **Status:** Initial performance baseline recorded. No permanent
 LiteRT-LM backend or thread tuning has been selected. Current working
 configuration remains the default CPU configuration.
+
+
+## Related documentation
+
+- [Repository README](../../README.md)
+- [Documentation Index](../README.md)
+- [Project Overview](../PROJECT_OVERVIEW.md)
+- [Backend Application Architecture](../ARCHITECTURE.md)
+- [Development Roadmap](../DEVELOPMENT_ROADMAP.md)

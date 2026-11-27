@@ -19,12 +19,16 @@ Implemented:
 - Account-scoped Conversation and Message API operations.
 - Conversation and Message UUID primary keys.
 - Django Admin registration for account/chat data as configured in the service.
-- Automated chat API/security tests.
+- Automated chat API/security tests (17 test methods are present in the current chat test package; see the verification note below).
 - Flutter integration for login and the basic conversation/message API flow, manually verified from Flutter Web.
+- Basic assistant text generation through the `BaseResponder` abstraction.
+- `GemmaResponder` integration with the local LiteRT-LM OpenAI-compatible endpoint.
+- `SimpleResponder` as a fixed development/test provider.
 
 Not yet implemented or incomplete:
 
-- AI response generation and AI provider integration.
+- A provider-neutral structured AI response contract (the current responder returns plain text).
+- Action registry/execution and workflow orchestration.
 - Registration and password-reset flows in the Flutter client.
 - Client-side automatic token refresh/retry and expired-session recovery.
 - Full conversation history/switch/delete/clear-all UI in Flutter.
@@ -172,6 +176,17 @@ Request:
 
 The endpoint validates the refresh token and verifies that the referenced Account exists. It returns a new `access` token. Flutter currently stores the refresh token but does not yet automatically call this endpoint when an access token expires.
 
+## AI Responder Configuration
+
+The backend selects a responder using `AI_PROVIDER`:
+
+| Setting | Behavior |
+|---|---|
+| `AI_PROVIDER=gemma` | Uses `GemmaResponder` and the LiteRT-LM OpenAI-compatible endpoint. This is the default in the current Django settings. |
+| `AI_PROVIDER=simple` | Uses `SimpleResponder`, which returns a fixed development/test response. |
+
+Gemma settings are read from `GEMMA_API_URL`, `GEMMA_MODEL`, `GEMMA_TIMEOUT`, and `GEMMA_SYSTEM_PROMPT`. Defaults are defined in `config/settings.py`. The current responder interface returns assistant text; structured AI output, action selection, and workflow coordination remain future work.
+
 ## Data Models
 
 ### Conversation
@@ -195,7 +210,7 @@ The endpoint validates the refresh token and verifies that the referenced Accoun
 | `payload`      | Nullable JSON field for structured content                             |
 | `created_at`   | Automatically set on creation                                          |
 
-The roles identify the message speaker/type. The message creation endpoint accepts only `USER` messages from the client. After saving a user message, the backend calls `SimpleResponder` and saves its fixed acknowledgement as an `ASSISTANT` message in the same transaction. `SYSTEM` remains reserved for backend/AI instructions and context, and is filtered from the normal Flutter chat UI. The current responder is not AI and does not interpret message content.
+The roles identify the message speaker/type. The message creation endpoint accepts only `USER` messages from the client. After saving a user message, the backend builds recent USER/ASSISTANT conversation history and calls the responder selected by `AI_PROVIDER`. The default setting is `gemma`, which uses `GemmaResponder` and the configured LiteRT-LM endpoint; setting `AI_PROVIDER=simple` selects the fixed `SimpleResponder` response for development/testing. The returned assistant text is stored as an `ASSISTANT` message. `SYSTEM` remains reserved for backend/AI instructions and context, and is filtered from the normal Flutter chat UI. This is basic text generation, not yet structured intent/action/workflow orchestration.
 
 ## API Endpoints
 
@@ -237,15 +252,17 @@ Example request body:
 
 The parent conversation is taken from the URL and assigned by the view. The client does not send a writable `conversation` field in the JSON body.
 
-### Automatic assistant response (Phase 1)
+### Assistant response generation
 
-For Phase 1, submit a `USER` message through `POST /api/conversations/{conversation_id}/messages/`. The backend stores the user message and a fixed assistant acknowledgement. The API response body remains the created user message; retrieve the message list to see both records. Clients cannot create `ASSISTANT` or `SYSTEM` messages through this endpoint, nor change a user message role to impersonate the assistant. Non-user messages are backend-owned and cannot be edited by clients.
+Submit a `USER` message through `POST /api/conversations/{conversation_id}/messages/`. The backend stores the user message, assembles recent conversation history, invokes the configured responder, and stores the generated text as an `ASSISTANT` message. The API response body remains the created user message; retrieve the message list to see both records.
+
+If responder generation fails, the API returns an AI service error. The user message has already been saved and remains in the conversation; clients should not assume the failed request rolled it back. Clients cannot create `ASSISTANT` or `SYSTEM` messages through this endpoint, nor change a user message role to impersonate the assistant. Non-user messages are backend-owned and cannot be edited by clients.
 
 ## Authorization Model
 
 The authenticated JWT contains the application `account_id`. Conversation querysets are scoped to that Account. Message collection and detail operations are scoped through the parent conversation's Account. The client does not send an Account ID as proof of ownership.
 
-The backend security test package previously passed 13 tests, including account ownership scenarios. Phase 1 adds API tests for automatic response creation, client role restrictions, and prevention of client-side role changes; rerun the suite with `python manage.py test apps.chat.tests` because the new tests have not yet been executed.
+The current chat test package contains 17 test methods, including account ownership scenarios, message creation, responder behavior, and client role restrictions. The latest project verification record reports 17 passing tests. Rerun the suite with `python manage.py test apps.chat.tests` after backend changes.
 
 ## Flutter Integration Notes
 
@@ -274,13 +291,13 @@ Do not expose the current development service publicly or use real patient data 
 ## Verification Record
 
 - Backend system checks previously completed without issues.
-- `python manage.py test apps.chat.tests` passed 13 tests in the current development history.
+- The current `apps.chat.tests` package contains 17 test methods across `test_conversation_api.py` and `test_message_api.py`. The latest project verification record reports 17 passing chat tests; rerun the command below after backend changes.
 - Manual account login from Flutter Web succeeded on 26 November 2026.
 - Manual authenticated conversation/message requests succeeded, including user-message creation (`201 Created`).
-- Added `apps/chat/responders.py` with the Phase 1 `SimpleResponder`.
-- `MessageListCreateView` creates the assistant acknowledgement in the same transaction as the user message.
-- Added API tests for the complete exchange and rejection of client-created `ASSISTANT`/`SYSTEM` messages.
-- Runtime test execution is pending in an environment with the backend requirements installed.
+- `apps/chat/responders.py` provides `BaseResponder`, `SimpleResponder`, `GemmaResponder`, and `get_responder()`.
+- `config/settings.py` defaults `AI_PROVIDER` to `gemma`; provider and Gemma endpoint/model/timeout/system-prompt settings are environment-configurable.
+- `MessageListCreateView` saves the USER message, calls the configured responder, and then saves the ASSISTANT response. The responder call is not wrapped in a transaction that rolls back the already-saved USER message on provider failure.
+- API tests cover account scoping, message creation, responder behavior, and client role restrictions.
 
 ## Related Documentation
 

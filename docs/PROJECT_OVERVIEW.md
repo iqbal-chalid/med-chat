@@ -24,7 +24,11 @@ Conversation is the glue between the user and application capabilities. It is no
 
 ### Current prototype
 
-- Flutter chat client with Demo and Account modes.
+- Flutter client with Demo and Account modes and four authenticated navigation destinations: Chat, Ongoing, Actions, and Profile.
+- Chat remains the primary conversational experience; conversation history is accessed within Chat rather than through a separate bottom-navigation destination.
+- Ongoing currently provides Active and History placeholder tabs; workflow data integration is not implemented.
+- Actions is a placeholder for directly initiated capabilities; the Action Registry is not implemented.
+- Profile displays account information and provides logout.
 - Local Drift persistence for Demo chat.
 - Django/DRF Account authentication and chat APIs.
 - Local Gemma 4 E2B inference through LiteRT-LM.
@@ -131,3 +135,13 @@ This is an illustrative future workflow; appointment booking is not currently im
 - Giving the LLM unrestricted access to business data or execution.
 - Requiring an LLM call for every button tap or workflow transition.
 - Treating the current prototype as production-ready healthcare software.
+
+
+## 10. Documentation
+
+- [Repository README](../README.md)
+- [Documentation Index](README.md)
+- [Flutter Client Guide](med_chat/README.md)
+- [Backend Services](backends/README.md)
+- [Platform Specifications](platform/README.md)
+- [Development Roadmap](DEVELOPMENT_ROADMAP.md)

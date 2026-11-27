@@ -86,10 +86,13 @@ flutter test
 
 ## Relationship to the Main Application
 
-Widgetbook is a separate Flutter application that uses the main MedChat project as a local path dependency. The main application source remains in the parent `med_chat/` directory. Widgetbook is intended for component development and visual inspection, not as the production application. The main app now has a remote Account chat path in addition to local Demo chat; this does not change the Widgetbook app or its component use cases. AI response generation and live-chat A2UI rendering are still future work.
+Widgetbook is a separate Flutter application that uses the main MedChat project as a local path dependency. The main application source remains in the parent `med_chat/` directory. Widgetbook is intended for component development and visual inspection, not as the production application. The main app has a remote Account chat path in addition to local Demo chat, and Django can generate basic assistant text through its configured responder. This does not change the Widgetbook app or its component use cases. Live-chat rendering of server-provided A2UI/GENUI descriptions, structured AI orchestration, and workflow integration remain future work.
 
 For more information, see:
 - [Project Overview](../../PROJECT_OVERVIEW.md)
 - [Architecture](../../ARCHITECTURE.md)
 - [UI Guidelines](../../UI_GUIDELINES.md)
 - [Widgetbook Guide](../../WIDGETBOOK.md)
+
+
+For the repository-wide entry point, see the [root README](../../../README.md) and the [documentation index](../../README.md).

@@ -145,7 +145,7 @@ Implemented in `apps.chat`:
 - Automated security tests.
 
 Verification recorded in the current development history:
-- `python manage.py test apps.chat.tests` passed 13 tests, including ownership/security coverage.
+- `python manage.py test apps.chat.tests` has a recorded result of 17 passing tests, including ownership/security and message/responder coverage.
 - Manual API tests confirmed account isolation: a different account cannot list or retrieve another account's resources.
 - On 26 November 2026, Flutter Web login and authenticated conversation/message requests were manually exercised. Django logs confirmed conversation retrieval, message retrieval, and message creation (`201 Created`).
 
@@ -169,14 +169,14 @@ Before deployment, review production `DEBUG`, allowed hosts, secret management, 
 
 The following remain open and should be decided when relevant work begins:
 - Whether AI orchestration initially belongs in Django or later becomes a separate service.
-- AI provider selection and provider adapter contract.
+- The provider-neutral structured AI response contract; the current provider abstraction returns plain assistant text.
 - Conversation context assembly and handling of `SYSTEM` messages.
 - Whether realtime delivery or streaming is required.
 - Local/remote synchronization and offline behavior.
 - Background processing and event delivery.
 - Production database and deployment configuration.
 
-The immediate application work is to complete non-AI conversation creation, history, switching, deletion, and persistence verification. Do not start a separate AI service before a concrete need has been established.
+The current backend already supports basic text response generation through the responder abstraction. The structured AI response contract, action registry, workflow engine, and server-driven UI endpoints remain future work. Continue improving conversation lifecycle behavior, error recovery, token refresh, and integration verification as prioritized in the [Development Roadmap](../DEVELOPMENT_ROADMAP.md). Do not start a separate AI service before a concrete need has been established.
 
 ## 12. Development Principles
 
@@ -188,3 +188,11 @@ The immediate application work is to complete non-AI conversation creation, hist
 6. Derive identity from verified authentication, never from client-supplied ownership fields.
 7. Distinguish manual verification from automated test coverage.
 8. Keep real patient data out of the prototype until appropriate security and privacy controls exist.
+
+
+## Related documentation
+
+- [Backend Services Overview](README.md)
+- [Django Chat Backend Guide](django_chat/README.md)
+- [Backend Application Architecture](../ARCHITECTURE.md)
+- [Platform Specifications](../platform/README.md)

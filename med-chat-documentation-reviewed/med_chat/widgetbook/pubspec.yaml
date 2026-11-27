@@ -1,0 +1,28 @@
+name: widgetbook_workspace
+description: "A new Flutter project."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  widgetbook: ^3.25.0
+  widgetbook_annotation: ^3.11.0
+
+  med_chat:
+    path: ../
+  a2ui_flutter: ^0.5.0
+  a2ui_core: ^0.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  widgetbook_generator: ^3.24.0
+  build_runner: ^2.16.1
+
+flutter:
+  uses-material-design: true

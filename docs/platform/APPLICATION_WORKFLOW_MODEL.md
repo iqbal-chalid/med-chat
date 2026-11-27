@@ -27,7 +27,7 @@ A workflow is not required to be a linear wizard. Depending on its rules, the us
 
 ## Cross-session continuity
 
-A user can resume an active workflow from another chat session. Chat history explains what happened; a Workflow Status / My Activities view aggregates where active and historical workflows stand. Starting a workflow automatically makes it discoverable in that status view.
+A user can resume an active workflow from another chat session. Chat history explains what happened; a Workflow Status / My Activities view aggregates where active and historical workflows stand. Starting a workflow automatically makes it discoverable in that status view. In the current Flutter navigation, **Ongoing** is the user-facing label reserved for this future activity-center responsibility; its Active and History tabs are currently placeholders without workflow data integration.
 
 ## Presentation and events
 
@@ -36,3 +36,6 @@ Workflow updates communicate current state. Activity events preserve the chronol
 ## Guiding distinction
 
 **Chat tells the story of what happened. Status tells the user where things stand.**
+
+
+See also: [Flutter Client Guide](../med_chat/README.md), [Workflow Engine Specification](WORKFLOW_ENGINE_SPECIFICATION.md), and [Platform Specifications Index](README.md).
