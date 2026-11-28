@@ -1,4 +1,9 @@
+import logging
+import time
+
+from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.generics import (
@@ -7,14 +12,17 @@ from rest_framework.generics import (
 )
 from rest_framework.permissions import IsAuthenticated
 
-from .models import Conversation, Message
+from .models import Conversation, ConversationSequence, Message
 from .serializers import ConversationSerializer, MessageSerializer
 from .responders import AIProviderError, get_responder
 
-import logging
-import time
-
 logger = logging.getLogger(__name__)
+
+
+class AIServiceUnavailable(APIException):
+    status_code = 503
+    default_detail = "AI service is temporarily unavailable."
+    default_code = "ai_service_unavailable"
 
 
 class ConversationListCreateView(ListCreateAPIView):
@@ -25,7 +33,27 @@ class ConversationListCreateView(ListCreateAPIView):
         return Conversation.objects.filter(account=self.request.user)
 
     def perform_create(self, serializer):
-        serializer.save(account=self.request.user)
+        account_model = type(self.request.user)
+
+        with transaction.atomic():
+            # Serialize conversation creation for this account.
+            account = account_model.objects.select_for_update().get(
+                pk=self.request.user.pk
+            )
+
+            sequence, _ = ConversationSequence.objects.get_or_create(
+                account=account,
+            )
+
+            session_number = sequence.next_session_number
+
+            serializer.save(
+                account=account,
+                session_number=session_number,
+            )
+
+            sequence.next_session_number = session_number + 1
+            sequence.save(update_fields=["next_session_number"])
 
 
 class ConversationDetailView(RetrieveUpdateDestroyAPIView):
@@ -41,6 +69,7 @@ class MessageListCreateView(ListCreateAPIView):
     permission_classes = [IsAuthenticated]
 
     HISTORY_LIMIT = 20
+    DEFAULT_TITLE = "New conversation"
 
     def create(self, request, *args, **kwargs):
         request_start = time.perf_counter()
@@ -52,7 +81,6 @@ class MessageListCreateView(ListCreateAPIView):
 
         try:
             response = super().create(request, *args, **kwargs)
-
             return response
 
         finally:
@@ -77,23 +105,40 @@ class MessageListCreateView(ListCreateAPIView):
         if role != Message.Role.USER:
             raise ValidationError({"role": "Only USER messages can be submitted."})
 
-        conversation = get_object_or_404(
-            Conversation,
-            pk=self.kwargs["conversation_id"],
-            account=self.request.user,
-        )
-
-        # 1. Save user message
+        # 1. Save user message and generate title if this is the first one.
         stage_start = time.perf_counter()
 
-        user_message = serializer.save(conversation=conversation)
+        with transaction.atomic():
+            conversation = get_object_or_404(
+                Conversation.objects.select_for_update(),
+                pk=self.kwargs["conversation_id"],
+                account=self.request.user,
+            )
+
+            has_previous_user_message = Message.objects.filter(
+                conversation=conversation,
+                role=Message.Role.USER,
+            ).exists()
+
+            user_message = serializer.save(conversation=conversation)
+
+            if not has_previous_user_message:
+                title = user_message.content.strip()[:255]
+
+                conversation.title = title or self.DEFAULT_TITLE
+
+            conversation.updated_at = timezone.now()
+
+            conversation.save(
+                update_fields=["title", "updated_at"],
+            )
 
         logger.info(
             "[CHAT] User message saved | duration=%.3fs",
             time.perf_counter() - stage_start,
         )
 
-        # 2. Retrieve conversation history
+        # 2. Retrieve conversation history.
         stage_start = time.perf_counter()
 
         history = list(
@@ -122,7 +167,7 @@ class MessageListCreateView(ListCreateAPIView):
             time.perf_counter() - stage_start,
         )
 
-        # 3. Generate AI response
+        # 3. Generate AI response outside the database transaction.
         stage_start = time.perf_counter()
 
         try:
@@ -141,14 +186,19 @@ class MessageListCreateView(ListCreateAPIView):
             time.perf_counter() - stage_start,
         )
 
-        # 4. Save assistant response
+        # 4. Save assistant response and update conversation activity.
         stage_start = time.perf_counter()
 
-        Message.objects.create(
-            conversation=conversation,
-            role=Message.Role.ASSISTANT,
-            content=response_content,
-        )
+        with transaction.atomic():
+            Message.objects.create(
+                conversation=conversation,
+                role=Message.Role.ASSISTANT,
+                content=response_content,
+            )
+
+            conversation.updated_at = timezone.now()
+
+            conversation.save(update_fields=["updated_at"])
 
         logger.info(
             "[CHAT] Assistant message saved | duration=%.3fs",

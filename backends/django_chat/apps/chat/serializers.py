@@ -10,6 +10,7 @@ class ConversationSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "account",
+            "session_number",
             "title",
             "created_at",
             "updated_at",
@@ -17,6 +18,7 @@ class ConversationSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "account",
+            "session_number",
             "created_at",
             "updated_at",
         ]

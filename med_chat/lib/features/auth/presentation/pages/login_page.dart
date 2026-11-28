@@ -22,7 +22,7 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  LoginMode _loginMode = LoginMode.demo;
+  LoginMode _loginMode = LoginMode.account;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -181,14 +181,14 @@ class _LoginPageState extends State<LoginPage> {
           child: Row(
             children: [
               _buildModeButton(
-                label: 'Demo',
-                icon: Icons.science_outlined,
-                mode: LoginMode.demo,
-              ),
-              _buildModeButton(
                 label: 'Account',
                 icon: Icons.person_outline,
                 mode: LoginMode.account,
+              ),
+              _buildModeButton(
+                label: 'Demo',
+                icon: Icons.science_outlined,
+                mode: LoginMode.demo,
               ),
             ],
           ),

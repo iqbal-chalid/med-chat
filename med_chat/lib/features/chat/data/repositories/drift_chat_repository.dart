@@ -21,6 +21,7 @@ class DriftChatRepository implements ChatRepository {
         .map(
           (row) => ConversationSummary(
             id: row.id.toString(),
+            sessionNumber: row.sessionNumber,
             title: row.title,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
@@ -34,16 +35,59 @@ class DriftChatRepository implements ChatRepository {
     required String userId,
     String title = 'New conversation',
   }) async {
-    final id = await _database
-        .into(_database.conversations)
-        .insert(
-          ConversationsCompanion.insert(
-            userId: Value(userId),
-            title: Value(title),
+    return _database.transaction(() async {
+      final sequenceQuery = _database.select(_database.conversationSequences)
+        ..where((table) => table.userId.equals(userId));
+
+      final existingSequence = await sequenceQuery.getSingleOrNull();
+
+      late final int sessionNumber;
+
+      if (existingSequence == null) {
+        // Initialize the sequence using the highest existing session number.
+        final latestConversationQuery =
+            _database.select(_database.conversations)
+              ..where((table) => table.userId.equals(userId))
+              ..orderBy([(table) => OrderingTerm.desc(table.sessionNumber)])
+              ..limit(1);
+
+        final latestConversation = await latestConversationQuery
+            .getSingleOrNull();
+
+        sessionNumber = (latestConversation?.sessionNumber ?? 0) + 1;
+
+        await _database
+            .into(_database.conversationSequences)
+            .insert(
+              ConversationSequencesCompanion.insert(
+                userId: userId,
+                nextSessionNumber: sessionNumber + 1,
+              ),
+            );
+      } else {
+        sessionNumber = existingSequence.nextSessionNumber;
+
+        await (_database.update(
+          _database.conversationSequences,
+        )..where((table) => table.userId.equals(userId))).write(
+          ConversationSequencesCompanion(
+            nextSessionNumber: Value(sessionNumber + 1),
           ),
         );
+      }
 
-    return id.toString();
+      final id = await _database
+          .into(_database.conversations)
+          .insert(
+            ConversationsCompanion.insert(
+              userId: Value(userId),
+              sessionNumber: Value(sessionNumber),
+              title: Value(title),
+            ),
+          );
+
+      return id.toString();
+    });
   }
 
   @override

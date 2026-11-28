@@ -90,6 +90,7 @@ class RemoteChatRepository implements ChatRepository {
   ConversationSummary _mapConversation(Map<String, dynamic> data) {
     return ConversationSummary(
       id: _readString(data, 'id'),
+      sessionNumber: _readInt(data, 'session_number'),
       title: _readString(data, 'title'),
       createdAt: _readDateTime(data, 'created_at'),
       updatedAt: _readDateTime(data, 'updated_at'),
@@ -117,6 +118,16 @@ class RemoteChatRepository implements ChatRepository {
     final value = data[field];
 
     if (value is String) {
+      return value;
+    }
+
+    throw FormatException('Invalid or missing "$field" in API response.');
+  }
+
+  int _readInt(Map<String, dynamic> data, String field) {
+    final value = data[field];
+
+    if (value is int) {
       return value;
     }
 

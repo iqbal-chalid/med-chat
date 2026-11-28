@@ -145,3 +145,14 @@ This is an illustrative future workflow; appointment booking is not currently im
 - [Backend Services](backends/README.md)
 - [Platform Specifications](platform/README.md)
 - [Development Roadmap](DEVELOPMENT_ROADMAP.md)
+
+
+## Conversation sessions and message failure handling
+
+The current Flutter chat supports multiple conversation sessions. Users can open conversation history, select a session, start a new session, and delete an individual session. Account conversations use backend-assigned sequential session numbers; numbering is maintained per account and deleted numbers are not reused. Titles are generated from the first user message and remain stable after that initial title is assigned.
+
+Sending operations are tracked per conversation. This allows a user to switch sessions while a request is pending and to send in a different session without conflating the two operations. Asynchronous selection guards prevent an older conversation load from replacing a more recent selection.
+
+AI-provider failure is distinct from failure to save the user's message. The Django backend may persist the USER message before provider generation fails. Flutter reloads the conversation to reconcile that persisted message and displays a transient error panel beneath the corresponding message. The panel provides a friendly default explanation and expandable technical details. The error is client state, not a persisted chat message.
+
+The current client correlates a failed request with a reloaded user message using message content when the server-generated message ID differs from the optimistic local ID. A shared client request ID/idempotency contract is a future improvement for reliable correlation and safe retries, particularly when identical messages can be submitted.

@@ -1,8 +1,11 @@
+from datetime import timedelta
+from unittest.mock import patch
+
 from django.urls import reverse
+from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.test import APITestCase
-from unittest.mock import patch
 
 from apps.accounts.models import Account
 from apps.chat.models import Conversation, Message
@@ -127,6 +130,138 @@ class MessageAPITests(APITestCase):
         self.assertEqual(
             [item["role"] for item in list_response.data],
             ["USER", "USER", "ASSISTANT"],
+        )
+
+    @patch("apps.chat.views.get_responder")
+    def test_first_user_message_generates_conversation_title(
+        self,
+        mock_get_responder,
+    ):
+        mock_get_responder.return_value.generate_response.return_value = (
+            "Test AI response"
+        )
+
+        conversation = Conversation.objects.create(
+            account=self.account_a,
+            title="New conversation",
+        )
+
+        url = reverse(
+            "message-list-create",
+            kwargs={"conversation_id": conversation.id},
+        )
+
+        content = "How does Django authentication work?"
+
+        response = self.client.post(
+            url,
+            {
+                "role": "USER",
+                "content": content,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        conversation.refresh_from_db()
+
+        self.assertEqual(conversation.title, content)
+
+    @patch("apps.chat.views.get_responder")
+    def test_subsequent_user_message_does_not_change_title(
+        self,
+        mock_get_responder,
+    ):
+        mock_get_responder.return_value.generate_response.return_value = (
+            "Test AI response"
+        )
+
+        original_title = self.conversation_a.title
+
+        response = self.client.post(
+            self.list_url,
+            {
+                "role": "USER",
+                "content": "This is another question.",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.conversation_a.refresh_from_db()
+
+        self.assertEqual(self.conversation_a.title, original_title)
+
+    @patch("apps.chat.views.get_responder")
+    def test_long_first_message_title_is_truncated_to_255_characters(
+        self,
+        mock_get_responder,
+    ):
+        mock_get_responder.return_value.generate_response.return_value = (
+            "Test AI response"
+        )
+
+        conversation = Conversation.objects.create(
+            account=self.account_a,
+            title="New conversation",
+        )
+
+        url = reverse(
+            "message-list-create",
+            kwargs={"conversation_id": conversation.id},
+        )
+
+        content = "A" * 300
+
+        response = self.client.post(
+            url,
+            {
+                "role": "USER",
+                "content": content,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        conversation.refresh_from_db()
+
+        self.assertEqual(len(conversation.title), 255)
+        self.assertEqual(conversation.title, content[:255])
+
+    @patch("apps.chat.views.get_responder")
+    def test_message_exchange_updates_conversation_activity(
+        self,
+        mock_get_responder,
+    ):
+        mock_get_responder.return_value.generate_response.return_value = (
+            "Test AI response"
+        )
+
+        old_timestamp = timezone.now() - timedelta(days=1)
+
+        Conversation.objects.filter(
+            pk=self.conversation_a.pk,
+        ).update(updated_at=old_timestamp)
+
+        response = self.client.post(
+            self.list_url,
+            {
+                "role": "USER",
+                "content": "Update conversation activity.",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.conversation_a.refresh_from_db()
+
+        self.assertGreater(
+            self.conversation_a.updated_at,
+            old_timestamp,
         )
 
     def test_client_cannot_create_assistant_message(self):

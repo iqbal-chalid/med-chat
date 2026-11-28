@@ -25,12 +25,19 @@ abstract class ChatRepository {
 class ConversationSummary {
   const ConversationSummary({
     required this.id,
+    required this.sessionNumber,
     required this.title,
     required this.createdAt,
     required this.updatedAt,
   });
 
   final String id;
+
+  /// Sequential session number, unique within its owning account.
+  ///
+  /// Numbers are permanent and must not be reused after deletion.
+  final int sessionNumber;
+
   final String title;
   final DateTime createdAt;
   final DateTime updatedAt;

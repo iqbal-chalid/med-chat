@@ -3,7 +3,29 @@ import uuid
 from django.db import models
 
 
+class ConversationSequence(models.Model):
+    account = models.OneToOneField(
+        "accounts.Account",
+        on_delete=models.CASCADE,
+        related_name="conversation_sequence",
+    )
+
+    next_session_number = models.PositiveIntegerField(default=1)
+
+    def __str__(self):
+        return f"{self.account_id}: next #{self.next_session_number}"
+
+
 class Conversation(models.Model):
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["account", "session_number"],
+                name="unique_account_conversation_session",
+            ),
+        ]
 
     id = models.UUIDField(
         primary_key=True,
@@ -20,6 +42,12 @@ class Conversation(models.Model):
 
     title = models.CharField(
         max_length=255,
+        blank=True,
+    )
+
+    # Nullable temporarily so existing conversations can be backfilled safely.
+    session_number = models.PositiveIntegerField(
+        null=True,
         blank=True,
     )
 

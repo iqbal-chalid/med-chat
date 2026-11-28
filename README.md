@@ -1,84 +1,70 @@
 # MedChat
 
-MedChat is a conversational application platform prototype built around a reusable Flutter client and a replaceable backend. The long-term goal is to let backend capabilities, workflows, configuration, and declarative UI descriptions define business experiences while Flutter provides the shared application runtime.
+MedChat is a conversational application platform with a Flutter client and a replaceable, provider-neutral backend boundary. The current implementation provides Demo and Account chat modes, account-scoped conversations, basic AI text responses, and a growing set of platform architecture specifications.
 
-The current repository contains a Flutter client, a Django REST Framework backend, local AI-provider integration, and exploratory A2UI/GENUI component work. The broader action/workflow orchestration and live server-driven UI architecture are documented as planned platform capabilities; they are not all implemented yet.
+This repository is the main entry point for the project. Start here, then use the documentation index to find the relevant implementation guide or specification.
 
-## Start here
-
-| If you want to... | Read |
-|---|---|
-| Understand the product vision, scope, and implementation status | [Project Overview](docs/PROJECT_OVERVIEW.md) |
-| Find any project document | [Documentation Index](docs/README.md) |
-| Develop the Flutter application | [Flutter Client Guide](docs/med_chat/README.md) |
-| Develop or inspect reusable UI components | [Widgetbook Guide](docs/WIDGETBOOK.md) |
-| Understand the backend services and repository layout | [Backend Services](docs/backends/README.md) |
-| Set up and work on the Django backend | [Django Chat Backend](docs/backends/django_chat/README.md) |
-| Review the development sequence and next work | [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) |
-| Understand the platform-level target architecture | [Platform Specifications](docs/platform/README.md) |
-
-## Repository layout
+## Repository structure
 
 ```text
 med-chat/
 ├── README.md
-├── med_chat/                         # Flutter production application
-│   └── widgetbook/                   # Separate Widgetbook Flutter application
-├── backends/
-│   └── django_chat/                  # Current Django + DRF backend
-└── docs/
-    ├── README.md                     # Documentation index
-    ├── PROJECT_OVERVIEW.md
-    ├── ARCHITECTURE.md               # Backend application responsibilities and target engine
-    ├── DEVELOPMENT_ROADMAP.md
-    ├── UI_GUIDELINES.md
-    ├── WIDGETBOOK.md
-    ├── med_chat/                     # Flutter-specific documentation
-    ├── backends/                     # Backend repository and service documentation
-    ├── platform/                     # Platform architecture specifications
-    └── performance/                  # Local model performance records
+├── docs/
+│   ├── README.md
+│   ├── PROJECT_OVERVIEW.md
+│   ├── DEVELOPMENT_ROADMAP.md
+│   ├── ARCHITECTURE.md
+│   ├── med_chat/
+│   ├── backends/
+│   │   └── django_chat/
+│   ├── platform/
+│   └── performance/
+├── med_chat/                 # Flutter application and separate Widgetbook app
+└── backends/
+    └── django_chat/          # Current Django + DRF backend service
 ```
 
-## Current implementation at a glance
+## Start here
 
-- **Flutter client:** Demo and Account authentication, Cubit-based state management, chat UI, local/remote chat repository abstraction, and four authenticated navigation destinations: Chat, Ongoing, Actions, and Profile.
-- **Django backend:** Account identity mapping, JWT login/refresh, account-scoped conversation/message APIs, and a responder abstraction.
-- **AI:** Django can use the local LiteRT-LM OpenAI-compatible endpoint through `GemmaResponder`; `SimpleResponder` remains available for development/testing. The provider is selected through `AI_PROVIDER`.
-- **Local persistence and networking:** Drift, Dio, SharedPreferences, and secure token storage are used in the Flutter client.
-- **Platform direction:** Action registry, workflow engine, provider-neutral structured AI response contract, server-driven app configuration, and live server-driven GENUI rendering remain future implementation work.
+1. Read the [Project Overview](docs/PROJECT_OVERVIEW.md) for scope and current implementation status.
+2. Read the [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) for completed foundation and remaining work.
+3. Use the [Documentation Index](docs/README.md) to navigate all project guides.
 
-For verified details and limitations, use the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
+## Main implementation guides
 
-## Development entry points
+- [Flutter Client](docs/med_chat/README.md) — setup, authentication, navigation, chat sessions, message behavior, and development checks.
+- [Django Backend](docs/backends/django_chat/README.md) — setup, authentication, conversation/message APIs, responder integration, and backend verification.
+- [Backend Services](docs/backends/README.md) — service boundaries and backend direction.
+- [Backend Repository Architecture](docs/backends/ARCHITECTURE.md) — backend organization and provider-neutral boundaries.
+- [Widgetbook Guide](docs/WIDGETBOOK.md) — reusable component development and inspection.
 
-Run commands from the relevant application directory.
+## Platform specifications
 
-### Flutter application
+The [Platform Specifications Index](docs/platform/README.md) links the platform architecture documents. These describe intended contracts and future architecture; they must not be interpreted as proof that all corresponding capabilities are implemented.
 
-```powershell
-cd med_chat
+## Development commands
+
+Run Flutter commands from `med_chat/`:
+
+```bash
 flutter pub get
 flutter analyze
 flutter test
-flutter run
 ```
 
-### Widgetbook
+Run Django commands from `backends/django_chat/` after activating its virtual environment:
 
-```powershell
-cd med_chat/widgetbook
-flutter pub get
-flutter analyze
-flutter test
-flutter run
+```bash
+py manage.py check
+py manage.py test apps.chat.tests
+py manage.py runserver
 ```
 
-Widgetbook is a separate component-development and inspection application, not the production MedChat app. See the [Widgetbook Guide](docs/WIDGETBOOK.md).
+See the component-specific guides for environment configuration, API URLs, migrations, and platform-specific setup.
 
-### Django backend
+## Documentation conventions
 
-Follow the environment setup in [Django Chat Backend](docs/backends/django_chat/README.md). The development server is started from `backends/django_chat/` after configuring its local environment.
-
-## Important status note
-
-The architecture documents distinguish implemented behavior from proposed design. A specification or roadmap item does not mean its API, database model, UI, or runtime capability already exists. Check the [Project Overview](docs/PROJECT_OVERVIEW.md), [Flutter Client Guide](docs/med_chat/README.md), and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) for implementation status.
+- The root `README.md` is the repository entry point.
+- `docs/README.md` is the detailed documentation index.
+- Project status is summarized in [Project Overview](docs/PROJECT_OVERVIEW.md) and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
+- Clearly distinguish implemented behavior from proposed, deferred, or draft architecture.

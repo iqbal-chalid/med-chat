@@ -151,10 +151,8 @@ The contract must express a proposal, not direct authorization to execute. Backe
 
 ## Current known technical follow-ups
 
-- Review retry behavior when Django persists a USER message but AI inference fails (current API returns 502 while the USER message remains stored).
-- Consider duplicate-send/idempotency handling before complex workflows.
-- Consider behavior when a conversation is switched or a new chat is started during an in-flight request.
-- Add a clear retry/resume UX for failed AI requests.
+- Define a shared client request ID/idempotency contract so a failed AI request can be correlated reliably with its persisted USER message and retried without duplicate messages or effects. The current Flutter reconciliation matches the latest persisted user message with identical content when local and server message IDs differ.
+- Define the retry/resume behavior for AI-provider failures. The current UI displays a transient, conversation-specific error panel with expandable technical details; it does not persist the error as a chat message.
 - Evaluate token refresh and expired-session recovery on Flutter.
 - Test on Android Emulator/device in addition to Chrome.
 - Continue benchmarking with representative MedChat tasks only when optimization is needed; keep generic baseline separate from end-to-end latency.
@@ -170,3 +168,13 @@ The contract must express a proposal, not direct authorization to execute. Backe
 ## Documentation
 
 Use the [Documentation Index](README.md) to navigate the project guides and specifications. The [Flutter Client Guide](med_chat/README.md) records the current navigation and client behavior.
+
+
+## Recently completed chat foundation
+
+- Multi-session conversation history in the Chat experience, including selecting sessions, creating a new session, and deleting an individual session.
+- Backend-assigned sequential session numbers for Account conversations, with deleted numbers not reused.
+- Initial conversation title generation from the first user message.
+- Per-conversation sending state and protection against stale asynchronous conversation selection results.
+- Conversation-specific transient AI error presentation, including friendly default text and expandable technical details.
+- Reconciliation of a USER message that was persisted by Django before AI-provider generation failed.

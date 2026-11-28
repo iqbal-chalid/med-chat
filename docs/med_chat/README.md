@@ -78,12 +78,15 @@ The Chat page remains the primary conversational experience. This navigation cha
 ### Chat
 
 - `ChatRepository` abstraction.
-- Demo mode uses `DriftChatRepository`.
-- Account mode uses remote Django chat repository/data source.
+- Demo mode uses `DriftChatRepository`; Account mode uses the remote Django repository/data source.
 - String conversation IDs at the domain boundary.
 - USER and ASSISTANT messages render as chat bubbles; SYSTEM messages are filtered from normal chat display.
-- Optimistic display of user message while sending.
-- `ChatState.isSending` controls the typing indicator and input/send availability.
+- The Chat page supports multiple conversation sessions through a conversation-history sheet.
+- Conversation titles are generated from the first user message and remain stable afterward. Each Account conversation receives a sequential session number; deleted numbers are not reused.
+- Conversation history supports selecting and deleting individual sessions and starting a new session.
+- Optimistic display of user messages while sending.
+- Sending state is tracked per conversation, so a request in one session does not block sending in another session.
+- Selection-operation guards prevent stale asynchronous loads from replacing a newer conversation selection.
 - Current Dio settings: connect timeout 15 seconds, send timeout 30 seconds, receive timeout 120 seconds.
 
 ### UI exploration
@@ -94,9 +97,13 @@ The Chat page remains the primary conversational experience. This navigation cha
 - UI Playground.
 - Separate Widgetbook application.
 
-## Current AI exchange behavior
+## Current AI exchange and error behavior
 
-In Account mode, Flutter submits a USER message to Django. Django invokes the configured responder and persists an ASSISTANT response. Flutter then reloads messages and conversation summaries. The local Gemma responder can take considerably longer than a normal API request; the sending indicator remains visible while the request is running.
+In Account mode, Flutter submits a USER message to Django. Django persists the user message, invokes the configured responder, and persists an ASSISTANT response when generation succeeds. Flutter reloads the conversation messages and conversation summaries after the request.
+
+If AI generation fails after the backend has saved the USER message, that user message remains in conversation history. Flutter reconciles the displayed messages and presents a transient, conversation-specific error panel beneath the corresponding user message. The panel shows a friendly message by default and can be expanded to reveal technical details. This presentation error is held in client state and is not persisted as a chat message. Starting another send in that conversation clears its previous transient message error.
+
+Sending state and message errors are associated with conversation IDs. Switching to another session therefore does not move an error to the wrong conversation, and a request completing in the background must not overwrite the currently selected session's message list.
 
 This is still a basic text response exchange. The canonical AI Response Contract, action/workflow orchestration, and live server-driven GENUI rendering are not yet implemented.
 
@@ -113,10 +120,9 @@ This is still a basic text response exchange. The canonical AI Response Contract
 
 - No completed server-driven theme/configuration API.
 - No complete dynamic server-driven GENUI workflow rendering in live chat.
-- No workflow/action protocol yet.
+- No workflow/action protocol implementation yet.
 - Token refresh and expired-session recovery require further work.
-- Retry/idempotency behavior for failed AI responses requires design.
-- Starting/switching conversations during an in-flight request should be reviewed.
+- A robust request-id/idempotency contract is still needed for retrying a request after the backend has persisted the user message but AI generation failed. Current client reconciliation uses the latest matching persisted user message content; identical concurrent messages make this a weaker correlation strategy than a shared request ID.
 - Android device/emulator verification should complement Chrome testing.
 - Registration/password reset and healthcare domain workflows are not complete.
 
@@ -127,7 +133,6 @@ This is still a basic text response exchange. The canonical AI Response Contract
 - [UI Guidelines](../UI_GUIDELINES.md)
 - [Widgetbook](../WIDGETBOOK.md)
 - [Documentation Index](../README.md)
-- [Project Overview](../PROJECT_OVERVIEW.md)
 - [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
 - [Platform Specifications](../platform/README.md)
 - [Backend Services](../backends/README.md)

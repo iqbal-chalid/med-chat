@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/chat_message.dart';
+import '../cubit/chat_state.dart';
 import 'message_bubble.dart';
 
 class MessageList extends StatelessWidget {
@@ -8,12 +9,14 @@ class MessageList extends StatelessWidget {
     required this.messages,
     required this.scrollController,
     this.isSending = false,
+    this.messageError,
     super.key,
   });
 
   final List<ChatMessage> messages;
   final ScrollController scrollController;
   final bool isSending;
+  final ChatMessageError? messageError;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +27,19 @@ class MessageList extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
         if (index < messages.length) {
-          return MessageBubble(message: messages[index]);
+          final message = messages[index];
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MessageBubble(message: message),
+              if (messageError != null &&
+                  message.id == messageError!.messageId) ...[
+                const SizedBox(height: 8),
+                _MessageErrorPanel(error: messageError!),
+              ],
+            ],
+          );
         }
 
         return const _TypingIndicator();
@@ -32,6 +47,118 @@ class MessageList extends StatelessWidget {
     );
   }
 }
+
+// --------------------------------------------------
+// Message error panel
+// --------------------------------------------------
+
+class _MessageErrorPanel extends StatefulWidget {
+  const _MessageErrorPanel({required this.error});
+
+  final ChatMessageError error;
+
+  @override
+  State<_MessageErrorPanel> createState() => _MessageErrorPanelState();
+}
+
+class _MessageErrorPanelState extends State<_MessageErrorPanel> {
+  bool _showDetails = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const errorColor = Color(0xFFC62828);
+    const backgroundColor = Color(0xFFFFF1F0);
+
+    return Align(
+      alignment: Alignment.centerRight,
+      child: FractionallySizedBox(
+        widthFactor: 0.8,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            border: Border.all(color: errorColor.withValues(alpha: 0.25)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.error_outline, size: 18, color: errorColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.error.message,
+                      style: const TextStyle(
+                        color: errorColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    _showDetails = !_showDetails;
+                  });
+                },
+                borderRadius: BorderRadius.circular(4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _showDetails
+                            ? 'Hide technical details'
+                            : 'Show technical details',
+                        style: const TextStyle(
+                          color: errorColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        _showDetails
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
+                        size: 18,
+                        color: errorColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_showDetails) ...[
+                const SizedBox(height: 8),
+                const Divider(height: 1, color: Color(0x33C62828)),
+                const SizedBox(height: 8),
+                SelectableText(
+                  widget.error.details,
+                  style: const TextStyle(
+                    color: errorColor,
+                    fontSize: 11,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------
+// Typing indicator
+// --------------------------------------------------
 
 class _TypingIndicator extends StatelessWidget {
   const _TypingIndicator();

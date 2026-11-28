@@ -12,7 +12,7 @@ This is the documentation index for the entire MedChat repository. The repositor
 
 ## Flutter client
 
-- [Flutter Client Guide](med_chat/README.md) — setup, development checks, authentication, navigation, chat behavior, and current limitations.
+- [Flutter Client Guide](med_chat/README.md) — setup, authentication, navigation, multi-session chat behavior, message-level AI errors, and current limitations.
 - [Widgetbook Application README](med_chat/widgetbook/README.md) — the separate Widgetbook app's setup, use cases, and structure.
 
 ## Backend services

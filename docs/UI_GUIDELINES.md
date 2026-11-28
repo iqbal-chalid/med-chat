@@ -151,3 +151,10 @@ The current live chat does not yet render arbitrary server-provided workflow UI 
 - [Widgetbook Guide](WIDGETBOOK.md)
 - [GENUI Specification](platform/GENUI_SPECIFICATION.md)
 - [Platform Specifications](platform/README.md)
+
+
+## Chat message errors
+
+A failure to generate an AI response should be presented in the context of the user message and conversation that caused it, rather than as an unrelated global banner. Keep the default message concise and user-friendly. Technical details may be available through an explicit expand/collapse affordance for debugging.
+
+Use a visually distinct error treatment with sufficient spacing from the associated message bubble. A transient generation error is presentation state, not a chat message, and must not be added to persisted conversation history. When the user switches conversations, the error must remain associated with its original conversation and message.

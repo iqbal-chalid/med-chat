@@ -17,6 +17,7 @@ import '../cubit/chat_state.dart';
 
 import '../widgets/message_input.dart';
 import '../widgets/message_list.dart';
+import '../widgets/conversation_history_sheet.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
@@ -59,6 +60,32 @@ class _ChatPageState extends State<ChatPage> {
     );
 
     _chatCubit.initialize();
+  }
+
+  void _showConversationHistory() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return BlocProvider.value(
+          value: _chatCubit,
+          child: ConversationHistorySheet(
+            onSelectConversation: (conversationId) {
+              Navigator.pop(sheetContext);
+              _chatCubit.switchConversation(conversationId);
+            },
+            onNewChat: () {
+              _chatCubit.newChat();
+            },
+          ),
+        );
+      },
+    );
   }
 
   void _scrollToBottom() {
@@ -147,6 +174,11 @@ class _ChatPageState extends State<ChatPage> {
                     tooltip: 'Reset demo data',
                   ),
                 IconButton(
+                  onPressed: state.isLoading ? null : _showConversationHistory,
+                  icon: const Icon(Icons.history),
+                  tooltip: 'Chat history',
+                ),
+                IconButton(
                   onPressed: state.isLoading
                       ? null
                       : () => _chatCubit.newChat(),
@@ -179,6 +211,7 @@ class _ChatPageState extends State<ChatPage> {
                     messages: state.messages,
                     scrollController: _scrollController,
                     isSending: state.isSending,
+                    messageError: state.activeMessageError,
                   ),
                 ),
 
