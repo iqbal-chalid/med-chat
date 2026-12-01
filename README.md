@@ -36,6 +36,7 @@ med-chat/
 - [Backend Services](docs/backends/README.md) — service boundaries and backend direction.
 - [Backend Repository Architecture](docs/backends/ARCHITECTURE.md) — backend organization and provider-neutral boundaries.
 - [Widgetbook Guide](docs/WIDGETBOOK.md) — reusable component development and inspection.
+- [Local LLM Performance Baseline](docs/performance/medchat_local_llm_performance_baseline.md) — LiteRT-LM experiments and the AI response evaluation/benchmarking approach.
 
 ## Platform specifications
 

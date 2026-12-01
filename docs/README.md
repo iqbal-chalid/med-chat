@@ -28,7 +28,7 @@ These documents describe intended platform contracts. They do not imply that eve
 
 ## Performance records
 
-- [Local LLM Performance Baseline](performance/medchat_local_llm_performance_baseline.md) — recorded LiteRT-LM measurements, experiments, observations, and optimization direction.
+- [Local LLM Performance Baseline](performance/medchat_local_llm_performance_baseline.md) — recorded LiteRT-LM measurements, hardware context, AI response evaluation metrics, token usage, and optimization direction.
 
 ## Documentation conventions
 

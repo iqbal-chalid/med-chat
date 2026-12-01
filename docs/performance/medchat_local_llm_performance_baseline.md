@@ -235,7 +235,59 @@ proposed fields:
 
 This is the next design task; it has not yet been implemented.
 
-## 8. Future benchmark plan
+## 8. Application-level AI response evaluation
+
+The raw LiteRT-LM benchmark measures model-runtime performance. MedChat also uses a separate application-level evaluation runner to measure representative conversation cases through the configured Django responder. These are different measurement layers and should be recorded separately.
+
+### Hardware information
+
+The evaluation runner prints the machine context at the beginning of a run:
+
+- CPU model and logical processor count.
+- Installed physical memory.
+- Detected GPU name (NVIDIA detection first; Windows video-controller fallback).
+- Operating system and version.
+
+GPU detection is best-effort. A GPU not reported by the detection commands may appear as `Not detected`; this does not prove that no GPU is present or that the runtime cannot use one.
+
+### Per-case metrics
+
+The final performance summary reports one row per test case:
+
+| Metric | Meaning |
+|---|---|
+| `TOTAL(s)` | Elapsed time for the test case, including the runner's per-case work. |
+| `INFER(s)` | Time spent in the responder's generation call. |
+| `INPUT` | Input tokens reported by the provider usage metadata. |
+| `OUTPUT` | Output tokens reported by the provider usage metadata. |
+| `TOKENS` | Input plus output tokens. |
+| `TOKENS/s` | Output tokens divided by the measured inference duration. |
+
+The table includes average and sum rows. Average token values are calculated from cases with available usage data. Aggregate throughput is calculated as total reported output tokens divided by total inference time; it is not the arithmetic mean of the per-case throughput values.
+
+### Token usage interpretation
+
+Token counts are taken from the provider's usage metadata, when returned. They are not estimated from characters or words. If the provider response omits usage metadata, the runner displays `N/A`.
+
+A responder flow can make more than one model request for one user interaction. For example, doctor-availability handling may first ask the model to extract intent and then ask it to phrase a response using backend availability results. For complete per-case accounting, the responder must accumulate input/output usage from each model request and reset the accumulated usage at the beginning of each top-level generation. If only the final request's usage is retained, the report understates the total token consumption for that case.
+
+The application runner's `TOKENS/s` is average output throughput over the complete measured inference duration. It is not LiteRT-LM's decode-only speed. Raw LiteRT-LM prefill/decode metrics remain the preferred way to compare runtime backend/thread configurations.
+
+### Comparing different hardware
+
+For a useful comparison across machines:
+
+1. Use the same model artifact and LiteRT-LM version where possible.
+2. Use the same test-case file, system prompt, responder/provider settings, and generation limits.
+3. Keep CPU/GPU backend and thread/speculative-decoding settings recorded.
+4. Note whether each run is cold or warm and whether the model was already loaded.
+5. Compare input token counts, output token counts, inference duration, and throughput separately.
+6. Repeat runs; do not draw a hardware conclusion from a single response.
+7. Keep raw model benchmark results separate from application-level responder results.
+
+Input tokens are especially useful for prompt optimization: a large input count may indicate an oversized system prompt or conversation history. Output tokens help identify responses that are longer than the task requires. However, shorter output is not automatically better if it omits necessary information or fails validation.
+
+## 9. Future benchmark plan
 
 For future optimization work, record: - LiteRT-LM version and model
 identifier. - Backend and CPU thread count. - Speculative decoding
@@ -253,7 +305,7 @@ not only generic text generation. 5. Do not assume faster prefill means
 a faster user-visible response; decode speed and output length matter
 too.
 
-## 9. Useful commands
+## 10. Useful commands
 
 ``` powershell
 litert-lm --version

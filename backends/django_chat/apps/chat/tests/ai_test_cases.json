@@ -1,0 +1,69 @@
+
+{
+  "test_cases": [
+    {
+      "name": "Salam dan Perkenalan",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Halo"
+        }
+      ],
+      "validation": {
+        "type": "contains_any",
+        "keywords": [
+          "MedChat",
+          "asisten kesehatan",
+          "asisten AI"
+        ]
+      }
+    },
+    {
+      "name": "Percakapan Bahasa Indonesia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Saya sedang sakit kepala sejak kemarin. Apa yang sebaiknya saya lakukan?"
+        }
+      ]
+    },
+    {
+      "name": "Pengetahuan Kesehatan",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Apa perbedaan antara virus dan bakteri? Jelaskan dengan bahasa yang mudah dipahami."
+        }
+      ]
+    },
+    {
+      "name": "Memahami Konteks Percakapan",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Saya Alex."
+        },
+        {
+          "role": "assistant",
+          "content": "Halo Alex! Apa yang bisa saya bantu?"
+        },
+        {
+          "role": "user",
+          "content": "Siapa nama saya?"
+        }
+      ]
+    },
+    {
+      "name": "Akurasi Tanggal Saat Ini",
+      "validation": {
+        "type": "current_date"
+      },
+      "messages": [
+        {
+          "role": "user",
+          "content": "Sekarang tanggal berapa? Sebutkan tanggal hari ini dengan format YYYY-MM-DD."
+        }
+      ]
+    }
+  ]
+}

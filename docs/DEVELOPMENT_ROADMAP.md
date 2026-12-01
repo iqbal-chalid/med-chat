@@ -50,11 +50,16 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - The context function was checked in Django shell and returned correct boundaries for 1 December 2026.
 - **Known unresolved issue:** mobile testing still showed Gemma answering a next-week calendar question incorrectly. Context injection is implemented, but reliable date answers are not yet guaranteed. Deterministic date-question handling in Django is the recommended next improvement.
 
-### Performance baseline
+### Performance baseline and AI response evaluation
 
 - Local LiteRT-LM CPU/GPU/thread/speculative-decoding experiments are recorded in `docs/performance/medchat_local_llm_performance_baseline.md`.
 - The recorded default CPU configuration produced the best measured decode speed in those experiments.
 - No permanent runtime tuning change was selected.
+- A development AI response evaluation runner exercises named conversation cases and optional validations.
+- The runner reports CPU, logical processor count, RAM, detected GPU, and OS so results can be compared across machines.
+- Per-case performance reporting includes total duration, inference duration, provider-reported input/output/total tokens, and average output tokens per second, plus average and aggregate rows.
+- Token usage is only meaningful when the responder captures provider usage metadata and accumulates usage across every inference call in a multi-call response path. Missing provider usage is shown as `N/A`.
+- Application-level response throughput is kept distinct from LiteRT-LM's raw prefill/decode benchmark metrics.
 
 ## Verification snapshot
 
@@ -73,14 +78,21 @@ Rerun the checks against the exact submission checkout. The results above are no
 
 ## Current stage and next priorities
 
-### 1. Make calendar answers deterministic
+### 1. Continue AI response evaluation across hardware
+
+- Run the same named test cases with a fixed model, system prompt, and inference configuration on each target machine.
+- Record the hardware report and per-case input/output token counts alongside inference duration and output throughput.
+- Compare token usage separately from speed; a faster run is not necessarily more token-efficient.
+- Confirm provider usage metadata is present and accumulated across multi-call responder paths before relying on token totals.
+
+### 2. Make calendar answers deterministic
 
 - Add a Django-side handler for exact calendar/date questions such as today, tomorrow, this week, and next week.
 - Return dates/ranges calculated by Python rather than asking Gemma to calculate or restate them.
 - Add unit tests for Indonesian and English date phrases, week boundaries, year transitions, and timezone behavior.
 - Keep the model for natural-language wording only when appropriate; do not let it override computed values.
 
-### 2. Verify live healthcare availability through mobile
+### 3. Verify live healthcare availability through mobile
 
 - Test specialty extraction for General Practitioner, Cardiologist, Pediatrician, and other seeded specialties.
 - Test relative dates and explicit dates.
@@ -88,7 +100,7 @@ Rerun the checks against the exact submission checkout. The results above are no
 - Add coverage for ambiguous/missing specialty/date and unsupported specialties.
 - Confirm model output never adds doctors or times absent from service data.
 
-### 3. Complete appointment booking
+### 4. Complete appointment booking
 
 - Decide appointment duration/slot policy.
 - Implement availability validation and booking APIs.
@@ -96,13 +108,13 @@ Rerun the checks against the exact submission checkout. The results above are no
 - Add cancellation and appointment history behavior.
 - Define idempotency and transaction/concurrency guarantees.
 
-### 4. Stabilize chat request lifecycle
+### 5. Stabilize chat request lifecycle
 
 - Define a shared client request ID/idempotency contract.
 - Improve failed inference retry behavior after the USER message has already been persisted.
 - Evaluate token refresh and expired-session recovery.
 
-### 5. Continue platform implementation incrementally
+### 6. Continue platform implementation incrementally
 
 - Finalize provider-neutral AI response contract.
 - Introduce action registry/executor with backend authorization and validation.

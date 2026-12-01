@@ -91,7 +91,23 @@ For Account chat:
 
 The current responder returns plain text. A provider-neutral structured AI response contract, general action registry, and workflow orchestration are future work.
 
-## 7. Verification snapshot
+## 7. AI response evaluation and performance measurement
+
+A development-only AI response evaluation runner is used to exercise named prompt/conversation test cases against the configured responder. It supports optional response validations, including expected current-date output and keyword matching, and records per-case elapsed/inference time.
+
+The evaluation report includes:
+
+- Hardware context: CPU, logical processor count, installed memory, detected GPU, and operating system.
+- Per-case timing: total test-case duration and inference duration.
+- Token usage: input, output, and total tokens when the configured provider returns usage metadata.
+- Output throughput: generated output tokens divided by the measured inference duration.
+- A final per-test-case performance table with average and aggregate measurements.
+
+Token counts are provider-reported values, not estimates based on character or word counts. If usage metadata is unavailable, the report displays `N/A`. For responder paths that make multiple inference calls for one user request (for example, availability intent extraction followed by response generation), usage must be accumulated across those calls and reset for each test case to make the per-case totals meaningful.
+
+The measured `TOKENS/s` value in this application-level runner is average output throughput over the complete inference duration. It is not the same as LiteRT-LM's decode-only benchmark speed. Keep the application-level results separate from raw `litert-lm benchmark` results.
+
+## 8. Verification snapshot
 
 The latest recorded backend verification for the healthcare and AI-context work:
 
@@ -104,7 +120,7 @@ The latest recorded backend verification for the healthcare and AI-context work:
 
 These are development verification results, not production certification. Rerun tests against the exact submitted checkout.
 
-## 8. Planned, not yet implemented
+## 9. Planned, not yet implemented
 
 - Deterministic handling of calendar/date questions where exactness is required.
 - Provider-neutral structured AI response contract.
@@ -117,7 +133,7 @@ These are development verification results, not production certification. Rerun 
 - Automatic token refresh and expired-session recovery.
 - Production deployment, privacy, security, and clinical-safety hardening.
 
-## 9. Non-goals for the current stage
+## 10. Non-goals for the current stage
 
 - Building every business-specific screen directly in Flutter.
 - Allowing arbitrary server-supplied executable code in the client.
@@ -125,7 +141,7 @@ These are development verification results, not production certification. Rerun 
 - Requiring an LLM call for every button tap or deterministic transition.
 - Treating the current prototype as production-ready healthcare software or using it with real patient data.
 
-## 10. Documentation
+## 11. Documentation
 
 - [Repository README](../README.md)
 - [Documentation Index](README.md)

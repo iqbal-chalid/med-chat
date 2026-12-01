@@ -188,6 +188,23 @@ The backend selects a responder using `AI_PROVIDER`:
 
 Gemma settings are read from `GEMMA_API_URL`, `GEMMA_MODEL`, `GEMMA_TIMEOUT`, and `GEMMA_SYSTEM_PROMPT`. Defaults are defined in `config/settings.py`. The current responder interface returns assistant text. Doctor-availability requests additionally use structured intent extraction and a Django availability service; general structured AI output, action selection, and workflow coordination remain future work.
 
+## AI Response Evaluation
+
+A development-only test runner named `test_ai_responses.py` is used to evaluate the configured AI responder with a list of named conversation cases. The cases are maintained in `ai_test_cases.json` alongside the runner.
+
+The runner preserves the conversation messages in each case and can apply optional validations:
+
+- `current_date`: checks that the response contains today's date in `YYYY-MM-DD` format.
+- `contains_any`: checks that the response contains at least one configured keyword.
+
+The evaluation output includes a hardware report (CPU, logical core count, installed memory, detected GPU, and OS), followed by each generated response and its validation result. A final performance table provides one row per test case with total duration, inference duration, input tokens, output tokens, total tokens, and output tokens per second. It also reports average and aggregate values.
+
+Token metrics are read from provider usage metadata exposed by the responder. They are not inferred from response length. If the provider does not return usage metadata, token fields are shown as `N/A`. For a response that invokes the model more than once, such as availability intent extraction followed by response generation, the responder must accumulate usage from all calls and reset the counters for each top-level generation.
+
+`TOKENS/s` in this runner means output tokens divided by the complete measured inference duration. It is an application-level average and should not be compared directly with LiteRT-LM's decode-only benchmark speed. Use the [Local LLM Performance Baseline](../../performance/medchat_local_llm_performance_baseline.md) for raw model benchmark results and comparison guidance.
+
+For hardware comparisons, keep the model, prompt/test cases, system prompt, inference settings, and warm/cold-start conditions as consistent as possible. Treat each run as a measurement record; hardware details alone do not make runs directly comparable if the model or runtime configuration differs.
+
 ## Data Models
 
 ### Conversation

@@ -1,4 +1,3 @@
-
 import json
 import re
 from abc import ABC, abstractmethod
@@ -44,7 +43,6 @@ def build_datetime_context() -> str:
         f"Current time: {local_now.strftime('%H:%M:%S')}\n"
         f"Current weekday: {local_now.strftime('%A')}\n"
         f"Timezone: {timezone_name}\n\n"
-
         "CALENDAR WEEK DEFINITIONS\n"
         "The application uses Monday as the first day of the week "
         "and Sunday as the last day.\n"
@@ -57,7 +55,6 @@ def build_datetime_context() -> str:
         f"Next week ends: {next_week_end.isoformat()} "
         f"({next_week_end.strftime('%A')})\n"
         f"Next Monday: {next_monday.isoformat()}\n\n"
-
         "DATE INTERPRETATION RULES\n"
         "- Today refers to the current date above.\n"
         "- Tomorrow means the next calendar day after today.\n"
@@ -123,6 +120,32 @@ class GemmaResponder(BaseResponder):
         "dentist",
     )
 
+    def __init__(self):
+        self.last_usage = None
+
+    def _record_usage(self, usage):
+        """Record and accumulate token usage returned by the provider."""
+
+        if not isinstance(usage, dict):
+            return
+
+        token_fields = (
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+            "input_tokens",
+            "output_tokens",
+        )
+
+        if self.last_usage is None:
+            self.last_usage = {}
+
+        for field in token_fields:
+            value = usage.get(field)
+
+            if isinstance(value, (int, float)):
+                self.last_usage[field] = self.last_usage.get(field, 0) + value
+
     def _request_completion(
         self,
         messages: list[dict[str, str]],
@@ -149,19 +172,16 @@ class GemmaResponder(BaseResponder):
                 result = json.loads(response.read().decode("utf-8"))
 
         except HTTPError as exc:
-            raise AIProviderError(
-                f"AI provider returned HTTP {exc.code}."
-            ) from exc
+            raise AIProviderError(f"AI provider returned HTTP {exc.code}.") from exc
 
         except (URLError, TimeoutError, OSError) as exc:
-            raise AIProviderError(
-                "Could not connect to the AI provider."
-            ) from exc
+            raise AIProviderError("Could not connect to the AI provider.") from exc
 
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise AIProviderError(
-                "AI provider returned an invalid response."
-            ) from exc
+            raise AIProviderError("AI provider returned an invalid response.") from exc
+
+        # Capture token usage without changing response handling.
+        self._record_usage(result.get("usage"))
 
         try:
             content = result["choices"][0]["message"]["content"]
@@ -186,10 +206,7 @@ class GemmaResponder(BaseResponder):
 
         latest_message = messages[-1].get("content", "").lower()
 
-        return any(
-            keyword in latest_message
-            for keyword in self.AVAILABILITY_KEYWORDS
-        )
+        return any(keyword in latest_message for keyword in self.AVAILABILITY_KEYWORDS)
 
     def _extract_availability_intent(
         self,
@@ -378,6 +395,9 @@ is missing, still return find_available_doctors with null values.
         messages: list[dict[str, str]],
     ) -> str:
         """Generate a normal response or handle doctor availability."""
+
+        # Reset usage for this generation.
+        self.last_usage = None
 
         if self._is_availability_question(messages):
             intent = self._extract_availability_intent(messages)
