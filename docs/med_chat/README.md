@@ -124,7 +124,7 @@ This is still a basic text response exchange. The canonical AI Response Contract
 - Token refresh and expired-session recovery require further work.
 - A robust request-id/idempotency contract is still needed for retrying a request after the backend has persisted the user message but AI generation failed. Current client reconciliation uses the latest matching persisted user message content; identical concurrent messages make this a weaker correlation strategy than a shared request ID.
 - Android device/emulator verification should complement Chrome testing.
-- Registration/password reset and healthcare domain workflows are not complete.
+- Registration/password reset and complete healthcare booking workflows are not complete. The backend now contains a healthcare domain and doctor-availability foundation; see the [Healthcare Domain Guide](../backends/django_chat/HEALTHCARE.md).
 
 ## Related documentation
 

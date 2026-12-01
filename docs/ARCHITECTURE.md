@@ -45,7 +45,11 @@ This separation avoids requiring the application domain and Flutter contract to 
 - `AIProviderError`: normalized provider failure.
 - `get_responder()`: selects the provider from Django settings.
 
-The provider is selected through `AI_PROVIDER`. Gemma configuration is environment-driven.
+The provider is selected through `AI_PROVIDER`. Gemma configuration is environment-driven. Django supplies dynamic date/time and calendar context, although mobile testing has shown that Gemma can still produce incorrect calendar answers; deterministic date handling remains a follow-up.
+
+### Healthcare
+
+The current `apps.healthcare` app contains facility, department, doctor, assignment, MedicalSpecialty, schedule, and appointment models. Specialty is normalized and linked from DoctorAssignment. The seed command creates demonstration data for November–December 2026. The availability service supplies verified doctor/schedule results for the Gemma responder. Complete booking APIs and concurrency-safe overlap prevention remain future work. See [Healthcare Domain](backends/django_chat/HEALTHCARE.md).
 
 ## 3. Target application engine
 

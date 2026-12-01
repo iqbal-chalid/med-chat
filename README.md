@@ -1,8 +1,8 @@
 # MedChat
 
-MedChat is a conversational application platform with a Flutter client and a replaceable, provider-neutral backend boundary. The current implementation provides Demo and Account chat modes, account-scoped conversations, basic AI text responses, and a growing set of platform architecture specifications.
+MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes local Demo chat, authenticated Account chat, Django REST APIs, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
 
-This repository is the main entry point for the project. Start here, then use the documentation index to find the relevant implementation guide or specification.
+This repository-level README is the main entry point. It describes the repository and points to the implementation guides and architecture specifications.
 
 ## Repository structure
 
@@ -13,34 +13,33 @@ med-chat/
 │   ├── README.md
 │   ├── PROJECT_OVERVIEW.md
 │   ├── DEVELOPMENT_ROADMAP.md
-│   ├── ARCHITECTURE.md
 │   ├── med_chat/
 │   ├── backends/
-│   │   └── django_chat/
 │   ├── platform/
 │   └── performance/
 ├── med_chat/                 # Flutter application and separate Widgetbook app
 └── backends/
-    └── django_chat/          # Current Django + DRF backend service
+    └── django_chat/          # Current Django + DRF backend
 ```
 
 ## Start here
 
-1. Read the [Project Overview](docs/PROJECT_OVERVIEW.md) for scope and current implementation status.
-2. Read the [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) for completed foundation and remaining work.
-3. Use the [Documentation Index](docs/README.md) to navigate all project guides.
+1. Read [Project Overview](docs/PROJECT_OVERVIEW.md) for the product vision, current implementation, and limitations.
+2. Read [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) for completed work and remaining tasks.
+3. Use the [Documentation Index](docs/README.md) to navigate all guides and specifications.
 
-## Main implementation guides
+## Implementation guides
 
-- [Flutter Client](docs/med_chat/README.md) — setup, authentication, navigation, chat sessions, message behavior, and development checks.
-- [Django Backend](docs/backends/django_chat/README.md) — setup, authentication, conversation/message APIs, responder integration, and backend verification.
+- [Flutter Client](docs/med_chat/README.md) — setup, authentication, navigation, local/remote chat, and client behavior.
+- [Django Backend](docs/backends/django_chat/README.md) — setup, authentication, chat APIs, AI responder, healthcare domain, and verification.
+- [Healthcare Domain](docs/backends/django_chat/HEALTHCARE.md) — facilities, departments, doctors, specialties, schedules, appointments, availability, seed data, and current API scope.
 - [Backend Services](docs/backends/README.md) — service boundaries and backend direction.
 - [Backend Repository Architecture](docs/backends/ARCHITECTURE.md) — backend organization and provider-neutral boundaries.
 - [Widgetbook Guide](docs/WIDGETBOOK.md) — reusable component development and inspection.
 
 ## Platform specifications
 
-The [Platform Specifications Index](docs/platform/README.md) links the platform architecture documents. These describe intended contracts and future architecture; they must not be interpreted as proof that all corresponding capabilities are implemented.
+The [Platform Specifications Index](docs/platform/README.md) links the platform architecture documents. These describe intended contracts and future architecture; they must not be interpreted as proof that every corresponding capability is implemented.
 
 ## Development commands
 
@@ -55,9 +54,15 @@ flutter test
 Run Django commands from `backends/django_chat/` after activating its virtual environment:
 
 ```bash
-py manage.py check
-py manage.py test apps.chat.tests
-py manage.py runserver
+python manage.py check
+python manage.py test
+python manage.py runserver 0.0.0.0:8000
+```
+
+Seed the healthcare demonstration data with:
+
+```bash
+python manage.py seed_healthcare
 ```
 
 See the component-specific guides for environment configuration, API URLs, migrations, and platform-specific setup.
@@ -66,5 +71,6 @@ See the component-specific guides for environment configuration, API URLs, migra
 
 - The root `README.md` is the repository entry point.
 - `docs/README.md` is the detailed documentation index.
-- Project status is summarized in [Project Overview](docs/PROJECT_OVERVIEW.md) and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
+- [Project Overview](docs/PROJECT_OVERVIEW.md) and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) are the primary cross-project status documents.
 - Clearly distinguish implemented behavior from proposed, deferred, or draft architecture.
+- Test results are point-in-time records; rerun the documented commands against the current checkout before release.

@@ -1,43 +1,35 @@
 # Backend Services
 
-The `backends/` directory contains server-side services for MedChat. The current service is `django_chat/`, implemented with Django and Django REST Framework.
+The `backends/` directory contains server-side services for MedChat. The current and only service is `django_chat/`, implemented with Django and Django REST Framework.
 
 ## Architectural responsibility
 
-The backend is intended to become the application engine for the universal, server-driven conversational platform. It owns business rules, actions, workflow state, authorization, validation, persistence, application configuration, theme definitions, and server-generated UI descriptions.
+The backend is intended to become the application engine for the universal, server-driven conversational platform. It owns business rules, authorization, validation, persistence, and—when implemented—actions, workflow state, application configuration, and server-generated UI descriptions.
 
-Basic text response generation is integrated behind a responder abstraction. Django assembles recent conversation messages, calls the configured responder, and stores the returned assistant text. The current responder contract returns plain text; the future structured AI response contract and action/workflow orchestration are not implemented. Flutter does not call the model service directly.
+AI is integrated behind a responder abstraction. The current responder returns plain assistant text. Doctor-availability requests additionally use a structured extraction step and a Django healthcare service so the model does not directly invent availability data. The general structured AI response contract and action/workflow orchestration are not implemented.
 
 ## Current service
 
-- `django_chat/`: Django project with `apps.accounts` and `apps.chat`.
+- `django_chat/`: Django project with `apps.accounts`, `apps.chat`, and `apps.healthcare`.
 - Authentication: Django built-in User credentials mapped to application Account/AuthIdentity records; JWT via SimpleJWT.
 - Chat: account-scoped Conversation and Message APIs.
-- AI response generation: `BaseResponder`, `SimpleResponder`, and `GemmaResponder`.
-- Default provider: `AI_PROVIDER` defaults to `gemma`; it can be set to `simple` for a fixed development/test response.
-- Local inference: `GemmaResponder` calls the LiteRT-LM OpenAI-compatible chat-completions API.
+- AI: `BaseResponder`, `SimpleResponder`, and `GemmaResponder`.
+- Local inference: Gemma 4 E2B through the LiteRT-LM OpenAI-compatible chat-completions API.
+- Healthcare: facility, department, doctor, assignment, specialty, schedule, and appointment models; seeded demonstration data and a doctor-availability service.
 
 ## Planned backend capabilities
 
-These are architectural goals, not current implemented modules:
+These remain architectural goals or incomplete capabilities:
 
-- Action/capability registry and executor.
-- Workflow definitions and workflow instances/state.
-- Provider-neutral AI orchestration and response normalization.
-- Server-driven UI descriptions and GENUI protocol.
+- General action/capability registry and secure executor.
+- Workflow definitions, instances, and state transitions.
+- Provider-neutral structured AI response contract and orchestration.
+- Live server-driven UI descriptions and GENUI protocol.
 - App branding/theme/configuration endpoints.
-- Business-domain modules (healthcare initially; other domains possible).
+- Complete appointment booking/list/cancellation APIs and concurrency-safe booking rules.
 
 ## Directory convention
 
-Backend service directories use a technology/service naming convention, currently `django_chat/`. Keep cross-service API contracts and domain boundaries provider-neutral where practical.
+Backend service directories use `{technology}_{service}` naming, currently `django_chat/`. Keep client-facing contracts provider-neutral where practical. Django is the current implementation, not a required permanent dependency for Flutter.
 
-See [Backend Architecture](ARCHITECTURE.md) and [Django Chat Guide](django_chat/README.md).
-
-
-## Related documentation
-
-- [Backend Repository Architecture](ARCHITECTURE.md)
-- [Django Chat Backend Guide](django_chat/README.md)
-- [Project Overview](../PROJECT_OVERVIEW.md)
-- [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
+See [Backend Architecture](ARCHITECTURE.md), [Django Chat Guide](django_chat/README.md), and [Healthcare Domain Guide](django_chat/HEALTHCARE.md).

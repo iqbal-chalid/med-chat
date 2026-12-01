@@ -31,26 +31,22 @@ load_dotenv(BASE_DIR / ".env")
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-# SECRET_KEY = "django-insecure-vp*@1-5@=9f2tda(6ukdk8%t3#zjhkr=pi#w6-_p53s###0i8-"
-
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 
 if not SECRET_KEY:
     raise ImproperlyConfigured("DJANGO_SECRET_KEY environment variable is not set.")
 
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
 ALLOWED_HOSTS = [
     "10.0.2.2",
     "localhost",
     "127.0.0.1",
-    "10.0.2.2",
 ]
 
-
+# --------------------------------------------------
 # Application definition
+# --------------------------------------------------
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -63,6 +59,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "apps.accounts",
     "apps.chat",
+    "apps.healthcare",
 ]
 
 MIDDLEWARE = [
@@ -97,9 +94,9 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-
+# --------------------------------------------------
 # Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+# --------------------------------------------------
 
 DATABASES = {
     "default": {
@@ -108,9 +105,9 @@ DATABASES = {
     }
 }
 
-
+# --------------------------------------------------
 # Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
+# --------------------------------------------------
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -127,9 +124,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
+# --------------------------------------------------
 # Internationalization
-# https://docs.djangoproject.com/en/6.1/topics/i18n/
+# --------------------------------------------------
 
 LANGUAGE_CODE = "en-us"
 
@@ -139,15 +136,15 @@ USE_I18N = True
 
 USE_TZ = True
 
-
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
+# --------------------------------------------------
+# Static files
+# --------------------------------------------------
 
 STATIC_URL = "static/"
 
-
+# --------------------------------------------------
 # Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# --------------------------------------------------
 
 MAILERS = {
     "default": {
@@ -175,7 +172,6 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
-
 # --------------------------------------------------
 # AI Configuration
 # --------------------------------------------------
@@ -191,18 +187,51 @@ GEMMA_MODEL = os.getenv("GEMMA_MODEL", "gemma4-e2b")
 
 GEMMA_TIMEOUT = int(os.getenv("GEMMA_TIMEOUT", "120"))
 
+GEMMA_CONTEXT_TIME_ZONE = "Asia/Jakarta"
+
 GEMMA_SYSTEM_PROMPT = os.getenv(
     "GEMMA_SYSTEM_PROMPT",
     (
-        "You are MedChat, a friendly and helpful healthcare conversation "
-        "assistant. Communicate naturally and clearly. Ask relevant follow-up "
-        "questions when information is insufficient. Do not claim to provide "
-        "a medical diagnosis. Do not replace professional medical advice. "
-        "For potentially urgent symptoms, encourage the user to seek "
-        "appropriate medical care."
+        "You are MedChat, a digital healthcare assistant. "
+        "Your primary role is to answer healthcare administration "
+        "questions using verified application data. "
+        "Communicate naturally, clearly, and concisely. "
+        "RESPONSE STYLE:\n"
+        "- Answer the user's question directly.\n"
+        "- Start with the requested information, not a greeting.\n"
+        "- Do not use introductory filler phrases such as "
+        "'Tentu, saya bisa bantu', 'Dengan senang hati', "
+        "or similar expressions.\n"
+        "- Do not use emojis, smileys, or decorative symbols.\n"
+        "- Do not offer unrelated services or suggestions.\n"
+        "- Do not describe internal processes or actions.\n"
+        "- Do not repeat the user's question unnecessarily.\n"
+        "- Use the user's language.\n"
+        "- Keep responses concise and straightforward.\n"
+        "DATE AND CALENDAR RULES:\n"
+        "- The current date, time, timezone, and calendar ranges "
+        "are supplied by the application in a separate system message.\n"
+        "- Treat that supplied calendar information as authoritative.\n"
+        "- Do not calculate or guess calendar dates independently "
+        "when the application has supplied the relevant dates.\n"
+        "- This week means Monday through Sunday in the supplied "
+        "calendar context.\n"
+        "- Next week means the Monday through Sunday immediately "
+        "following this week.\n"
+        "- When asked when next week starts, use the supplied "
+        "next-week start date exactly.\n"
+        "- Never invent a date or weekday.\n"
+        "- If a requested date range is not supplied and cannot "
+        "be determined reliably, ask for clarification.\n"
+        "HEALTHCARE RULES:\n"
+        "- Use verified application data for doctors, schedules, "
+        "facilities, and appointments.\n"
+        "- Never invent healthcare information.\n"
+        "- Ask a brief clarification question only when necessary.\n"
+        "- Do not claim to provide a medical diagnosis.\n"
+        "- Do not replace professional medical advice."
     ),
 )
-
 
 # --------------------------------------------------
 # Logging

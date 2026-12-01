@@ -1,198 +1,97 @@
 # MedChat — Backend Architecture
 
 **Status:** Current architecture and implementation record  
-**Last updated:** 26 November 2026
+**Last updated:** 1 December 2026
 
 ## 1. Purpose
 
-This document records how backend services are organized in the MedChat repository and distinguishes implemented functionality from possible future services.
+This document records how backend services are organized and distinguishes implemented functionality from possible future services. The repository uses `backends/` as the parent directory for backend services. Service directories follow `{technology}_{service}` naming. MedChat currently has one service: `backends/django_chat/`.
 
-The repository uses `backends/` as the parent directory for backend services. The plural form allows additional services when product and operational requirements justify them. MedChat currently has one backend service: `backends/django_chat/`.
-
-## 2. Repository Organization
+## 2. Repository organization
 
 ```text
 med-chat/
 ├── med_chat/                       # Flutter frontend
-├── backends/                       # Backend services
-│   └── django_chat/                # Current and only backend service
+├── backends/
+│   └── django_chat/                # Current Django service
 ├── docs/
 └── README.md
 ```
 
-## 3. Backend Naming Convention
+## 3. Current backend: `django_chat`
 
-Backend service directories follow:
-
-```text
-{technology}_{service}
-```
-
-This makes the primary technology and service responsibility visible in the directory name.
-
-Possible future services such as `fastapi_ai/`, `fastapi_notification/`, or `node_realtime/` are examples only; they are not implemented or committed as current requirements. Introduce a separate service only when there is a concrete need for independent deployment, scaling, runtime, ownership, or operational isolation.
-
-## 4. Current Backend: `django_chat`
-
-The current service uses Django, Django REST Framework, Django ORM, and SimpleJWT. The Django project configuration package is named `config`. Current Django apps include:
-
-- `apps.accounts`: application Account, provider identity mapping, login, and token refresh.
-- `apps.chat`: Conversation and Message models, serializers, and APIs.
-
-The service is a modular monolith: one Django project and deployable application with functionality separated into Django apps and modules.
+The service uses Django, Django REST Framework, Django ORM, and SimpleJWT. It is a modular monolith: one Django project and deployable application separated internally into Django apps.
 
 ```text
 backends/django_chat/
-├── config/                         # Django settings and root URL configuration
+├── config/                         # Django settings and root URLs
 ├── apps/
-│   ├── accounts/                   # Account, AuthIdentity, auth API
-│   └── chat/                       # Conversation and Message API
+│   ├── accounts/                   # Account, AuthIdentity, authentication API
+│   ├── chat/                       # Conversation, Message, responders
+│   └── healthcare/                 # Facilities, doctors, specialties, schedules, appointments
 ├── requirements/
 ├── .env                            # Local secrets; ignored by Git
 └── manage.py
 ```
 
-The local virtual environment and database are development state and should not be committed unless the repository explicitly requires a fixture or migration.
+### Accounts and identity
 
-## 5. Modular Monolith First
+- Django's built-in User model stores credential identity.
+- Application `Account` and `AuthIdentity` map application ownership to authentication identity.
+- JWT claims identify the application account.
+- Chat resources are scoped to the authenticated account.
+- The project deliberately avoids a custom Django User model; application identity remains separate from provider-specific credentials.
 
-The Django backend starts as a modular monolith. This keeps development, testing, and deployment simpler while allowing clear internal boundaries. It avoids introducing network calls and distributed-system complexity before there is a real need.
+### Chat
 
-A responsibility may become a separate service when it has materially different scaling or performance needs, requires an independent deployment cycle, has a distinct runtime, or benefits from independent ownership and an API boundary. AI orchestration has not yet been implemented; whether it belongs in Django initially or later becomes a separate service remains open.
+- Conversation and Message models use UUID primary keys.
+- Message roles include USER, ASSISTANT, and SYSTEM.
+- Client message creation is restricted to USER; assistant/system records are backend-owned.
+- Message creation invokes the configured responder and stores an ASSISTANT response when generation succeeds.
+- Conversation sessions receive sequential per-account numbers.
 
-## 6. Account and Identity Domain
+### AI responder
 
-### Account
+`apps.chat.responders` defines `BaseResponder`, `SimpleResponder`, `GemmaResponder`, `AIProviderError`, and `get_responder()`. The provider is selected through `AI_PROVIDER`. Gemma settings include endpoint, model, timeout, timezone, and system prompt.
 
-- `id`: UUID primary key generated by Django.
-- `created_at`: creation timestamp.
-- `updated_at`: automatically updated timestamp.
-- Exposes `is_authenticated` as `True` for use as the application-level authenticated principal where required.
+Django supplies a dynamic date/time/calendar context calculated in `Asia/Jakarta`. The context function calculates Monday–Sunday boundaries for the current and following week. Mobile testing has shown that Gemma may still produce an incorrect calendar answer despite receiving this context. Exact calendar answers therefore remain a known limitation and should be moved to deterministic Django handling.
 
-### AuthIdentity
+For doctor availability, Gemma extracts a structured intent. Django validates the date and calls the healthcare availability service; Gemma receives verified result data for wording. The model is not the source of schedule truth.
 
-- `account`: foreign key to Account.
-- `provider`: identity provider label.
-- `provider_user_id`: identifier in that provider.
-- `created_at`: creation timestamp.
-- Unique constraint on `(provider, provider_user_id)`.
+### Healthcare
 
-The current provider value for Django credentials is `django`.
+`apps.healthcare` contains HealthcareFacility, Department, Doctor, DoctorAssignment, MedicalSpecialty, DoctorSchedule, and Appointment. Specialty is normalized into a separate model and referenced from DoctorAssignment. A doctor may have different specialties at different assignments. The seed command creates demo data for 1 November through 31 December 2026. Availability queries use the specialty name/code and schedule data, and account for confirmed appointments.
 
-### Django User relationship
+The healthcare model and availability foundation are implemented, but complete booking APIs and concurrency-safe overlap prevention are not yet delivered. See [Healthcare Domain Guide](django_chat/HEALTHCARE.md).
 
-The built-in Django User model stores email/username/password credentials and active status. `LoginSerializer` looks up exactly one user using `email__iexact`, validates the password through Django `authenticate()`, and rejects inactive or ambiguous user records.
+## 4. Modular monolith first
 
-`get_account_for_django_user(user)` finds the identity mapping using provider `django` and the Django User primary key. If the mapping does not exist, it creates an Account and AuthIdentity in a transaction. Therefore, the first successful login automatically provisions the application identity. Credentials are not stored in the Account model.
+Keep the Django backend modular while development and deployment remain simpler as one service. Introduce a separate service only when there is a concrete need for independent deployment, scaling, runtime, ownership, or operational isolation. AI orchestration does not currently require a separate service.
 
-## 7. Chat Domain
+## 5. API boundary
 
-### Conversation
+The client-facing API should expose stable application concepts rather than Django ORM internals or LiteRT-LM-specific response structures. Authentication-provider identities, model-provider formats, and persistence implementation remain behind backend boundaries where practical.
 
-- `id`: UUID primary key generated by Django.
-- `account`: foreign key to the application Account; server-controlled and read-only in the API serializer.
-- `title`: conversation title.
-- `created_at`: creation timestamp.
-- `updated_at`: automatically maintained timestamp.
+The implemented API surface includes authentication and account-scoped conversation/message operations. Healthcare availability is currently exposed through the backend service/responder integration; a complete public healthcare REST API has not been established. Appointment create/list/cancel endpoints remain future work.
 
-### Message
+## 6. Security and operations
 
-- `id`: UUID primary key generated by Django.
-- `conversation`: foreign key to Conversation, with `on_delete=models.CASCADE` and reverse name `messages`.
-- `role`: one of `USER`, `ASSISTANT`, or `SYSTEM`.
-- `content`: text content.
-- `payload`: nullable JSON field for structured message data.
-- `created_at`: creation timestamp.
+- Derive ownership from verified authentication, never from client-supplied account IDs.
+- Validate all user/model input and authorize every protected operation.
+- Treat model output as untrusted; never execute arbitrary model-generated code.
+- Do not hold database transactions open while waiting for slow inference.
+- Use idempotency for retried state-changing operations.
+- Keep secrets in `.env`; never commit local environment files.
+- CORS permissiveness, `DEBUG=True`, SQLite, and local HTTP are development-only. Production requires HTTPS, restrictive CORS/hosts, managed secrets, appropriate database/backups, rate limits, privacy review, and observability.
 
-The parent conversation for nested message creation is selected from the URL and assigned by the view; the client cannot choose another parent through the serialized `conversation` field.
+## 7. Verification snapshot
 
-## 8. Current API
-
-The project root URL configuration mounts `apps.chat.urls` and `apps.accounts.urls` under `/api/`.
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/login/` | Validate email/password and issue JWT access/refresh tokens plus Account UUID |
-| POST | `/api/auth/refresh/` | Validate a refresh token and issue a new access token |
-| GET | `/api/conversations/` | List the authenticated Account's conversations |
-| POST | `/api/conversations/` | Create a conversation for the authenticated Account |
-| GET | `/api/conversations/{conversation_id}/` | Retrieve an owned conversation |
-| PUT | `/api/conversations/{conversation_id}/` | Fully update an owned conversation's writable fields |
-| PATCH | `/api/conversations/{conversation_id}/` | Partially update an owned conversation |
-| DELETE | `/api/conversations/{conversation_id}/` | Delete an owned conversation |
-| GET | `/api/conversations/{conversation_id}/messages/` | List messages in an owned conversation |
-| POST | `/api/conversations/{conversation_id}/messages/` | Create a message in an owned conversation |
-| GET | `/api/messages/{message_id}/` | Retrieve a message through its owned conversation |
-| PUT/PATCH | `/api/messages/{message_id}/` | Update an owned message |
-| DELETE | `/api/messages/{message_id}/` | Delete an owned message |
-
-The exact request/response fields and development commands are documented in [Django Chat Service](django_chat/README.md).
-
-## 9. Current Implementation and Verification
-
-Implemented in `apps.accounts`:
-- `Account` and `AuthIdentity` models.
-- Email/password login serializer using Django's built-in User model.
-- Identity adapter that resolves or creates the application Account.
-- JWT login and refresh views.
-- Account ID claim used by authenticated chat requests.
-
-Implemented in `apps.chat`:
-- Conversation and Message models.
-- Serializers and Django Admin registration.
-- Account-scoped conversation and message querysets.
-- Nested message list/create endpoint.
-- Automated security tests.
-
-Verification recorded in the current development history:
-- `python manage.py test apps.chat.tests` has a recorded result of 17 passing tests, including ownership/security and message/responder coverage.
-- Manual API tests confirmed account isolation: a different account cannot list or retrieve another account's resources.
-- On 26 November 2026, Flutter Web login and authenticated conversation/message requests were manually exercised. Django logs confirmed conversation retrieval, message retrieval, and message creation (`201 Created`).
-
-Manual request logs and manual tests should not be described as automated end-to-end tests.
-
-## 10. Security and Environment Status
-
-**The backend is a development system and is not ready for public deployment or real patient data.** Authentication and account-based ownership enforcement are implemented, but production hardening is intentionally deferred while the Flutter/backend workflow is being completed.
-
-Current development configuration:
-- Django `DEBUG=True`.
-- SQLite database.
-- `SECRET_KEY` loaded from `.env` using the current environment-loading setup.
-- `.env` ignored by Git.
-- CORS configured permissively for local Flutter Web development because its dev-server port can change.
-- Local development server is run on `0.0.0.0:8000` when host/emulator access is needed.
-
-Before deployment, review production `DEBUG`, allowed hosts, secret management, HTTPS, restrictive CORS, database, backups, logging, rate limiting, access control, privacy, and clinical safety. Development-only CORS and HTTP allowances must not be used as production settings.
-
-## 11. Future Architecture Decisions
-
-The following remain open and should be decided when relevant work begins:
-- Whether AI orchestration initially belongs in Django or later becomes a separate service.
-- The provider-neutral structured AI response contract; the current provider abstraction returns plain assistant text.
-- Conversation context assembly and handling of `SYSTEM` messages.
-- Whether realtime delivery or streaming is required.
-- Local/remote synchronization and offline behavior.
-- Background processing and event delivery.
-- Production database and deployment configuration.
-
-The current backend already supports basic text response generation through the responder abstraction. The structured AI response contract, action registry, workflow engine, and server-driven UI endpoints remain future work. Continue improving conversation lifecycle behavior, error recovery, token refresh, and integration verification as prioritized in the [Development Roadmap](../DEVELOPMENT_ROADMAP.md). Do not start a separate AI service before a concrete need has been established.
-
-## 12. Development Principles
-
-1. One repository may contain multiple services, but only create services when justified.
-2. Use `{technology}_{service}` naming for backend service directories.
-3. Start with a modular monolith.
-4. Keep domain responsibilities and API boundaries explicit.
-5. Do not share another service's database tables as an inter-service integration mechanism.
-6. Derive identity from verified authentication, never from client-supplied ownership fields.
-7. Distinguish manual verification from automated test coverage.
-8. Keep real patient data out of the prototype until appropriate security and privacy controls exist.
-
+The recorded 1 December development verification includes `python manage.py check` with no issues, 10 passing healthcare tests, and 35 passing tests for the complete Django suite. The healthcare seed command reported 3 facilities, 11 departments, and 10 doctors. Rerun these commands against the submitted checkout.
 
 ## Related documentation
 
 - [Backend Services Overview](README.md)
 - [Django Chat Backend Guide](django_chat/README.md)
+- [Healthcare Domain Guide](django_chat/HEALTHCARE.md)
 - [Backend Application Architecture](../ARCHITECTURE.md)
 - [Platform Specifications](../platform/README.md)

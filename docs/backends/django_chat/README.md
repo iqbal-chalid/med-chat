@@ -1,11 +1,12 @@
 # Django Chat Backend
 
-This directory contains MedChat's Django REST Framework backend. The service is a modular monolith with two current Django apps:
+This directory contains MedChat's Django REST Framework backend. The service is a modular monolith with three current Django apps:
 
 - `apps.accounts`: application Account, AuthIdentity, login, and JWT refresh.
-- `apps.chat`: Conversation and Message models and APIs.
+- `apps.chat`: Conversation and Message models, APIs, and AI responders.
+- `apps.healthcare`: facilities, departments, doctors, specialties, schedules, appointments, and availability services.
 
-**Last updated:** 26 November 2026
+**Last updated:** 1 December 2026
 
 ## Current Status
 
@@ -19,7 +20,7 @@ Implemented:
 - Account-scoped Conversation and Message API operations.
 - Conversation and Message UUID primary keys.
 - Django Admin registration for account/chat data as configured in the service.
-- Automated chat API/security tests (17 test methods are present in the current chat test package; see the verification note below).
+- Automated chat, account, and healthcare tests; the latest recorded complete Django suite passed 35 tests.
 - Flutter integration for login and the basic conversation/message API flow, manually verified from Flutter Web.
 - Basic assistant text generation through the `BaseResponder` abstraction.
 - `GemmaResponder` integration with the local LiteRT-LM OpenAI-compatible endpoint.
@@ -185,7 +186,7 @@ The backend selects a responder using `AI_PROVIDER`:
 | `AI_PROVIDER=gemma` | Uses `GemmaResponder` and the LiteRT-LM OpenAI-compatible endpoint. This is the default in the current Django settings. |
 | `AI_PROVIDER=simple` | Uses `SimpleResponder`, which returns a fixed development/test response. |
 
-Gemma settings are read from `GEMMA_API_URL`, `GEMMA_MODEL`, `GEMMA_TIMEOUT`, and `GEMMA_SYSTEM_PROMPT`. Defaults are defined in `config/settings.py`. The current responder interface returns assistant text; structured AI output, action selection, and workflow coordination remain future work.
+Gemma settings are read from `GEMMA_API_URL`, `GEMMA_MODEL`, `GEMMA_TIMEOUT`, and `GEMMA_SYSTEM_PROMPT`. Defaults are defined in `config/settings.py`. The current responder interface returns assistant text. Doctor-availability requests additionally use structured intent extraction and a Django availability service; general structured AI output, action selection, and workflow coordination remain future work.
 
 ## Data Models
 
@@ -313,3 +314,34 @@ Do not expose the current development service publicly or use real patient data 
 - [Application Architecture](../../ARCHITECTURE.md)
 - [Backend Architecture](../ARCHITECTURE.md)
 - [Development Roadmap](../../DEVELOPMENT_ROADMAP.md)
+
+
+## Healthcare domain and availability
+
+The `apps.healthcare` app implements facility, department, doctor, doctor-assignment, MedicalSpecialty, DoctorSchedule, and Appointment models. DoctorAssignment references a normalized MedicalSpecialty record. The `seed_healthcare` command creates 3 demo facilities, 11 departments, and 10 doctors with schedules covering 1 November–31 December 2026.
+
+The availability service queries doctors by specialty/date and optional facility and accounts for confirmed appointments. Gemma extracts request parameters and phrases the verified result; Django remains authoritative for schedule data. The Appointment model and admin exist, but public booking/list/cancellation APIs and robust overlap/concurrency safeguards are not complete.
+
+See the [Healthcare Domain Guide](HEALTHCARE.md) for model relationships, availability behavior, limitations, and verification.
+
+## Dynamic date and calendar context
+
+`GEMMA_CONTEXT_TIME_ZONE` is configured as `Asia/Jakarta`. `build_datetime_context()` calculates the current local date/time and Monday–Sunday ranges for this week and next week on each request. The Django shell output was verified for 1 December 2026. However, a mobile test still showed Gemma returning an incorrect next-week date despite receiving the correct context. This is a known unresolved model-following limitation; deterministic calendar-question handling in Django remains a recommended next step.
+
+## Latest verification snapshot
+
+The latest recorded commands completed as follows:
+
+```cmd
+python manage.py check
+python manage.py seed_healthcare
+python manage.py test apps.healthcare
+python manage.py test
+```
+
+- System check: no issues.
+- Seed: 3 facilities, 11 departments, 10 doctors.
+- Healthcare tests: 10 passed.
+- Full Django suite: 35 passed.
+
+Rerun these commands against the exact checkout before submission. The project remains development-only (`DEBUG=True`, SQLite, permissive local CORS) and must not be used with real patient data or exposed publicly without production hardening.

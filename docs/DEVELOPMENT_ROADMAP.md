@@ -1,180 +1,123 @@
 # MedChat — Development Roadmap
 
-This roadmap distinguishes verified work from proposed architecture. It is intentionally incremental; the platform vision should guide decisions without forcing all future components into the current prototype at once.
+This roadmap distinguishes verified work from proposed architecture. It records the implementation state reached for the current development submission; future platform capabilities remain explicitly separated from delivered behavior.
 
 ## Completed foundation
 
-### Project and client foundation
+### Project and Flutter client
 
-- Flutter app structure and routing.
-- Authenticated bottom navigation with Chat, Ongoing, Actions, and Profile destinations.
-- Ongoing Active/History placeholder, Actions placeholder, and Profile account/logout page.
+- Flutter app structure, GoRouter navigation, and persistent bottom navigation.
+- Chat, Ongoing, Actions, and Profile destinations.
 - Demo and Account authentication modes.
 - Cubit-based state management.
-- Local Drift and remote Django chat repository abstraction.
-- Dio networking and JWT token storage.
-- A2UI/GENUI component exploration and Widgetbook catalog.
+- Drift local persistence and remote Django chat repository abstraction.
+- Dio networking, JWT token storage, and account chat integration.
+- Multi-session conversation history, session selection, new-session creation, and individual session deletion.
+- Per-conversation sending state and protection against stale asynchronous selection results.
+- Typing indicator, responsive message list, and transient conversation-specific AI error display with expandable technical details.
+- A2UI/GENUI exploration, DoctorCard, UI Playground, and separate Widgetbook app.
 
 ### Django authentication and chat
 
-- Django/DRF service structure.
-- Built-in Django User credentials mapped to application Account/AuthIdentity.
-- JWT login and refresh endpoints.
-- Account-scoped conversations and messages.
+- Django/DRF modular-monolith service.
+- Built-in Django User credentials mapped to application Account/AuthIdentity; no custom Django User model.
+- SimpleJWT login and refresh endpoints.
+- Account-scoped Conversation and Message APIs.
 - USER/ASSISTANT/SYSTEM message roles and backend ownership restrictions.
-- 17 chat tests passed in the latest recorded backend verification.
+- Sequential per-account conversation session numbers and initial title generation.
+- `BaseResponder`, `SimpleResponder`, and local `GemmaResponder` integration.
 
 ### Local AI integration
 
-- LiteRT-LM 0.20.0 installed on Windows.
-- Gemma 4 E2B imported and served locally.
-- Django `BaseResponder` abstraction with Simple and Gemma providers.
-- Environment-based provider/model/URL/timeout/system-prompt configuration.
-- Django saves user and assistant messages around inference.
-- Two real mobile exchanges completed successfully.
+- Gemma 4 E2B imported and served locally through LiteRT-LM.
+- Django calls the local OpenAI-compatible inference endpoint; Flutter calls Django only.
+- Provider/model/URL/timeout/system prompt are configured through Django settings and environment variables.
+- Django supplies dynamic `Asia/Jakarta` date/time context to Gemma.
+- Availability requests use Gemma for intent extraction and response wording, while Django's healthcare service supplies the authoritative availability data.
 
-### Long-running inference UX
+### Healthcare domain foundation
 
-- Dio receive timeout increased to 120 seconds (connect 15s, send 30s).
-- `ChatState.isSending` added.
-- User message appears immediately.
-- Typing indicator remains visible while AI is generating.
-- Input/send control disabled during the request.
-- Flutter remains responsive and scrollable during inference.
-- `flutter analyze` passed after these changes.
+- `apps.healthcare` includes HealthcareFacility, Department, Doctor, DoctorAssignment, MedicalSpecialty, DoctorSchedule, and Appointment models.
+- Medical specialties are normalized into a separate table and referenced by DoctorAssignment.
+- Admin registrations support facility, department, doctor, assignment, specialty, schedule, and appointment management.
+- `seed_healthcare` creates 3 facilities, 11 departments, 10 doctors, assignments, and schedules for 1 November–31 December 2026.
+- Availability service filters doctors by specialty/facility/date and accounts for confirmed appointments.
+- Availability service and model behavior have 10 passing healthcare tests.
+
+### Calendar context
+
+- Django calculates current date/time and Monday–Sunday ranges for this week and next week using `Asia/Jakarta`.
+- The context function was checked in Django shell and returned correct boundaries for 1 December 2026.
+- **Known unresolved issue:** mobile testing still showed Gemma answering a next-week calendar question incorrectly. Context injection is implemented, but reliable date answers are not yet guaranteed. Deterministic date-question handling in Django is the recommended next improvement.
 
 ### Performance baseline
 
-- CPU/GPU/thread/speculative decoding experiments recorded in `docs/performance/medchat_local_llm_performance_baseline.md`.
-- Default CPU produced the best measured decode result in the recorded tests.
+- Local LiteRT-LM CPU/GPU/thread/speculative-decoding experiments are recorded in `docs/performance/medchat_local_llm_performance_baseline.md`.
+- The recorded default CPU configuration produced the best measured decode speed in those experiments.
 - No permanent runtime tuning change was selected.
 
-## Current stage: define the platform contracts
+## Verification snapshot
 
-### 1. Define the Application Workflow Model
+Recorded results from the current development work:
 
-This should precede finalizing the AI Response Contract because AI needs to understand the current workflow state and the valid next transitions.
+| Check | Result |
+|---|---|
+| `python manage.py check` | No issues reported |
+| `python manage.py seed_healthcare` | 3 facilities, 11 departments, 10 doctors created/updated |
+| `python manage.py test apps.healthcare` | 10 tests passed |
+| `python manage.py test` | 35 tests passed |
+| `build_datetime_context()` in Django shell | Correct calendar boundaries for 1 December 2026 |
+| Mobile calendar question test | Incorrect Gemma date answer still observed; unresolved |
 
-Questions to resolve:
+Rerun the checks against the exact submission checkout. The results above are not a substitute for CI or production validation.
 
-- How are independent actions represented versus multi-step workflows?
-- How are workflow instances and collected parameters stored?
-- How can a workflow branch, revisit a previous step, pause, resume, or be cancelled?
-- How do natural-language changes and structured widget events enter the same workflow?
-- Which transitions can run automatically and which require user confirmation?
-- How are workflow versions handled when definitions change?
+## Current stage and next priorities
 
-### 2. Define the Action Registry
+### 1. Make calendar answers deterministic
 
-- Stable action identifiers and descriptions.
-- Input/output schemas.
-- Required context and authorization.
-- Execution handler and result format.
-- Whether an action is read-only, state-changing, or consequential.
-- Whether confirmation is required.
-- Relationship between actions and workflow transitions.
+- Add a Django-side handler for exact calendar/date questions such as today, tomorrow, this week, and next week.
+- Return dates/ranges calculated by Python rather than asking Gemma to calculate or restate them.
+- Add unit tests for Indonesian and English date phrases, week boundaries, year transitions, and timezone behavior.
+- Keep the model for natural-language wording only when appropriate; do not let it override computed values.
 
-### 3. Define the AI Response Contract
+### 2. Verify live healthcare availability through mobile
 
-After workflow/action concepts are clear, define a provider-neutral schema for:
+- Test specialty extraction for General Practitioner, Cardiologist, Pediatrician, and other seeded specialties.
+- Test relative dates and explicit dates.
+- Verify facility filtering and confirmed-appointment subtraction.
+- Add coverage for ambiguous/missing specialty/date and unsupported specialties.
+- Confirm model output never adds doctors or times absent from service data.
 
-- Optional short natural-language message.
-- Intent and extracted parameters.
-- Proposed transition/action or clarification request.
-- References to known workflow context where necessary.
-- Confidence/uncertainty handling if it proves useful.
+### 3. Complete appointment booking
 
-The contract must express a proposal, not direct authorization to execute. Backend code owns action resolution and workflow progression. AI should not be required for deterministic widget events.
+- Decide appointment duration/slot policy.
+- Implement availability validation and booking APIs.
+- Prevent overlapping confirmed appointments under concurrent requests.
+- Add cancellation and appointment history behavior.
+- Define idempotency and transaction/concurrency guarantees.
 
-### 4. Define the Server-driven UI / GENUI Protocol
+### 4. Stabilize chat request lifecycle
 
-- Component catalog and component identifiers.
-- Component property schemas.
-- Data binding and interaction/event identifiers.
-- Layout/composition rules.
-- Error and unsupported-component fallback.
-- Protocol/schema versioning and client capability negotiation.
-- Accessibility and responsive behavior.
+- Define a shared client request ID/idempotency contract.
+- Improve failed inference retry behavior after the USER message has already been persisted.
+- Evaluate token refresh and expired-session recovery.
 
-### 5. Define server-driven app configuration
+### 5. Continue platform implementation incrementally
 
-- Business/app identity.
-- Logo and asset references.
-- Theme tokens and typography.
-- Welcome/onboarding content.
-- Feature/capability availability.
-- Configuration versioning and caching.
-
-## Later implementation phases
-
-### Phase A — backend orchestration foundation
-
-- Introduce workflow/action abstractions without coupling them to a specific model.
-- Keep existing chat API functional during migration.
-- Add deterministic workflow tests and action authorization tests.
-- Establish application context boundaries.
-
-### Phase B — GENUI runtime integration
-
-- Implement a small generic Flutter renderer for a limited supported component set.
-- Connect component events to backend workflow transitions.
-- Use Widgetbook to test every generic component.
-- Avoid business-specific Flutter screens where a generic component composition is sufficient.
-
-### Phase C — server-driven branding/configuration
-
-- Fetch app configuration and theme from backend.
-- Apply supported theme tokens and branding assets.
-- Define cache, refresh, and offline fallback behavior.
-
-### Phase D — AI-assisted workflow coordination
-
-- Connect provider-neutral AI contract to Django orchestration.
-- Provide current workflow context and allowed capabilities to the model.
-- Support intent interpretation, parameter extraction, clarification, and transition proposals.
-- Ensure backend controls execution and user confirmation.
-- Keep Gemma replaceable with another provider.
-
-### Phase E — business-domain demonstrations
-
-- Implement one complete business workflow (appointment booking is a possible example).
-- Demonstrate both natural-language and GENUI input paths.
-- Demonstrate user acceptance, rejection, modification, and redirection.
-- Measure model calls, latency, workflow completion, and fallback behavior.
-
-### Phase F — platform hardening
-
-- Multi-tenant/business configuration if required.
-- API and UI protocol versioning.
-- Observability, retries, idempotency, and audit trail.
-- Security/privacy review and production deployment.
-
-## Current known technical follow-ups
-
-- Define a shared client request ID/idempotency contract so a failed AI request can be correlated reliably with its persisted USER message and retried without duplicate messages or effects. The current Flutter reconciliation matches the latest persisted user message with identical content when local and server message IDs differ.
-- Define the retry/resume behavior for AI-provider failures. The current UI displays a transient, conversation-specific error panel with expandable technical details; it does not persist the error as a chat message.
-- Evaluate token refresh and expired-session recovery on Flutter.
-- Test on Android Emulator/device in addition to Chrome.
-- Continue benchmarking with representative MedChat tasks only when optimization is needed; keep generic baseline separate from end-to-end latency.
+- Finalize provider-neutral AI response contract.
+- Introduce action registry/executor with backend authorization and validation.
+- Implement workflow definitions and instances.
+- Implement versioned GENUI protocol and Flutter renderer for a limited component catalog.
+- Add server-driven branding/theme configuration when needed.
 
 ## Deferred topics
 
-- Customer deployment topology and multi-tenancy details.
-- Full healthcare domain model and production compliance.
-- Provider selection beyond the initial local Gemma implementation.
-- Broad native widget catalog beyond demonstrated business needs.
-
+- Multi-tenant/customer deployment topology.
+- Production healthcare compliance, privacy, and clinical safety.
+- Authentication-provider migration/linking and multiple simultaneous providers.
+- Broad native widget catalog beyond demonstrated requirements.
+- Separate AI microservice; retain the current Django modular-monolith boundary until independent deployment/scaling is justified.
 
 ## Documentation
 
-Use the [Documentation Index](README.md) to navigate the project guides and specifications. The [Flutter Client Guide](med_chat/README.md) records the current navigation and client behavior.
-
-
-## Recently completed chat foundation
-
-- Multi-session conversation history in the Chat experience, including selecting sessions, creating a new session, and deleting an individual session.
-- Backend-assigned sequential session numbers for Account conversations, with deleted numbers not reused.
-- Initial conversation title generation from the first user message.
-- Per-conversation sending state and protection against stale asynchronous conversation selection results.
-- Conversation-specific transient AI error presentation, including friendly default text and expandable technical details.
-- Reconciliation of a USER message that was persisted by Django before AI-provider generation failed.
+Use the [Documentation Index](README.md) to navigate the project guides and specifications. The [Flutter Client Guide](med_chat/README.md), [Django Backend Guide](backends/django_chat/README.md), and [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) describe current implementation details.
