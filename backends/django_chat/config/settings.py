@@ -253,3 +253,5 @@ LOGGING = {
         },
     },
 }
+
+TEST_RUNNER = "apps.chat.test_runner.AIResponseTestRunner"
