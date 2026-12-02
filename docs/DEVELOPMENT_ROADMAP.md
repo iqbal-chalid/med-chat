@@ -55,7 +55,9 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - Local LiteRT-LM CPU/GPU/thread/speculative-decoding experiments are recorded in `docs/performance/medchat_local_llm_performance_baseline.md`.
 - The recorded default CPU configuration produced the best measured decode speed in those experiments.
 - No permanent runtime tuning change was selected.
-- A development AI response evaluation runner exercises named conversation cases and optional validations.
+- A development AI response integration/evaluation runner exercises named conversation cases and optional validations against the configured responder.
+- The runner uses Python `unittest.TestCase` so Healthcare ORM queries can use the configured application database and its injected development data; it is separate from Django's isolated unit/API test suite.
+- Selected-case progress displays the current position within the selected subset (for example, `(2 of 4)`) while preserving original case numbers.
 - The runner reports CPU, logical processor count, RAM, detected GPU, and OS so results can be compared across machines.
 - Per-case performance reporting includes total duration, inference duration, provider-reported input/output/total tokens, and average output tokens per second, plus average and aggregate rows.
 - Token usage is only meaningful when the responder captures provider usage metadata and accumulates usage across every inference call in a multi-call response path. Missing provider usage is shown as `N/A`.

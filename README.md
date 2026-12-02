@@ -66,6 +66,8 @@ Seed the healthcare demonstration data with:
 python manage.py seed_healthcare
 ```
 
+The development-only AI response evaluation runner is separate from the regular Django test suite: it uses the configured application database so Healthcare availability cases can query the data injected by `seed_healthcare`. See the [Django Backend Guide](docs/backends/django_chat/README.md#ai-response-evaluation) for its database behavior, validations, progress display, and performance metrics.
+
 See the component-specific guides for environment configuration, API URLs, migrations, and platform-specific setup.
 
 ## Documentation conventions

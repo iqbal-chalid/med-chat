@@ -10,9 +10,9 @@ import threading
 import time
 from datetime import date
 from pathlib import Path
+from unittest import TestCase
 
 from colorama import Fore, Style, init
-from django.test import SimpleTestCase
 
 from apps.chat.responders import get_responder
 
@@ -242,8 +242,14 @@ def print_hardware_info():
     print("-" * 70)
 
 
-def show_progress(stop_event, start_time, evaluation_start_time):
-    """Display an animated spinner, response time, and global elapsed time."""
+def show_progress(
+    stop_event,
+    start_time,
+    evaluation_start_time,
+    current_test,
+    total_tests,
+):
+    """Display progress, response time, and global elapsed time."""
     frames = ("|", "/", "-", "\\")
     frame_index = 0
 
@@ -252,8 +258,10 @@ def show_progress(stop_event, start_time, evaluation_start_time):
         global_elapsed = time.perf_counter() - evaluation_start_time
 
         message = (
-            f"AI is thinking - {format_elapsed(elapsed)} "
-            f"/ {format_elapsed(global_elapsed)}"
+            f"AI is thinking {frames[frame_index]} "
+            f"- {format_elapsed(elapsed)} "
+            f"/ {format_elapsed(global_elapsed)} "
+            f"({current_test} of {total_tests})"
         )
 
         sys.stdout.write(f"\r{message}")
@@ -262,18 +270,30 @@ def show_progress(stop_event, start_time, evaluation_start_time):
         frame_index = (frame_index + 1) % len(frames)
         stop_event.wait(0.1)
 
-    sys.stdout.write("\r" + " " * 40 + "\r")
+    sys.stdout.write("\r" + " " * 80 + "\r")
     sys.stdout.flush()
 
 
-def generate_with_progress(responder, messages, evaluation_start_time):
+def generate_with_progress(
+    responder,
+    messages,
+    evaluation_start_time,
+    current_test,
+    total_tests,
+):
     """Generate an AI response while displaying live progress."""
     start_time = time.perf_counter()
     stop_event = threading.Event()
 
     progress_thread = threading.Thread(
         target=show_progress,
-        args=(stop_event, start_time, evaluation_start_time),
+        args=(
+            stop_event,
+            start_time,
+            evaluation_start_time,
+            current_test,
+            total_tests,
+        ),
         daemon=True,
     )
 
@@ -456,11 +476,12 @@ def print_performance_summary(performance):
 
     print("\n")
     print("PERFORMANCE SUMMARY")
-    print("=" * 150)
+    print("=" * 160)
 
     header = (
         f"{'#':<4}"
         f"{'TEST CASE':<30}"
+        f"{'STATUS':<10}"
         f"{'TOTAL(s)':>10}"
         f"{'INFER(s)':>10}"
         f"{'INPUT':>11}"
@@ -472,7 +493,7 @@ def print_performance_summary(performance):
     )
 
     print(header)
-    print("-" * 150)
+    print("-" * 160)
 
     total_duration = 0.0
     total_inference = 0.0
@@ -494,6 +515,7 @@ def print_performance_summary(performance):
     for item in performance:
         case_number = item["number"]
         name = item["name"]
+        status = item.get("status", "FAILED")
 
         duration = item["total_duration"]
         inference = item["inference_duration"]
@@ -533,9 +555,10 @@ def print_performance_summary(performance):
             total_decode_tokens += output_tokens
             decode_duration_count += 1
 
-        print(
+        row = (
             f"{case_number:<4}"
             f"{name[:28]:<30}"
+            f"{status:<10}"
             f"{duration:>10.2f}"
             f"{inference:>10.2f}"
             f"{format_token_count(input_tokens):>11}"
@@ -546,7 +569,14 @@ def print_performance_summary(performance):
             f"{(f'{total_speed:,.2f}' if total_speed is not None else 'N/A'):>16}"
         )
 
-    print("-" * 150)
+        # Only failed test rows are colored red.
+        # Successful rows use the default terminal color.
+        if status == "FAILED":
+            print(red(row))
+        else:
+            print(row)
+
+    print("-" * 160)
 
     average_duration = total_duration / duration_count if duration_count else None
     average_inference = total_inference / inference_count if inference_count else None
@@ -584,6 +614,7 @@ def print_performance_summary(performance):
     print(
         f"{'AVG':<4}"
         f"{'AVERAGE':<30}"
+        f"{'':<10}"
         f"{average_text(average_duration):>10}"
         f"{average_text(average_inference):>10}"
         f"{average_count_text(total_input_tokens, input_count):>11}"
@@ -597,6 +628,7 @@ def print_performance_summary(performance):
     print(
         f"{'SUM':<4}"
         f"{'TOTAL':<30}"
+        f"{'':<10}"
         f"{average_text(total_duration):>10}"
         f"{average_text(total_inference):>10}"
         f"{format_token_count(total_input_tokens) if input_count else 'N/A':>11}"
@@ -607,7 +639,7 @@ def print_performance_summary(performance):
         f"{'-':>16}"
     )
 
-    print("=" * 150)
+    print("=" * 160)
     print()
     print("Prefill speed = input tokens / provider-reported prefill duration.")
     print("Decode speed  = output tokens / provider-reported decode duration.")
@@ -615,7 +647,10 @@ def print_performance_summary(performance):
     print("Prefill/decode show N/A when the provider does not expose stage timings.")
 
 
-class GemmaResponseTests(SimpleTestCase):
+class GemmaResponseTests(TestCase):
+    # Do not let Django's test runner create a separate test database
+    # for this class. ORM queries use the configured application database.
+    databases = set()
 
     def test_manual_ai_responses(self):
         evaluation_start = time.perf_counter()
@@ -664,7 +699,12 @@ class GemmaResponseTests(SimpleTestCase):
 
         print_hardware_info()
 
-        for case_number, test_case in selected_cases:
+        total_selected_cases = len(selected_cases)
+
+        for test_index, (case_number, test_case) in enumerate(
+            selected_cases,
+            start=1,
+        ):
             print()
             print(grey(f"# {case_number:04d} : " f"{test_case['name']} " f"{'-' * 7}"))
             print()
@@ -697,6 +737,8 @@ class GemmaResponseTests(SimpleTestCase):
                     responder,
                     messages,
                     evaluation_start,
+                    test_index,
+                    total_selected_cases,
                 )
 
                 inference_duration = time.perf_counter() - inference_start

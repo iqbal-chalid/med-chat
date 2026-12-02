@@ -6,7 +6,7 @@ This directory contains MedChat's Django REST Framework backend. The service is 
 - `apps.chat`: Conversation and Message models, APIs, and AI responders.
 - `apps.healthcare`: facilities, departments, doctors, specialties, schedules, appointments, and availability services.
 
-**Last updated:** 1 December 2026
+**Last updated:** 2 December 2026
 
 ## Current Status
 
@@ -190,7 +190,11 @@ Gemma settings are read from `GEMMA_API_URL`, `GEMMA_MODEL`, `GEMMA_TIMEOUT`, an
 
 ## AI Response Evaluation
 
-A development-only test runner named `test_ai_responses.py` is used to evaluate the configured AI responder with a list of named conversation cases. The cases are maintained in `ai_test_cases.json` alongside the runner.
+A development-only integration/evaluation runner named `test_ai_responses.py` exercises the configured AI responder with named conversation cases. The cases are maintained in `ai_test_cases.json` alongside the runner. This is separate from the ordinary Django unit/API test suite: it is intended to exercise the real responder and the Healthcare availability service against the configured application database, including the data populated by `seed_healthcare`.
+
+The runner uses Python's `unittest.TestCase`, not Django's `SimpleTestCase` or Django `TestCase`. This avoids `SimpleTestCase`'s database-query prohibition and avoids Django `TestCase` transaction wrapping for this integration test. Its ORM queries use the database configured by the active Django settings, so the injected development data must exist in that database. The test class declares `databases = set()` to indicate that it does not request Django-managed test-database aliases. Do not confuse this runner with the isolated automated tests documented above; verify the active database configuration before running it.
+
+The runner also supports selecting one case or starting from a specified case. Its live progress display shows the current position within the selected subset, for example `(2 of 4)`, while the case heading and final report retain the original case number. This makes partial evaluations easier to follow without renumbering the source cases.
 
 The runner preserves the conversation messages in each case and can apply optional validations:
 

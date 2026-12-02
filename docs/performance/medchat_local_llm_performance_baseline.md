@@ -237,7 +237,11 @@ This is the next design task; it has not yet been implemented.
 
 ## 8. Application-level AI response evaluation
 
-The raw LiteRT-LM benchmark measures model-runtime performance. MedChat also uses a separate application-level evaluation runner to measure representative conversation cases through the configured Django responder. These are different measurement layers and should be recorded separately.
+The raw LiteRT-LM benchmark measures model-runtime performance. MedChat also uses a separate application-level evaluation runner (`test_ai_responses.py`) to measure representative conversation cases through the configured Django responder. These are different measurement layers and should be recorded separately.
+
+The AI evaluation runner is an integration/evaluation tool, not an isolated database unit test. It uses Python's `unittest.TestCase` rather than Django's database-blocking `SimpleTestCase` or transaction-wrapped `TestCase`, allowing Healthcare ORM queries to use the database configured by the active Django settings and the data injected into that database. The class declares `databases = set()` because it does not request Django-managed test-database aliases. Keep this runner conceptually separate from the regular Django test suite, which uses Django's test database and isolation behavior.
+
+The runner can evaluate one case or a suffix of the case list. During inference, its progress line reports the current index within the selected cases, such as `(2 of 4)`. Original case IDs remain unchanged in headings and the performance summary.
 
 ### Hardware information
 

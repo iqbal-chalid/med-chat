@@ -131,6 +131,10 @@ Recorded results:
 
 These results are point-in-time development verification. Rerun all commands against the exact checkout being submitted.
 
+### Live AI availability evaluation
+
+The separate `apps/chat/tests/test_ai_responses.py` evaluation runner can exercise doctor-availability questions through the configured AI responder and Healthcare availability service. Unlike the isolated Django healthcare tests above, this runner is intended to query the configured application database containing the data injected by `seed_healthcare`. It uses Python's `unittest.TestCase` rather than Django's `SimpleTestCase`/`TestCase` database behavior. Ensure the active Django settings point to the intended development database and that its Healthcare seed data is present before evaluating availability responses. The runner's selected-test progress counter reports position within the selected subset; original case numbers remain unchanged.
+
 ## 9. Related documentation
 
 - [Django Backend Guide](README.md)

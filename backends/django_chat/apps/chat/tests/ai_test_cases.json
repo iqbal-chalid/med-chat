@@ -1,4 +1,3 @@
-
 {
   "test_cases": [
     {
@@ -41,11 +40,11 @@
       "messages": [
         {
           "role": "user",
-          "content": "Saya Alex."
+          "content": "Saya Iqbal."
         },
         {
           "role": "assistant",
-          "content": "Halo Alex! Apa yang bisa saya bantu?"
+          "content": "Halo Iqbal! Apa yang bisa saya bantu?"
         },
         {
           "role": "user",
@@ -55,13 +54,58 @@
     },
     {
       "name": "Akurasi Tanggal Saat Ini",
-      "validation": {
-        "type": "current_date"
-      },
       "messages": [
         {
           "role": "user",
           "content": "Sekarang tanggal berapa? Sebutkan tanggal hari ini dengan format YYYY-MM-DD."
+        }
+      ],
+      "validation": {
+        "type": "current_date"
+      }
+    },
+    {
+      "name": "English Greeting",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi"
+        }
+      ]
+    },
+    {
+      "name": "Ketersediaan Dokter Umum Hari Ini",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Apakah hari ini ada dokter umum hari ini ?"
+        }
+      ]
+    },
+    {
+      "name": "Daftar Dokter Spesialis Tersedia",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Dokter spesialis yang tersedia apa saja?"
+        }
+      ]
+    },
+    {
+      "name": "Jadwal Dokter Kulit Minggu Depan",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Minta jadwal dokter kulit untuk minggu depan"
+        }
+      ]
+    },
+    {
+      "name": "Jadwal Dokter Jantung Besok",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Apakah besok ada jadwal dokter jantung?"
         }
       ]
     }

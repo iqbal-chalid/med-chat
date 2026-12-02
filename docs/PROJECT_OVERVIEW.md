@@ -93,7 +93,7 @@ The current responder returns plain text. A provider-neutral structured AI respo
 
 ## 7. AI response evaluation and performance measurement
 
-A development-only AI response evaluation runner is used to exercise named prompt/conversation test cases against the configured responder. It supports optional response validations, including expected current-date output and keyword matching, and records per-case elapsed/inference time.
+A development-only AI response integration/evaluation runner (`test_ai_responses.py`) exercises named prompt/conversation cases against the configured responder. Unlike the isolated Django unit/API tests, it uses Python's `unittest.TestCase` so the responder's Healthcare ORM queries can access the database configured by the active Django settings, including injected development data. It supports optional current-date and keyword validations, selected-case execution, a live selected-test counter (for example, `(2 of 4)`), and per-case elapsed/inference metrics. The runner is intentionally distinct from tests that use Django's isolated test database.
 
 The evaluation report includes:
 
