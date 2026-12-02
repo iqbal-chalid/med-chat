@@ -1,5 +1,6 @@
 import ctypes
 import json
+import math
 import os
 import platform
 import re
@@ -13,11 +14,18 @@ from pathlib import Path
 from unittest import TestCase
 
 from colorama import Fore, Style, init
+from django.conf import settings
 
 from apps.chat.responders import get_responder
 
 # Enable ANSI colors in Windows CMD.
 init(autoreset=True)
+
+
+OUT_OF_SCOPE_RESPONSE = (
+    "Mohon maaf saya hanya menjawab pertanyaan tentang "
+    "urusan yang terkait dengan administrasi healthcare."
+)
 
 
 def yellow(message):
@@ -228,6 +236,61 @@ def get_hardware_info():
     }
 
 
+def get_system_prompt_info():
+    """Read size information for the configured Gemma system prompt file."""
+    prompt_file = getattr(settings, "GEMMA_SYSTEM_PROMPT_FILE", None)
+
+    if prompt_file is None:
+        # tests/ -> chat/ -> apps/ -> django_chat/ -> config/
+        prompt_file = (
+            Path(__file__).resolve().parents[3] / "config" / "gemma_system_prompt.md"
+        )
+    else:
+        prompt_file = Path(prompt_file)
+
+    if not prompt_file.is_file():
+        return {
+            "file": str(prompt_file),
+            "exists": False,
+        }
+
+    content = prompt_file.read_text(encoding="utf-8")
+    character_count = len(content)
+    word_count = len(content.split())
+    byte_count = len(content.encode("utf-8"))
+
+    return {
+        "file": str(prompt_file),
+        "exists": True,
+        "characters": character_count,
+        "words": word_count,
+        "bytes": byte_count,
+        "kilobytes": byte_count / 1024,
+        # This is only a rough estimate. Exact token counts require the
+        # tokenizer used by the loaded Gemma model.
+        "estimated_tokens": math.ceil(character_count / 4),
+    }
+
+
+def print_system_prompt_info():
+    """Display the system prompt file size before running evaluations."""
+    info = get_system_prompt_info()
+
+    print()
+    print("SYSTEM PROMPT INFORMATION")
+    print("-" * 70)
+    print(f"File                : {Path(info['file']).name}")
+
+    if not info["exists"]:
+        print(red("Status              : File not found"))
+        print("-" * 70)
+        return
+
+    print(f"File size           : {info['bytes']:,} bytes ({info['kilobytes']:.2f} KB)")
+    print(f"Estimated tokens    : ~{info['estimated_tokens']:,}")
+    print("-" * 70)
+
+
 def print_hardware_info():
     """Display hardware information."""
     hardware = get_hardware_info()
@@ -341,9 +404,28 @@ def validate_contains_any(response, keywords):
     return bool(matched_keywords), matched_keywords
 
 
+def validate_out_of_scope(response):
+    """Pass only when the response matches the fixed out-of-scope message."""
+    return response.strip() == OUT_OF_SCOPE_RESPONSE
+
+
 def run_validation(validation, response):
     """Run the validation specified in the test case."""
     validation_type = validation["type"]
+
+    if validation_type == "out_of_scope":
+        is_valid = validate_out_of_scope(response)
+
+        if is_valid:
+            print(f"VALIDATION : {green('PASSED')} " "| Matched: out-of-scope response")
+        else:
+            print(
+                f"VALIDATION : {red('FAILED')} "
+                "| Expected exact response: "
+                f"{OUT_OF_SCOPE_RESPONSE}"
+            )
+
+        return is_valid
 
     if validation_type == "current_date":
         is_valid, expected, actual = validate_current_date(response)
@@ -697,6 +779,7 @@ class GemmaResponseTests(TestCase):
         print(f"Available test cases : {total_cases}")
         print(f"Selected test cases  : {len(selected_cases)}")
 
+        print_system_prompt_info()
         print_hardware_info()
 
         total_selected_cases = len(selected_cases)
@@ -706,7 +789,9 @@ class GemmaResponseTests(TestCase):
             start=1,
         ):
             print()
-            print(grey(f"# {case_number:04d} : " f"{test_case['name']} " f"{'-' * 7}"))
+            test_case_id = test_case.get("test_case_id", case_number)
+
+            print(grey(f"# {test_case_id:04d} : " f"{test_case['name']} " f"{'-' * 7}"))
             print()
 
             messages = test_case["messages"]
@@ -773,7 +858,7 @@ class GemmaResponseTests(TestCase):
 
             performance.append(
                 {
-                    "number": case_number,
+                    "number": test_case_id,
                     "name": test_case["name"],
                     "total_duration": total_duration,
                     "inference_duration": inference_duration,
@@ -810,7 +895,7 @@ class GemmaResponseTests(TestCase):
                 self.assertEqual(
                     result_status,
                     "OK",
-                    f"Test case {case_number} failed.",
+                    f"Test case ID {test_case_id} failed.",
                 )
 
         total_evaluation_duration = time.perf_counter() - evaluation_start

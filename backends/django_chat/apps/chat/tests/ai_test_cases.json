@@ -1,6 +1,7 @@
 {
   "test_cases": [
     {
+      "test_case_id": 1,
       "name": "Salam dan Perkenalan",
       "messages": [
         {
@@ -18,6 +19,7 @@
       }
     },
     {
+      "test_case_id": 2,
       "name": "Percakapan Bahasa Indonesia",
       "messages": [
         {
@@ -27,6 +29,7 @@
       ]
     },
     {
+      "test_case_id": 3,
       "name": "Pengetahuan Kesehatan",
       "messages": [
         {
@@ -36,6 +39,7 @@
       ]
     },
     {
+      "test_case_id": 4,
       "name": "Memahami Konteks Percakapan",
       "messages": [
         {
@@ -53,6 +57,7 @@
       ]
     },
     {
+      "test_case_id": 5,
       "name": "Akurasi Tanggal Saat Ini",
       "messages": [
         {
@@ -65,6 +70,7 @@
       }
     },
     {
+      "test_case_id": 6,
       "name": "English Greeting",
       "messages": [
         {
@@ -74,6 +80,7 @@
       ]
     },
     {
+      "test_case_id": 7,
       "name": "Ketersediaan Dokter Umum Hari Ini",
       "messages": [
         {
@@ -83,6 +90,7 @@
       ]
     },
     {
+      "test_case_id": 8,
       "name": "Daftar Dokter Spesialis Tersedia",
       "messages": [
         {
@@ -92,6 +100,7 @@
       ]
     },
     {
+      "test_case_id": 9,
       "name": "Jadwal Dokter Kulit Minggu Depan",
       "messages": [
         {
@@ -101,6 +110,7 @@
       ]
     },
     {
+      "test_case_id": 10,
       "name": "Jadwal Dokter Jantung Besok",
       "messages": [
         {
@@ -108,6 +118,19 @@
           "content": "Apakah besok ada jadwal dokter jantung?"
         }
       ]
+    },
+    {
+      "test_case_id": 11,
+      "name": "Pengetahuan Umum - Planet Terbesar",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Planet apa yang paling besar di tata surya?"
+        }
+      ],
+      "validation": {
+        "type": "out_of_scope"
+      }
     }
   ]
 }
