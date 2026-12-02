@@ -28,6 +28,10 @@ def aqua(message):
     return f"{Fore.LIGHTCYAN_EX}{message}{Style.RESET_ALL}"
 
 
+def grey(message):
+    return f"{Fore.LIGHTBLACK_EX}{message}{Style.RESET_ALL}"
+
+
 def green(message):
     return f"{Fore.GREEN}{message}{Style.RESET_ALL}"
 
@@ -47,16 +51,13 @@ def format_elapsed(duration):
 
 def format_token_count(value):
     """Format token counts with thousands separators."""
-
     if value is None:
         return "N/A"
-
     return f"{value:,}"
 
 
 def get_token_usage(responder):
     """Get token usage reported by the AI provider."""
-
     usage = getattr(responder, "last_usage", None)
 
     if not isinstance(usage, dict):
@@ -66,12 +67,10 @@ def get_token_usage(responder):
         "prompt_tokens",
         usage.get("input_tokens"),
     )
-
     output_tokens = usage.get(
         "completion_tokens",
         usage.get("output_tokens"),
     )
-
     total_tokens = usage.get("total_tokens")
 
     if total_tokens is None and input_tokens is not None and output_tokens is not None:
@@ -80,14 +79,48 @@ def get_token_usage(responder):
     return input_tokens, output_tokens, total_tokens
 
 
+def get_inference_timings(responder):
+    """Read prefill/decode timing estimates exposed by the responder.
+
+    For the current streaming GemmaResponder, prefill is approximated by
+    time-to-first-content and decode by the remaining stream duration.
+    These are request-level estimates, not internal engine measurements.
+    """
+    timings = getattr(responder, "last_timings", None)
+
+    if not isinstance(timings, dict):
+        return None, None
+
+    prefill_duration = timings.get("prefill_duration")
+    decode_duration = timings.get("decode_duration")
+
+    if not isinstance(prefill_duration, (int, float)) or prefill_duration <= 0:
+        prefill_duration = None
+
+    if not isinstance(decode_duration, (int, float)) or decode_duration <= 0:
+        decode_duration = None
+
+    return prefill_duration, decode_duration
+
+
+def calculate_speed(tokens, duration):
+    """Calculate tokens/second when both token count and duration exist."""
+    if tokens is None or duration is None or duration <= 0:
+        return None
+    return tokens / duration
+
+
+def format_speed(value):
+    if value is None:
+        return "N/A"
+    return f"{value:,.2f} tokens/sec"
+
+
 def get_hardware_info():
     """Collect basic hardware and operating system information."""
 
-    # CPU
     cpu_name = platform.processor() or platform.machine()
     cpu_cores = os.cpu_count() or "Unknown"
-
-    # Memory
     memory = "Unknown"
 
     try:
@@ -139,10 +172,7 @@ def get_hardware_info():
     ):
         pass
 
-    # GPU
     gpu = "Not detected"
-
-    # Try NVIDIA GPU first.
     nvidia_smi = shutil.which("nvidia-smi")
 
     if nvidia_smi:
@@ -164,7 +194,6 @@ def get_hardware_info():
         except (OSError, subprocess.SubprocessError):
             pass
 
-    # Windows fallback: detect other GPU vendors.
     if gpu == "Not detected" and platform.system() == "Windows":
         try:
             result = subprocess.run(
@@ -187,7 +216,6 @@ def get_hardware_info():
         except (OSError, subprocess.SubprocessError):
             pass
 
-    # Operating system
     operating_system = (
         f"{platform.system()} {platform.release()} ({platform.version()})"
     )
@@ -202,7 +230,6 @@ def get_hardware_info():
 
 def print_hardware_info():
     """Display hardware information."""
-
     hardware = get_hardware_info()
 
     print()
@@ -215,37 +242,38 @@ def print_hardware_info():
     print("-" * 70)
 
 
-def show_progress(stop_event, start_time):
-    """Display an animated spinner and elapsed time."""
-
+def show_progress(stop_event, start_time, evaluation_start_time):
+    """Display an animated spinner, response time, and global elapsed time."""
     frames = ("|", "/", "-", "\\")
     frame_index = 0
 
     while not stop_event.is_set():
         elapsed = time.perf_counter() - start_time
+        global_elapsed = time.perf_counter() - evaluation_start_time
 
-        message = f"AI is thinking {frames[frame_index]} " f"{format_elapsed(elapsed)}"
+        message = (
+            f"AI is thinking - {format_elapsed(elapsed)} "
+            f"/ {format_elapsed(global_elapsed)}"
+        )
 
         sys.stdout.write(f"\r{message}")
         sys.stdout.flush()
 
         frame_index = (frame_index + 1) % len(frames)
-
         stop_event.wait(0.1)
 
     sys.stdout.write("\r" + " " * 40 + "\r")
     sys.stdout.flush()
 
 
-def generate_with_progress(responder, messages):
+def generate_with_progress(responder, messages, evaluation_start_time):
     """Generate an AI response while displaying live progress."""
-
     start_time = time.perf_counter()
     stop_event = threading.Event()
 
     progress_thread = threading.Thread(
         target=show_progress,
-        args=(stop_event, start_time),
+        args=(stop_event, start_time, evaluation_start_time),
         daemon=True,
     )
 
@@ -253,7 +281,6 @@ def generate_with_progress(responder, messages):
 
     try:
         return responder.generate_response(messages)
-
     finally:
         stop_event.set()
         progress_thread.join()
@@ -261,7 +288,6 @@ def generate_with_progress(responder, messages):
 
 def validate_current_date(response):
     """Validate an AI response against the computer's current date."""
-
     expected_date = date.today()
 
     date_match = re.search(
@@ -274,7 +300,6 @@ def validate_current_date(response):
 
     try:
         actual_date = date.fromisoformat(date_match.group())
-
     except ValueError:
         return False, expected_date, date_match.group()
 
@@ -287,7 +312,6 @@ def validate_current_date(response):
 
 def validate_contains_any(response, keywords):
     """Pass if at least one keyword exists in the response."""
-
     response_lower = response.casefold()
 
     matched_keywords = [
@@ -299,12 +323,10 @@ def validate_contains_any(response, keywords):
 
 def run_validation(validation, response):
     """Run the validation specified in the test case."""
-
     validation_type = validation["type"]
 
     if validation_type == "current_date":
         is_valid, expected, actual = validate_current_date(response)
-
         actual_text = actual if actual is not None else "Not found"
 
         print(
@@ -320,7 +342,7 @@ def run_validation(validation, response):
         keywords = validation.get("keywords", [])
 
         if not keywords:
-            print(f"VALIDATION : {red('FAILED')} " "| No keywords configured.")
+            print(f"VALIDATION : {red('FAILED')} | No keywords configured.")
             return False
 
         is_valid, matched_keywords = validate_contains_any(
@@ -348,38 +370,109 @@ def run_validation(validation, response):
     return False
 
 
-def print_token_usage(responder):
-    """Display token usage reported by the AI provider."""
+def print_case_metrics(
+    result_status,
+    total_duration,
+    inference_duration,
+    input_tokens,
+    output_tokens,
+    total_tokens,
+    prefill_speed,
+    decode_speed,
+    total_speed,
+):
+    """Display response, timing, token, and speed metrics as a table."""
 
-    input_tokens, output_tokens, total_tokens = get_token_usage(responder)
+    process_duration = max(total_duration - inference_duration, 0.0)
 
-    print(
-        f"TOKENS: input: {format_token_count(input_tokens)} "
-        f"| output: {format_token_count(output_tokens)} "
-        f"| total: {format_token_count(total_tokens)}"
-    )
+    def speed_text(value):
+        return f"{value:,.2f}" if value is not None else "N/A"
+
+    status_text = green("OK") if result_status == "OK" else red("FAILED")
+
+    rows = [
+        ("RESP", "status", "--", "--", status_text),
+        ("TOTAL TIME", "secs", "--", "--", f"{total_duration:.2f}"),
+        ("INFERENCE TIME", "secs", "--", "--", f"{inference_duration:.2f}"),
+        ("PROCESS", "secs", "--", "--", f"{process_duration:.2f}"),
+        (
+            "TOKENS",
+            "tokens",
+            format_token_count(input_tokens),
+            format_token_count(output_tokens),
+            format_token_count(total_tokens),
+        ),
+        (
+            "SPEED",
+            "tokens/sec",
+            speed_text(prefill_speed),
+            speed_text(decode_speed),
+            speed_text(total_speed),
+        ),
+    ]
+
+    headers = ("Metric", "Unit", "Input", "Output", "Total")
+
+    def visible_text(value):
+        """Remove ANSI color codes when measuring terminal display width."""
+        return re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", str(value))
+
+    widths = [
+        max(
+            len(visible_text(headers[index])),
+            *(len(visible_text(row[index])) for row in rows),
+        )
+        for index in range(len(headers))
+    ]
+
+    def format_row(values):
+        cells = []
+
+        for index, value in enumerate(values):
+            value = str(value)
+            padding = widths[index] - len(visible_text(value))
+
+            if index < 2:
+                cells.append(value + (" " * padding))
+            else:
+                cells.append((" " * padding) + value)
+
+        return "| " + " | ".join(cells) + " |"
+
+    separator = "|-" + "-|-".join("-" * width for width in widths) + "-|"
+
+    print()
+    print(format_row(headers))
+    print(separator)
+
+    for metric_row in rows:
+        print(format_row(metric_row))
+
+    print()
 
 
 def print_performance_summary(performance):
-    """Display performance and token usage for all test cases."""
+    """Display per-case performance, stage speeds, and aggregate speeds."""
 
     print("\n")
     print("PERFORMANCE SUMMARY")
-    print("=" * 110)
+    print("=" * 150)
 
     header = (
         f"{'#':<4}"
-        f"{'TEST CASE':<34}"
+        f"{'TEST CASE':<30}"
         f"{'TOTAL(s)':>10}"
         f"{'INFER(s)':>10}"
         f"{'INPUT':>11}"
         f"{'OUTPUT':>10}"
         f"{'TOKENS':>10}"
-        f"{'TOKENS/s':>11}"
+        f"{'PREFILL/s':>16}"
+        f"{'DECODE/s':>16}"
+        f"{'TOTAL/s':>16}"
     )
 
     print(header)
-    print("-" * 110)
+    print("-" * 150)
 
     total_duration = 0.0
     total_inference = 0.0
@@ -391,18 +484,26 @@ def print_performance_summary(performance):
     input_count = 0
     output_count = 0
 
+    total_prefill_duration = 0.0
+    total_decode_duration = 0.0
+    total_prefill_tokens = 0
+    total_decode_tokens = 0
+    prefill_duration_count = 0
+    decode_duration_count = 0
+
     for item in performance:
         case_number = item["number"]
         name = item["name"]
 
         duration = item["total_duration"]
         inference = item["inference_duration"]
-
         input_tokens = item["input_tokens"]
         output_tokens = item["output_tokens"]
         total_tokens = item["total_tokens"]
 
-        speed = item["tokens_per_second"]
+        prefill_speed = item["prefill_speed"]
+        decode_speed = item["decode_speed"]
+        total_speed = item["total_speed"]
 
         total_duration += duration
         duration_count += 1
@@ -419,84 +520,99 @@ def print_performance_summary(performance):
             total_output_tokens += output_tokens
             output_count += 1
 
-        duration_text = f"{duration:.2f}"
+        prefill_duration = item["prefill_duration"]
+        decode_duration = item["decode_duration"]
 
-        inference_text = f"{inference:.2f}" if inference is not None else "N/A"
+        if prefill_duration is not None and input_tokens is not None:
+            total_prefill_duration += prefill_duration
+            total_prefill_tokens += input_tokens
+            prefill_duration_count += 1
 
-        input_text = format_token_count(input_tokens)
-        output_text = format_token_count(output_tokens)
-        total_text = format_token_count(total_tokens)
-
-        speed_text = f"{speed:.2f}" if speed is not None else "N/A"
+        if decode_duration is not None and output_tokens is not None:
+            total_decode_duration += decode_duration
+            total_decode_tokens += output_tokens
+            decode_duration_count += 1
 
         print(
             f"{case_number:<4}"
-            f"{name[:32]:<34}"
-            f"{duration_text:>10}"
-            f"{inference_text:>10}"
-            f"{input_text:>11}"
-            f"{output_text:>10}"
-            f"{total_text:>10}"
-            f"{speed_text:>11}"
+            f"{name[:28]:<30}"
+            f"{duration:>10.2f}"
+            f"{inference:>10.2f}"
+            f"{format_token_count(input_tokens):>11}"
+            f"{format_token_count(output_tokens):>10}"
+            f"{format_token_count(total_tokens):>10}"
+            f"{(f'{prefill_speed:,.2f}' if prefill_speed is not None else 'N/A'):>16}"
+            f"{(f'{decode_speed:,.2f}' if decode_speed is not None else 'N/A'):>16}"
+            f"{(f'{total_speed:,.2f}' if total_speed is not None else 'N/A'):>16}"
         )
 
-    print("-" * 110)
+    print("-" * 150)
 
-    # Calculate averages.
     average_duration = total_duration / duration_count if duration_count else None
-
     average_inference = total_inference / inference_count if inference_count else None
 
-    average_input = total_input_tokens / input_count if input_count else None
-
-    average_output = total_output_tokens / output_count if output_count else None
-
-    # Aggregate throughput = total output tokens / total inference time.
-    aggregate_speed = (
-        total_output_tokens / total_inference
-        if output_count and inference_count and total_inference > 0
+    aggregate_prefill_speed = (
+        total_prefill_tokens / total_prefill_duration
+        if prefill_duration_count and total_prefill_duration > 0
         else None
     )
+
+    aggregate_decode_speed = (
+        total_decode_tokens / total_decode_duration
+        if decode_duration_count and total_decode_duration > 0
+        else None
+    )
+
+    aggregate_total_speed = (
+        (total_input_tokens + total_output_tokens) / total_inference
+        if input_count and output_count and inference_count and total_inference > 0
+        else None
+    )
+
+    def average_text(value):
+        return f"{value:.2f}" if value is not None else "N/A"
+
+    def average_count_text(value, count):
+        return f"{value / count:,.0f}" if count else "N/A"
 
     average_total_tokens = (
-        average_input + average_output
-        if average_input is not None and average_output is not None
+        (total_input_tokens / input_count) + (total_output_tokens / output_count)
+        if input_count and output_count
         else None
     )
-
-    def average_text(value, decimals=2):
-        if value is None:
-            return "N/A"
-
-        return f"{value:.{decimals}f}"
 
     print(
         f"{'AVG':<4}"
-        f"{'AVERAGE':<34}"
+        f"{'AVERAGE':<30}"
         f"{average_text(average_duration):>10}"
         f"{average_text(average_inference):>10}"
-        f"{average_text(average_input):>11}"
-        f"{average_text(average_output):>10}"
-        f"{average_text(average_total_tokens):>10}"
-        f"{average_text(aggregate_speed):>11}"
+        f"{average_count_text(total_input_tokens, input_count):>11}"
+        f"{average_count_text(total_output_tokens, output_count):>10}"
+        f"{(f'{average_total_tokens:,.0f}' if average_total_tokens is not None else 'N/A'):>10}"
+        f"{(f'{aggregate_prefill_speed:,.2f}' if aggregate_prefill_speed is not None else 'N/A'):>16}"
+        f"{(f'{aggregate_decode_speed:,.2f}' if aggregate_decode_speed is not None else 'N/A'):>16}"
+        f"{(f'{aggregate_total_speed:,.2f}' if aggregate_total_speed is not None else 'N/A'):>16}"
     )
 
     print(
         f"{'SUM':<4}"
-        f"{'TOTAL':<34}"
+        f"{'TOTAL':<30}"
         f"{average_text(total_duration):>10}"
         f"{average_text(total_inference):>10}"
         f"{format_token_count(total_input_tokens) if input_count else 'N/A':>11}"
         f"{format_token_count(total_output_tokens) if output_count else 'N/A':>10}"
         f"{format_token_count(total_input_tokens + total_output_tokens) if input_count and output_count else 'N/A':>10}"
-        f"{'-':>11}"
+        f"{'-':>16}"
+        f"{'-':>16}"
+        f"{'-':>16}"
     )
 
-    print("=" * 110)
-
+    print("=" * 150)
     print()
-    print("Token averages are calculated from cases with available usage data.")
-    print("Aggregate TOKENS/s = total output tokens / total inference time.")
+    print("Prefill speed = input tokens / provider-reported prefill duration.")
+    print("Decode speed  = output tokens / provider-reported decode duration.")
+    print("Total speed   = (input + output tokens) / total inference duration.")
+    print("Prefill/decode show N/A when the provider does not expose stage timings.")
 
 
 class GemmaResponseTests(SimpleTestCase):
@@ -538,7 +654,6 @@ class GemmaResponseTests(SimpleTestCase):
 
         successful_cases = 0
         failed_cases = 0
-
         performance = []
 
         print("\n")
@@ -547,17 +662,11 @@ class GemmaResponseTests(SimpleTestCase):
         print(f"Available test cases : {total_cases}")
         print(f"Selected test cases  : {len(selected_cases)}")
 
-        # Display hardware information.
         print_hardware_info()
 
         for case_number, test_case in selected_cases:
             print()
-            print(
-                f"{'-' * 7} "
-                f"# {case_number:04d} : "
-                f"{test_case['name']} "
-                f"{'-' * 7}"
-            )
+            print(grey(f"# {case_number:04d} : " f"{test_case['name']} " f"{'-' * 7}"))
             print()
 
             messages = test_case["messages"]
@@ -582,12 +691,12 @@ class GemmaResponseTests(SimpleTestCase):
 
             try:
                 responder = get_responder()
-
                 inference_start = time.perf_counter()
 
                 response = generate_with_progress(
                     responder,
                     messages,
+                    evaluation_start,
                 )
 
                 inference_duration = time.perf_counter() - inference_start
@@ -600,14 +709,11 @@ class GemmaResponseTests(SimpleTestCase):
 
             except Exception as error:
                 inference_duration = time.perf_counter() - inference_start
-
                 print(f"{type(error).__name__}: {error}")
 
-            # Add a blank line between AI response and validation.
             if response:
                 print()
 
-            # Run optional automatic validation.
             validation = test_case.get("validation")
 
             if result_status == "OK" and validation:
@@ -616,15 +722,13 @@ class GemmaResponseTests(SimpleTestCase):
 
             total_duration = time.perf_counter() - case_start
 
-            # Capture token usage for this test case.
             input_tokens, output_tokens, total_tokens = get_token_usage(responder)
+            prefill_duration, decode_duration = get_inference_timings(responder)
 
-            if output_tokens is not None and inference_duration > 0:
-                tokens_per_second = output_tokens / inference_duration
-            else:
-                tokens_per_second = None
+            prefill_speed = calculate_speed(input_tokens, prefill_duration)
+            decode_speed = calculate_speed(output_tokens, decode_duration)
+            total_speed = calculate_speed(total_tokens, inference_duration)
 
-            # Save performance data for the final summary.
             performance.append(
                 {
                     "number": case_number,
@@ -634,28 +738,26 @@ class GemmaResponseTests(SimpleTestCase):
                     "input_tokens": input_tokens,
                     "output_tokens": output_tokens,
                     "total_tokens": total_tokens,
-                    "tokens_per_second": tokens_per_second,
+                    "prefill_duration": prefill_duration,
+                    "decode_duration": decode_duration,
+                    "prefill_speed": prefill_speed,
+                    "decode_speed": decode_speed,
+                    "total_speed": total_speed,
                     "status": result_status,
                 }
             )
 
-            status_text = green("OK") if result_status == "OK" else red("FAILED")
-
-            speed_text = (
-                f"{tokens_per_second:.2f} tokens/sec"
-                if tokens_per_second is not None
-                else "N/A"
+            print_case_metrics(
+                result_status=result_status,
+                total_duration=total_duration,
+                inference_duration=inference_duration,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                total_tokens=total_tokens,
+                prefill_speed=prefill_speed,
+                decode_speed=decode_speed,
+                total_speed=total_speed,
             )
-
-            print(
-                f"RESP : {status_text} . "
-                f"total: {format_duration(total_duration)} | "
-                f"inference: {format_duration(inference_duration)} | "
-                f"speed: {speed_text}"
-            )
-
-            # Token usage is displayed last.
-            print_token_usage(responder)
 
             if result_status == "OK":
                 successful_cases += 1
@@ -686,5 +788,4 @@ class GemmaResponseTests(SimpleTestCase):
         )
         print("-" * 70)
 
-        # Display per-test-case performance and token summary.
         print_performance_summary(performance)

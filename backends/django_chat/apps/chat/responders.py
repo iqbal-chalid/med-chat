@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from abc import ABC, abstractmethod
 from datetime import date, timedelta
 from urllib.error import HTTPError, URLError
@@ -122,6 +123,41 @@ class GemmaResponder(BaseResponder):
 
     def __init__(self):
         self.last_usage = None
+        self.last_timings = self._empty_timings()
+
+    @staticmethod
+    def _empty_timings() -> dict:
+        """Create an empty timing record for one generation."""
+
+        return {
+            "request_duration": 0.0,
+            "prefill_duration": None,
+            "decode_duration": None,
+        }
+
+    def _record_timing(
+        self,
+        request_duration: float,
+        prefill_duration: float | None = None,
+        decode_duration: float | None = None,
+    ):
+        """
+        Accumulate approximate streaming timings.
+
+        Prefill duration is approximated by time-to-first-token.
+        Decode duration is approximated by time from the first
+        content chunk until the stream finishes.
+        """
+
+        self.last_timings["request_duration"] += request_duration
+
+        if prefill_duration is not None:
+            current = self.last_timings["prefill_duration"] or 0.0
+            self.last_timings["prefill_duration"] = current + prefill_duration
+
+        if decode_duration is not None:
+            current = self.last_timings["decode_duration"] or 0.0
+            self.last_timings["decode_duration"] = current + decode_duration
 
     def _record_usage(self, usage):
         """Record and accumulate token usage returned by the provider."""
@@ -150,11 +186,22 @@ class GemmaResponder(BaseResponder):
         self,
         messages: list[dict[str, str]],
     ) -> str:
-        """Send a chat completion request to the configured AI provider."""
+        """
+        Send a streaming chat completion request.
+
+        Timing definitions:
+        - Prefill: approximate time to first generated content.
+        - Decode: approximate time from first content to completion.
+        - Request: complete HTTP request duration.
+        """
 
         payload = {
             "model": settings.GEMMA_MODEL,
             "messages": messages,
+            "stream": True,
+            "stream_options": {
+                "include_usage": True,
+            },
         }
 
         request = Request(
@@ -164,12 +211,51 @@ class GemmaResponder(BaseResponder):
             method="POST",
         )
 
+        request_started_at = time.perf_counter()
+        first_token_at = None
+        response_parts = []
+
         try:
             with urlopen(
                 request,
                 timeout=settings.GEMMA_TIMEOUT,
             ) as response:
-                result = json.loads(response.read().decode("utf-8"))
+
+                for raw_line in response:
+                    line = raw_line.decode("utf-8").strip()
+
+                    if not line or not line.startswith("data:"):
+                        continue
+
+                    data = line[5:].strip()
+
+                    if data == "[DONE]":
+                        break
+
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+
+                    # Capture usage if supplied by the provider.
+                    # Usage may arrive in a final chunk with no choices.
+                    self._record_usage(chunk.get("usage"))
+
+                    choices = chunk.get("choices", [])
+
+                    if not choices:
+                        continue
+
+                    delta = choices[0].get("delta", {})
+                    content = delta.get("content")
+
+                    if not isinstance(content, str) or not content:
+                        continue
+
+                    if first_token_at is None:
+                        first_token_at = time.perf_counter()
+
+                    response_parts.append(content)
 
         except HTTPError as exc:
             raise AIProviderError(f"AI provider returned HTTP {exc.code}.") from exc
@@ -177,20 +263,31 @@ class GemmaResponder(BaseResponder):
         except (URLError, TimeoutError, OSError) as exc:
             raise AIProviderError("Could not connect to the AI provider.") from exc
 
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise AIProviderError("AI provider returned an invalid response.") from exc
-
-        # Capture token usage without changing response handling.
-        self._record_usage(result.get("usage"))
-
-        try:
-            content = result["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise AIProviderError(
-                "AI provider response has an unexpected format."
+                "AI provider returned an invalid streaming response."
             ) from exc
 
-        if not isinstance(content, str) or not content.strip():
+        request_finished_at = time.perf_counter()
+
+        total_duration = request_finished_at - request_started_at
+
+        if first_token_at is not None:
+            prefill_duration = first_token_at - request_started_at
+            decode_duration = request_finished_at - first_token_at
+        else:
+            prefill_duration = None
+            decode_duration = None
+
+        self._record_timing(
+            request_duration=total_duration,
+            prefill_duration=prefill_duration,
+            decode_duration=decode_duration,
+        )
+
+        content = "".join(response_parts)
+
+        if not content.strip():
             raise AIProviderError("AI provider returned an empty response.")
 
         return content.strip()
@@ -311,7 +408,7 @@ is missing, still return find_available_doctors with null values.
         try:
             scheduled_date = date.fromisoformat(requested_date)
         except (TypeError, ValueError):
-            return "I couldn't determine the requested date. Could you clarify it?"
+            return "I couldn't determine the requested date. " "Could you clarify it?"
 
         local_today = timezone.localdate(
             timezone=ZoneInfo(
@@ -396,8 +493,9 @@ is missing, still return find_available_doctors with null values.
     ) -> str:
         """Generate a normal response or handle doctor availability."""
 
-        # Reset usage for this generation.
+        # Reset usage and timing for this generation.
         self.last_usage = None
+        self.last_timings = self._empty_timings()
 
         if self._is_availability_question(messages):
             intent = self._extract_availability_intent(messages)
