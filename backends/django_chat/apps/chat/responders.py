@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.utils import timezone
 
+from apps.chat.ai_intent_detector import AIIntentDetector
+from apps.chat.intent_detector import RuleBasedIntentDetector
 from apps.healthcare.services import get_available_doctors
 
 
@@ -120,8 +122,29 @@ class GemmaResponder(BaseResponder):
         "dentist",
     )
 
+    GREETING_RESPONSE = (
+        "Halo. Saya MedChat, asisten kesehatan digital. "
+        "Ada yang bisa saya bantu terkait administrasi fasilitas "
+        "layanan kesehatan?"
+    )
+
+    OUT_OF_SCOPE_MEDICAL_RESPONSE = (
+        "Mohon maaf, saya hanya menjawab pertanyaan tentang urusan "
+        "yang terkait dengan administrasi healthcare. Untuk masalah "
+        "kesehatan seperti sakit kepala, saya tidak dapat memberikan "
+        "saran medis.\n\n"
+        "Jika Anda mengalami kondisi darurat, segera cari pertolongan "
+        "medis atau hubungi layanan darurat setempat."
+    )
+
+    INTENT_CONFIDENCE_THRESHOLD = 0.70
+
     def __init__(self):
         self.last_usage = None
+        self.intent_detector = RuleBasedIntentDetector()
+        self.ai_intent_detector = AIIntentDetector(
+            request_completion=self._request_completion,
+        )
 
     def _record_usage(self, usage):
         """Record and accumulate token usage returned by the provider."""
@@ -399,6 +422,18 @@ is missing, still return find_available_doctors with null values.
         # Reset usage for this generation.
         self.last_usage = None
 
+        # Stage 1: handle clearly recognized intents without AI inference.
+        # The conversation history is expected to end with the latest user
+        # message, matching the existing availability detection behavior.
+        if messages:
+            latest_message = messages[-1].get("content", "")
+            detection = self.intent_detector.detect(latest_message)
+
+            if detection.intent == "GREETING" and not detection.requires_ai:
+                return self.GREETING_RESPONSE
+
+        # Preserve the existing availability workflow. It already extracts
+        # specialty/date and generates a grounded answer using Gemma.
         if self._is_availability_question(messages):
             intent = self._extract_availability_intent(messages)
 
@@ -408,6 +443,44 @@ is missing, still return find_available_doctors with null values.
                     messages,
                 )
 
+        # Stage 2: use Gemma to interpret messages that were not handled by
+        # deterministic rules or the existing availability workflow.
+        # Django, not Gemma, selects the final response for recognized intents.
+        if messages:
+            detected_intent = self.ai_intent_detector.detect(
+                messages=messages,
+                datetime_context=build_datetime_context(),
+            )
+
+            if detected_intent:
+                intent_name = detected_intent["intent"]
+                confidence = detected_intent["confidence"]
+                entities = detected_intent["entities"]
+
+                if (
+                    intent_name == "OUT_OF_SCOPE_MEDICAL"
+                    and confidence >= self.INTENT_CONFIDENCE_THRESHOLD
+                ):
+                    return self.OUT_OF_SCOPE_MEDICAL_RESPONSE
+
+                if (
+                    intent_name == "FIND_AVAILABLE_DOCTORS"
+                    and confidence >= self.INTENT_CONFIDENCE_THRESHOLD
+                ):
+                    availability_intent = {
+                        "intent": "find_available_doctors",
+                        "specialty": entities.get("specialty"),
+                        "date": entities.get("date"),
+                        "facility_id": entities.get("facility_id"),
+                    }
+
+                    return self._handle_availability_request(
+                        availability_intent,
+                        messages,
+                    )
+
+        # Unknown, ambiguous, or low-confidence intents retain the existing
+        # general Gemma response behavior.
         request_messages = [
             {
                 "role": "system",
