@@ -36,3 +36,14 @@ The backend owns confirmation policy. AI cannot waive confirmation. Provider out
 The contract is model- and provider-neutral. Gemma is an initial implementation choice, not a permanent architectural dependency.
 
 **AI understands and coordinates. Django Chat decides and executes. GENUI determines the presentation. Flutter renders it.**
+
+## Current implementation mapping (3 December 2026)
+
+The current Django chat implementation introduces a deterministic NLU pass before the AI responder:
+
+1. `NLUEngine` normalizes the latest user message, applies rule-based intent detection, and extracts entities for supported intents.
+2. `ConversationCoordinator` handles recognized greetings, selected date/time questions, and a subset of doctor-availability requests without model inference.
+3. The coordinator invokes the configured responder factory only when no current deterministic branch handles the message.
+4. Doctor availability remains a Django domain-service operation; the Healthcare service is authoritative for doctors and schedule intervals.
+
+This is a first implementation of the coordination principle, not the complete future Action/Workflow orchestration described above. The current NLU is rule-based and has known coverage gaps. Some intents declared by the model are not yet emitted by the rule detector or handled as dedicated coordinator branches. See the [Conversation Coordination and NLU implementation guide](../backends/django_chat/CONVERSATION_COORDINATION.md) for the concrete behavior and benchmark results.

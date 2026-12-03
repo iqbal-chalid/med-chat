@@ -51,19 +51,21 @@ Backend service directories follow `{technology}_{service}` naming. Django is th
 - SimpleJWT login and refresh endpoints.
 - Account-scoped Conversation and Message APIs.
 - `BaseResponder` abstraction with `SimpleResponder` and `GemmaResponder`.
+- Deterministic NLU-first routing through `apps.chat.nlu` and `ConversationCoordinator` in `apps.chat.coordination`.
+- Rule-based handling for greetings, recognized date/time requests, and recognized doctor-availability requests; unsupported/unknown inputs fall back to the configured responder.
 - Gemma 4 E2B served locally through LiteRT-LM's OpenAI-compatible API; Flutter communicates with Django, not directly with LiteRT-LM.
 
 ### Healthcare domain foundation
 
 The `apps.healthcare` Django app contains facility, department, doctor, doctor-assignment, medical-specialty, doctor-schedule, and appointment domain models. A seed command creates demonstration facilities, departments, doctors, assignments, and schedules for November and December 2026.
 
-Doctor specialties are normalized into `MedicalSpecialty` records. A `DoctorAssignment` references a specialty, allowing a doctor to have different specialties at different facilities/assignments. A backend availability service queries matching doctors and schedules and accounts for confirmed appointments. Gemma can extract availability intent and present results grounded in this service data.
+Doctor specialties are normalized into `MedicalSpecialty` records. A `DoctorAssignment` references a specialty, allowing a doctor to have different specialties at different facilities/assignments. A backend availability service queries matching doctors and schedules and accounts for confirmed appointments. The first NLU implementation can recognize a subset of doctor-availability requests, extract specialty/date/facility parameters, and invoke this service directly. Requests that miss the configured rules still use the AI fallback. The service remains the source of truth for availability.
 
 The current work is a healthcare domain and availability foundation, **not a complete appointment-booking product**. Appointment persistence/model/admin support exists, but public booking/list/cancellation API workflows and production booking safeguards are not complete.
 
 ### Calendar context for AI
 
-Django supplies Gemma with the current date/time and a calendar context calculated in the configured `Asia/Jakarta` timezone. The context includes Monday-to-Sunday boundaries for the current and next week. A Django shell check confirmed the date ranges for 1 December 2026. However, mobile testing still produced an incorrect natural-language answer to a next-week question. This is a known unresolved limitation: supplying authoritative context does not guarantee that a language model will follow it. Deterministic calendar-question handling in Django remains a follow-up.
+Django supplies Gemma with current date/time and calendar context in the configured `Asia/Jakarta` timezone. The NLU coordinator now also answers recognized date/time questions deterministically using Django's local clock, avoiding inference for phrases covered by the rules. Coverage is incomplete: the evaluation phrase `Sekarang tanggal berapa? Sebutkan tanggal hari ini...` still routed to AI. Relative date ranges such as `minggu depan` also need more complete extraction and validation. The earlier observation that Gemma can misstate a next-week date remains relevant whenever a calendar question reaches the AI fallback.
 
 ## 5. Responsibility boundaries
 
@@ -73,6 +75,7 @@ Django supplies Gemma with the current date/time and a calendar context calculat
 | Local cache and offline chat continuity | Flutter/Drift | Repository abstraction hides local persistence details. |
 | Authentication validation and account ownership | Backend | JWT identifies the application account. |
 | Healthcare data and availability rules | Backend | Django models/services are authoritative. |
+| Intent routing | NLU engine + conversation coordinator | Deterministic rules handle supported patterns first; unknown or unsupported requests fall back to AI. |
 | AI inference | Provider adapter | Gemma is current; another provider can replace it behind the responder boundary. |
 | Workflow/action execution | Backend | Target architecture; not yet implemented as a general engine. |
 | Server-driven UI | Backend contract + Flutter renderer | Exploration/specification exists; full live runtime integration is pending. |
@@ -81,31 +84,32 @@ Django supplies Gemma with the current date/time and a calendar context calculat
 
 For Account chat:
 
-1. Flutter submits a user message to Django.
-2. Django persists the USER message and prepares conversation context.
-3. The responder is selected through `AI_PROVIDER`.
-4. For normal chat, Django supplies the system prompt and dynamic date/time context to Gemma.
-5. For recognized doctor-availability requests, Gemma extracts structured parameters; Django validates the date and queries the healthcare availability service; Gemma formats the verified result data.
-6. Django persists the assistant response when generation succeeds.
+1. Flutter submits a USER message to Django.
+2. Django persists the USER message and prepares recent conversation history.
+3. `ConversationCoordinator` sends the latest USER message to `NLUEngine` before creating an AI responder.
+4. Recognized greetings and date/time questions are answered deterministically. Recognized doctor-availability requests use extracted parameters, Python-side date validation, and the healthcare availability service.
+5. If no deterministic route handles the message, the coordinator invokes the responder factory selected through `AI_PROVIDER`; the full prepared conversation history is passed to the AI responder.
+6. Django persists the assistant response when processing succeeds.
 7. Flutter refreshes conversation messages and displays the response.
 
-The current responder returns plain text. A provider-neutral structured AI response contract, general action registry, and workflow orchestration are future work.
+The current responder returns plain text. The NLU rules are intentionally limited and do not replace AI for open-ended conversation. A provider-neutral structured AI response contract, general action registry, and workflow orchestration are future work.
 
 ## 7. AI response evaluation and performance measurement
 
-A development-only AI response integration/evaluation runner (`test_ai_responses.py`) exercises named prompt/conversation cases against the configured responder. Unlike the isolated Django unit/API tests, it uses Python's `unittest.TestCase` so the responder's Healthcare ORM queries can access the database configured by the active Django settings, including injected development data. It supports optional current-date and keyword validations, selected-case execution, a live selected-test counter (for example, `(2 of 4)`), and per-case elapsed/inference metrics. The runner is intentionally distinct from tests that use Django's isolated test database.
+A development-only integration/evaluation runner (`test_ai_responses.py`) now drives named prompt/conversation cases through `ConversationCoordinator`, not directly through `get_responder()`. It therefore measures the real NLU-first routing decision. The runner wraps the responder factory: it records **NLU** when the coordinator returns without invoking that factory, and **AI** when the configured responder is invoked. The source indicator is shown for each case and in the final compact table. Unlike isolated Django unit/API tests, the runner uses Python's `unittest.TestCase` so Healthcare ORM queries can access the configured application database and its injected development data. It remains separate from the tests using Django's isolated test database.
 
 The evaluation report includes:
 
 - Hardware context: CPU, logical processor count, installed memory, detected GPU, and operating system.
-- Per-case timing: total test-case duration and inference duration.
-- Token usage: input, output, and total tokens when the configured provider returns usage metadata.
-- Output throughput: generated output tokens divided by the measured inference duration.
-- A final per-test-case performance table with average and aggregate measurements.
+- Per-case source: NLU or AI.
+- Per-case elapsed time and actual AI responder inference time.
+- Provider-reported input, output, and total tokens when available.
+- Total token throughput (`input + output tokens` divided by AI inference duration).
+- A compact final table with per-case rows and average/aggregate rows.
 
-Token counts are provider-reported values, not estimates based on character or word counts. If usage metadata is unavailable, the report displays `N/A`. For responder paths that make multiple inference calls for one user request (for example, availability intent extraction followed by response generation), usage must be accumulated across those calls and reset for each test case to make the per-case totals meaningful.
+The current 11-case run on 3 December 2026 passed all 11 cases. Five cases (45.5%) were handled without invoking AI; six invoked AI. Aggregate AI inference was 345.94 seconds, compared with 608.25 seconds in the earlier 9-AI-case baseline, an observed reduction of approximately 43.1%. This comparison is an application-level evaluation result; it is influenced by routing, input/output token counts, and the measured prompts, and should not be interpreted as a controlled model-runtime benchmark.
 
-The measured `TOKENS/s` value in this application-level runner is average output throughput over the complete inference duration. It is not the same as LiteRT-LM's decode-only benchmark speed. Keep the application-level results separate from raw `litert-lm benchmark` results.
+Token counts are provider-reported values, not estimates based on character or word counts. The runner displays `--` when a token or timing value is unavailable or no AI inference occurred. `TOK/s` is total reported tokens (input plus output) divided by measured AI inference duration; it is not LiteRT-LM's decode-only benchmark speed. Keep application-level evaluation results separate from raw `litert-lm benchmark` results. See [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md) for source semantics and remaining rule-coverage gaps.
 
 ## 8. Verification snapshot
 
@@ -113,16 +117,18 @@ The latest recorded backend verification for the healthcare and AI-context work:
 
 - `python manage.py check` completed without issues.
 - `python manage.py seed_healthcare` created/updated 3 facilities, 11 departments, and 10 doctors with schedules covering 1 November–31 December 2026.
-- `python manage.py test apps.healthcare` passed 10 tests.
-- The complete Django test suite passed 35 tests.
-- The dynamic calendar context function returned the expected current/next-week ranges in Django shell.
-- Mobile testing showed that Gemma can still return an incorrect next-week date. This behavior is not considered fixed or verified.
+- `python manage.py test apps.healthcare` passed 10 tests in the earlier healthcare verification.
+- The complete Django test suite passed 35 tests in an earlier recorded full-suite run.
+- In the 3 December 2026 session, `python manage.py test apps.chat` passed 26 tests.
+- The dynamic calendar context function returned the expected current/next-week ranges in Django shell in the earlier verification.
+- The 3 December NLU/AI evaluation passed 11/11 cases; five routed to NLU and six to AI, with 345.94 seconds of aggregate AI inference.
+- Mobile testing showed that Gemma can still return an incorrect next-week date when the phrasing reaches AI. Broader deterministic calendar coverage remains incomplete.
 
 These are development verification results, not production certification. Rerun tests against the exact submitted checkout.
 
 ## 9. Planned, not yet implemented
 
-- Deterministic handling of calendar/date questions where exactness is required.
+- Expand deterministic calendar/date-time NLU coverage, including current-date phrasing variants and relative date ranges.
 - Provider-neutral structured AI response contract.
 - General action registry and secure action executor.
 - General workflow engine and workflow instance persistence.
@@ -149,4 +155,5 @@ These are development verification results, not production certification. Rerun 
 - [Flutter Client Guide](med_chat/README.md)
 - [Django Backend Guide](backends/django_chat/README.md)
 - [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md)
+- [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md)
 - [Platform Specifications](platform/README.md)

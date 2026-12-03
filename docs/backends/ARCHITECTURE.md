@@ -1,7 +1,7 @@
 # MedChat — Backend Architecture
 
 **Status:** Current architecture and implementation record  
-**Last updated:** 1 December 2026
+**Last updated:** 3 December 2026
 
 ## 1. Purpose
 
@@ -27,7 +27,7 @@ backends/django_chat/
 ├── config/                         # Django settings and root URLs
 ├── apps/
 │   ├── accounts/                   # Account, AuthIdentity, authentication API
-│   ├── chat/                       # Conversation, Message, responders
+│   ├── chat/                       # Conversation, Message, NLU, coordination, responders
 │   └── healthcare/                 # Facilities, doctors, specialties, schedules, appointments
 ├── requirements/
 ├── .env                            # Local secrets; ignored by Git
@@ -47,16 +47,18 @@ backends/django_chat/
 - Conversation and Message models use UUID primary keys.
 - Message roles include USER, ASSISTANT, and SYSTEM.
 - Client message creation is restricted to USER; assistant/system records are backend-owned.
-- Message creation invokes the configured responder and stores an ASSISTANT response when generation succeeds.
+- Message creation invokes `ConversationCoordinator` and stores its ASSISTANT response.
+- `apps.chat.nlu` contains the rule-based intent detector, entity extractor, and NLU engine.
+- `apps.chat.coordination` applies deterministic handlers and invokes the configured responder only for unhandled messages.
 - Conversation sessions receive sequential per-account numbers.
 
 ### AI responder
 
 `apps.chat.responders` defines `BaseResponder`, `SimpleResponder`, `GemmaResponder`, `AIProviderError`, and `get_responder()`. The provider is selected through `AI_PROVIDER`. Gemma settings include endpoint, model, timeout, timezone, and system prompt.
 
-Django supplies a dynamic date/time/calendar context calculated in `Asia/Jakarta`. The context function calculates Monday–Sunday boundaries for the current and following week. Mobile testing has shown that Gemma may still produce an incorrect calendar answer despite receiving this context. Exact calendar answers therefore remain a known limitation and should be moved to deterministic Django handling.
+Django supplies dynamic date/time/calendar context calculated in `Asia/Jakarta` to AI requests. Before the provider is called, `ConversationCoordinator` runs the rule-based NLU engine. The first deterministic rules cover greetings, selected date/time patterns, and a subset of doctor-availability requests. Exact date/time handling is now partly deterministic, but phrasing coverage and relative date-range handling remain incomplete. Calendar questions that fall through to Gemma can still be answered incorrectly.
 
-For doctor availability, Gemma extracts a structured intent. Django validates the date and calls the healthcare availability service; Gemma receives verified result data for wording. The model is not the source of schedule truth.
+For recognized doctor-availability requests, the NLU layer extracts specialty/date/facility parameters and the coordinator calls the healthcare availability service directly. Missing/ambiguous parameters can result in clarification. The healthcare service remains the source of schedule truth; the AI model is not allowed to invent doctors or times.
 
 ### Healthcare
 
@@ -66,7 +68,7 @@ The healthcare model and availability foundation are implemented, but complete b
 
 ## 4. Modular monolith first
 
-Keep the Django backend modular while development and deployment remain simpler as one service. Introduce a separate service only when there is a concrete need for independent deployment, scaling, runtime, ownership, or operational isolation. AI orchestration does not currently require a separate service.
+Keep the Django backend modular while development and deployment remain simpler as one service. Introduce a separate service only when there is a concrete need for independent deployment, scaling, runtime, ownership, or operational isolation. AI orchestration does not currently require a separate service. The NLU engine and conversation coordinator remain internal modules in the Django `apps.chat` package.
 
 ## 5. API boundary
 
@@ -92,6 +94,7 @@ The recorded 1 December development verification includes `python manage.py chec
 
 - [Backend Services Overview](README.md)
 - [Django Chat Backend Guide](django_chat/README.md)
+- [Conversation Coordination and NLU](django_chat/CONVERSATION_COORDINATION.md)
 - [Healthcare Domain Guide](django_chat/HEALTHCARE.md)
 - [Backend Application Architecture](../ARCHITECTURE.md)
 - [Platform Specifications](../platform/README.md)

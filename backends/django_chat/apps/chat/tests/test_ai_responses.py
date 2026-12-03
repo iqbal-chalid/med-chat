@@ -17,9 +17,45 @@ from colorama import Fore, Style, init
 from django.conf import settings
 
 from apps.chat.responders import get_responder
+from apps.chat.coordination.coordinator import ConversationCoordinator
 
 # Enable ANSI colors in Windows CMD.
 init(autoreset=True)
+
+
+class TimedResponder:
+    """Measure only the time spent inside the actual AI responder."""
+
+    def __init__(
+        self,
+        responder,
+        timing,
+        evaluation_start_time,
+        current_test,
+        total_tests,
+    ):
+        self.responder = responder
+        self.timing = timing
+        self.evaluation_start_time = evaluation_start_time
+        self.current_test = current_test
+        self.total_tests = total_tests
+
+    def generate_response(self, messages):
+        start_time = time.perf_counter()
+
+        try:
+            return generate_with_progress(
+                self.responder,
+                messages,
+                self.evaluation_start_time,
+                self.current_test,
+                self.total_tests,
+            )
+        finally:
+            self.timing["inference_duration"] = time.perf_counter() - start_time
+
+    def __getattr__(self, name):
+        return getattr(self.responder, name)
 
 
 OUT_OF_SCOPE_RESPONSE = (
@@ -34,6 +70,19 @@ def yellow(message):
 
 def aqua(message):
     return f"{Fore.LIGHTCYAN_EX}{message}{Style.RESET_ALL}"
+
+
+def lightblue(message):
+    return f"{Fore.LIGHTBLUE_EX}{message}{Style.RESET_ALL}"
+
+
+def source_indicator(source):
+    """Display the response source using the requested terminal colors."""
+    if source == "NLU":
+        return green("SOURCE : NLU")
+    if source == "AI":
+        return yellow("SOURCE : AI")
+    return grey(f"SOURCE : {source}")
 
 
 def grey(message):
@@ -60,7 +109,7 @@ def format_elapsed(duration):
 def format_token_count(value):
     """Format token counts with thousands separators."""
     if value is None:
-        return "N/A"
+        return "--"
     return f"{value:,}"
 
 
@@ -120,7 +169,7 @@ def calculate_speed(tokens, duration):
 
 def format_speed(value):
     if value is None:
-        return "N/A"
+        return "--"
     return f"{value:,.2f} tokens/sec"
 
 
@@ -488,7 +537,7 @@ def print_case_metrics(
     process_duration = max(total_duration - inference_duration, 0.0)
 
     def speed_text(value):
-        return f"{value:,.2f}" if value is not None else "N/A"
+        return f"{value:,.2f}" if value is not None else "--"
 
     status_text = green("OK") if result_status == "OK" else red("FAILED")
 
@@ -554,67 +603,75 @@ def print_case_metrics(
 
 
 def print_performance_summary(performance):
-    """Display per-case performance, stage speeds, and aggregate speeds."""
+    """Display a compact summary with a colored NLU/AI source column."""
 
     print("\n")
     print("PERFORMANCE SUMMARY")
-    print("=" * 160)
 
-    header = (
-        f"{'#':<4}"
-        f"{'TEST CASE':<30}"
-        f"{'STATUS':<10}"
-        f"{'TOTAL(s)':>10}"
-        f"{'INFER(s)':>10}"
-        f"{'INPUT':>11}"
-        f"{'OUTPUT':>10}"
-        f"{'TOKENS':>10}"
-        f"{'PREFILL/s':>16}"
-        f"{'DECODE/s':>16}"
-        f"{'TOTAL/s':>16}"
+    columns = (
+        ("#", 4, "left"),
+        ("TEST CASE", 24, "left"),
+        ("STATUS", 8, "left"),
+        ("SOURCE", 7, "left"),
+        ("TOTAL(s)", 8, "right"),
+        ("AI(s)", 8, "right"),
+        ("IN/OUT", 15, "right"),
+        ("TOKENS", 9, "right"),
+        ("TOK/s", 8, "right"),
     )
 
-    print(header)
-    print("-" * 160)
+    ansi_pattern = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+    def fit_cell(value, width, alignment="left"):
+        value = str(value)
+        visible_width = len(ansi_pattern.sub("", value))
+        padding = max(width - visible_width, 0)
+        if alignment == "right":
+            return (" " * padding) + value
+        return value + (" " * padding)
+
+    def format_row(values):
+        return " ".join(
+            fit_cell(value, width, alignment)
+            for value, (_, width, alignment) in zip(values, columns)
+        )
+
+    header = [column[0] for column in columns]
+    separator = "-" * (sum(column[1] for column in columns) + len(columns) - 1)
+
+    print(separator)
+    print(format_row(header))
+    print(separator)
 
     total_duration = 0.0
     total_inference = 0.0
     total_input_tokens = 0
     total_output_tokens = 0
+    total_token_count = 0
 
     duration_count = 0
     inference_count = 0
     input_count = 0
     output_count = 0
-
-    total_prefill_duration = 0.0
-    total_decode_duration = 0.0
-    total_prefill_tokens = 0
-    total_decode_tokens = 0
-    prefill_duration_count = 0
-    decode_duration_count = 0
+    token_count = 0
 
     for item in performance:
         case_number = item["number"]
         name = item["name"]
         status = item.get("status", "FAILED")
+        source = item.get("source", "UNKNOWN")
 
         duration = item["total_duration"]
-        inference = item["inference_duration"]
+        inference = item["inference_duration"] or 0.0
         input_tokens = item["input_tokens"]
         output_tokens = item["output_tokens"]
-        total_tokens = item["total_tokens"]
-
-        prefill_speed = item["prefill_speed"]
-        decode_speed = item["decode_speed"]
+        tokens = item["total_tokens"]
         total_speed = item["total_speed"]
 
         total_duration += duration
         duration_count += 1
-
-        if inference is not None:
-            total_inference += inference
-            inference_count += 1
+        total_inference += inference
+        inference_count += 1
 
         if input_tokens is not None:
             total_input_tokens += input_tokens
@@ -624,109 +681,96 @@ def print_performance_summary(performance):
             total_output_tokens += output_tokens
             output_count += 1
 
-        prefill_duration = item["prefill_duration"]
-        decode_duration = item["decode_duration"]
+        if tokens is not None:
+            total_token_count += tokens
+            token_count += 1
 
-        if prefill_duration is not None and input_tokens is not None:
-            total_prefill_duration += prefill_duration
-            total_prefill_tokens += input_tokens
-            prefill_duration_count += 1
+        if len(name) > 24:
+            name = name[:21] + "..."
 
-        if decode_duration is not None and output_tokens is not None:
-            total_decode_duration += decode_duration
-            total_decode_tokens += output_tokens
-            decode_duration_count += 1
+        status_cell = green("OK") if status == "OK" else red("FAILED")
+        if source == "NLU":
+            source_cell = green("NLU")
+        elif source == "AI":
+            source_cell = yellow("AI")
+        else:
+            source_cell = grey(source)
 
-        row = (
-            f"{case_number:<4}"
-            f"{name[:28]:<30}"
-            f"{status:<10}"
-            f"{duration:>10.2f}"
-            f"{inference:>10.2f}"
-            f"{format_token_count(input_tokens):>11}"
-            f"{format_token_count(output_tokens):>10}"
-            f"{format_token_count(total_tokens):>10}"
-            f"{(f'{prefill_speed:,.2f}' if prefill_speed is not None else 'N/A'):>16}"
-            f"{(f'{decode_speed:,.2f}' if decode_speed is not None else 'N/A'):>16}"
-            f"{(f'{total_speed:,.2f}' if total_speed is not None else 'N/A'):>16}"
+        input_output = (
+            f"{format_token_count(input_tokens)}/{format_token_count(output_tokens)}"
         )
 
-        # Only failed test rows are colored red.
-        # Successful rows use the default terminal color.
-        if status == "FAILED":
-            print(red(row))
-        else:
-            print(row)
+        values = (
+            case_number,
+            name,
+            status_cell,
+            source_cell,
+            f"{duration:.2f}",
+            f"{inference:.2f}",
+            input_output,
+            format_token_count(tokens),
+            f"{total_speed:.2f}" if total_speed is not None else "--",
+        )
+        print(format_row(values))
 
-    print("-" * 160)
+    print(separator)
 
     average_duration = total_duration / duration_count if duration_count else None
     average_inference = total_inference / inference_count if inference_count else None
-
-    aggregate_prefill_speed = (
-        total_prefill_tokens / total_prefill_duration
-        if prefill_duration_count and total_prefill_duration > 0
-        else None
-    )
-
-    aggregate_decode_speed = (
-        total_decode_tokens / total_decode_duration
-        if decode_duration_count and total_decode_duration > 0
-        else None
-    )
+    average_input = total_input_tokens / input_count if input_count else None
+    average_output = total_output_tokens / output_count if output_count else None
+    average_tokens = total_token_count / token_count if token_count else None
 
     aggregate_total_speed = (
-        (total_input_tokens + total_output_tokens) / total_inference
-        if input_count and output_count and inference_count and total_inference > 0
+        total_token_count / total_inference
+        if token_count and total_inference > 0
         else None
     )
 
-    def average_text(value):
-        return f"{value:.2f}" if value is not None else "N/A"
-
-    def average_count_text(value, count):
-        return f"{value / count:,.0f}" if count else "N/A"
-
-    average_total_tokens = (
-        (total_input_tokens / input_count) + (total_output_tokens / output_count)
-        if input_count and output_count
-        else None
+    average_in_out = (
+        f"{average_input:,.0f}/{average_output:,.0f}"
+        if average_input is not None and average_output is not None
+        else "--"
     )
 
+    average_row = (
+        "AVG",
+        "AVERAGE",
+        "",
+        "",
+        f"{average_duration:.2f}" if average_duration is not None else "--",
+        f"{average_inference:.2f}" if average_inference is not None else "--",
+        average_in_out,
+        f"{average_tokens:,.0f}" if average_tokens is not None else "--",
+        f"{aggregate_total_speed:.2f}" if aggregate_total_speed is not None else "--",
+    )
+
+    sum_row = (
+        "SUM",
+        "TOTAL",
+        "",
+        "",
+        f"{total_duration:.2f}",
+        f"{total_inference:.2f}",
+        (
+            f"{format_token_count(total_input_tokens)}/"
+            f"{format_token_count(total_output_tokens)}"
+            if input_count and output_count
+            else "--"
+        ),
+        format_token_count(total_token_count) if token_count else "--",
+        "-",
+    )
+
+    print(format_row(average_row))
+    print(format_row(sum_row))
+    print(separator)
     print(
-        f"{'AVG':<4}"
-        f"{'AVERAGE':<30}"
-        f"{'':<10}"
-        f"{average_text(average_duration):>10}"
-        f"{average_text(average_inference):>10}"
-        f"{average_count_text(total_input_tokens, input_count):>11}"
-        f"{average_count_text(total_output_tokens, output_count):>10}"
-        f"{(f'{average_total_tokens:,.0f}' if average_total_tokens is not None else 'N/A'):>10}"
-        f"{(f'{aggregate_prefill_speed:,.2f}' if aggregate_prefill_speed is not None else 'N/A'):>16}"
-        f"{(f'{aggregate_decode_speed:,.2f}' if aggregate_decode_speed is not None else 'N/A'):>16}"
-        f"{(f'{aggregate_total_speed:,.2f}' if aggregate_total_speed is not None else 'N/A'):>16}"
+        "SOURCE: NLU = deterministic coordinator response; AI = AI responder invoked."
     )
-
     print(
-        f"{'SUM':<4}"
-        f"{'TOTAL':<30}"
-        f"{'':<10}"
-        f"{average_text(total_duration):>10}"
-        f"{average_text(total_inference):>10}"
-        f"{format_token_count(total_input_tokens) if input_count else 'N/A':>11}"
-        f"{format_token_count(total_output_tokens) if output_count else 'N/A':>10}"
-        f"{format_token_count(total_input_tokens + total_output_tokens) if input_count and output_count else 'N/A':>10}"
-        f"{'-':>16}"
-        f"{'-':>16}"
-        f"{'-':>16}"
+        "AI(s) measures time spent inside the AI responder. NLU cases should be near zero."
     )
-
-    print("=" * 160)
-    print()
-    print("Prefill speed = input tokens / provider-reported prefill duration.")
-    print("Decode speed  = output tokens / provider-reported decode duration.")
-    print("Total speed   = (input + output tokens) / total inference duration.")
-    print("Prefill/decode show N/A when the provider does not expose stage timings.")
 
 
 class GemmaResponseTests(TestCase):
@@ -811,31 +855,50 @@ class GemmaResponseTests(TestCase):
             response = ""
             responder = None
 
-            case_start = time.perf_counter()
-            inference_start = time.perf_counter()
+            # The source remains NLU unless the coordinator actually asks
+            # the responder factory for an AI provider.
+            route_info = {
+                "source": "NLU",
+                "responder": None,
+            }
+            inference_timing = {
+                "inference_duration": 0.0,
+            }
 
-            try:
-                responder = get_responder()
-                inference_start = time.perf_counter()
+            def tracked_responder_factory():
+                route_info["source"] = "AI"
+                raw_responder = get_responder()
+                route_info["responder"] = raw_responder
 
-                response = generate_with_progress(
-                    responder,
-                    messages,
-                    evaluation_start,
-                    test_index,
-                    total_selected_cases,
+                return TimedResponder(
+                    responder=raw_responder,
+                    timing=inference_timing,
+                    evaluation_start_time=evaluation_start,
+                    current_test=test_index,
+                    total_tests=total_selected_cases,
                 )
 
-                inference_duration = time.perf_counter() - inference_start
+            case_start = time.perf_counter()
+
+            try:
+                coordinator = ConversationCoordinator(
+                    responder_factory=tracked_responder_factory,
+                )
+
+                response = coordinator.process(messages)
+                responder = route_info["responder"]
+                inference_duration = inference_timing["inference_duration"]
 
                 if response and response.strip():
-                    print(yellow(response))
+                    print(source_indicator(route_info["source"]))
+                    print(response)
                     result_status = "OK"
                 else:
-                    print("The responder returned an empty response.")
+                    print("The coordinator returned an empty response.")
 
             except Exception as error:
-                inference_duration = time.perf_counter() - inference_start
+                responder = route_info["responder"]
+                inference_duration = inference_timing["inference_duration"]
                 print(f"{type(error).__name__}: {error}")
 
             if response:
@@ -860,6 +923,7 @@ class GemmaResponseTests(TestCase):
                 {
                     "number": test_case_id,
                     "name": test_case["name"],
+                    "source": route_info["source"],
                     "total_duration": total_duration,
                     "inference_duration": inference_duration,
                     "input_tokens": input_tokens,

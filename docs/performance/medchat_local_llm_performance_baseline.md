@@ -1,6 +1,6 @@
 # MedChat --- Local LLM Performance Baseline
 
-**Recorded:** 2026-11-27\
+**Recorded:** 2026-11-27 (runtime baseline); application routing comparison added 2026-12-03\
 **Purpose:** Preserve the initial LiteRT-LM / Gemma performance
 measurements so future optimization work can compare against a known
 baseline.
@@ -235,11 +235,13 @@ proposed fields:
 
 This is the next design task; it has not yet been implemented.
 
-## 8. Application-level AI response evaluation
+## 8. Application-level NLU/AI response evaluation
 
-The raw LiteRT-LM benchmark measures model-runtime performance. MedChat also uses a separate application-level evaluation runner (`test_ai_responses.py`) to measure representative conversation cases through the configured Django responder. These are different measurement layers and should be recorded separately.
+The raw LiteRT-LM benchmark measures model-runtime performance. MedChat also uses a separate application-level evaluation runner (`test_ai_responses.py`) to measure representative conversation cases through the Django `ConversationCoordinator`, including both deterministic NLU handling and AI fallback. These are different measurement layers and should be recorded separately.
 
 The AI evaluation runner is an integration/evaluation tool, not an isolated database unit test. It uses Python's `unittest.TestCase` rather than Django's database-blocking `SimpleTestCase` or transaction-wrapped `TestCase`, allowing Healthcare ORM queries to use the database configured by the active Django settings and the data injected into that database. The class declares `databases = set()` because it does not request Django-managed test-database aliases. Keep this runner conceptually separate from the regular Django test suite, which uses Django's test database and isolation behavior.
+
+As of 3 December 2026, the runner executes each case through `ConversationCoordinator` instead of calling the responder directly. It reports the actual route: green `NLU` means the responder factory was not invoked; yellow `AI` means the configured responder was invoked. This lets the same named test cases measure how much work can be completed without model inference.
 
 The runner can evaluate one case or a suffix of the case list. During inference, its progress line reports the current index within the selected cases, such as `(2 of 4)`. Original case IDs remain unchanged in headings and the performance summary.
 
@@ -261,21 +263,20 @@ The final performance summary reports one row per test case:
 | Metric | Meaning |
 |---|---|
 | `TOTAL(s)` | Elapsed time for the test case, including the runner's per-case work. |
-| `INFER(s)` | Time spent in the responder's generation call. |
-| `INPUT` | Input tokens reported by the provider usage metadata. |
-| `OUTPUT` | Output tokens reported by the provider usage metadata. |
+| `AI(s)` | Time spent inside the actual AI responder call; NLU cases normally report zero. |
+| `IN/OUT` | Input/output tokens reported by the provider usage metadata, displayed together in the compact summary. |
 | `TOKENS` | Input plus output tokens. |
-| `TOKENS/s` | Output tokens divided by the measured inference duration. |
+| `TOK/s` | Total provider-reported tokens (input + output) divided by measured AI inference duration. |
 
-The table includes average and sum rows. Average token values are calculated from cases with available usage data. Aggregate throughput is calculated as total reported output tokens divided by total inference time; it is not the arithmetic mean of the per-case throughput values.
+The table includes average and sum rows. Average token values are calculated from cases with available usage data. Aggregate throughput is calculated as total reported input-plus-output tokens divided by total AI inference time; it is not the arithmetic mean of the per-case throughput values.
 
 ### Token usage interpretation
 
-Token counts are taken from the provider's usage metadata, when returned. They are not estimated from characters or words. If the provider response omits usage metadata, the runner displays `N/A`.
+Token counts are taken from the provider's usage metadata, when returned. They are not estimated from characters or words. If the provider response omits usage metadata—or if the case was handled entirely by NLU—the compact runner displays `--`.
 
-A responder flow can make more than one model request for one user interaction. For example, doctor-availability handling may first ask the model to extract intent and then ask it to phrase a response using backend availability results. For complete per-case accounting, the responder must accumulate input/output usage from each model request and reset the accumulated usage at the beginning of each top-level generation. If only the final request's usage is retained, the report understates the total token consumption for that case.
+The current coordinator's deterministic availability path does not make a Gemma extraction call followed by a Gemma wording call: when the NLU rules recognize the request, Django extracts supported entities and calls the Healthcare service directly. AI fallback cases call the configured responder with the prepared conversation history. If a future responder path makes multiple model requests for one user interaction, the runner/provider integration must accumulate usage across those calls and reset it for each top-level request.
 
-The application runner's `TOKENS/s` is average output throughput over the complete measured inference duration. It is not LiteRT-LM's decode-only speed. Raw LiteRT-LM prefill/decode metrics remain the preferred way to compare runtime backend/thread configurations.
+The application runner's `TOK/s` is total input-plus-output tokens divided by the complete measured AI inference duration. It is not LiteRT-LM's decode-only speed. Raw LiteRT-LM prefill/decode metrics remain the preferred way to compare runtime backend/thread configurations.
 
 ### Comparing different hardware
 
@@ -291,23 +292,66 @@ For a useful comparison across machines:
 
 Input tokens are especially useful for prompt optimization: a large input count may indicate an oversized system prompt or conversation history. Output tokens help identify responses that are longer than the task requires. However, shorter output is not automatically better if it omits necessary information or fails validation.
 
+## 8.1 NLU-first coordinator evaluation (3 December 2026)
+
+The first NLU-enabled evaluation used the same 11 named test cases and routed each one through `ConversationCoordinator`. The benchmark source labels are based on whether the coordinator invoked the responder factory, not on keyword matching in the final response.
+
+### Observed results
+
+| Measure | Earlier evaluation baseline | NLU-first coordinator run |
+|---|---:|---:|
+| Test cases | 11 | 11 |
+| Cases invoking AI | 9 | 6 |
+| Cases handled without AI | 2 | 5 |
+| Aggregate AI inference | 608.25 s | 345.94 s |
+| Aggregate case duration | Not used for this comparison | 345.96 s |
+| Total input tokens | 27,656 | 17,849 |
+| Total output tokens | 726 | 497 |
+
+The latest run passed all 11 cases (0 failures). Five of eleven cases (45.5%) followed the NLU path; six (54.5%) invoked AI. The six AI cases averaged approximately 57.66 seconds of inference each. AI inference fell by 262.31 seconds, approximately **43.1%**, relative to the earlier recorded baseline. The number of AI-invoked cases fell from nine to six (one-third fewer model-backed cases).
+
+This is a practical application-level result, not a controlled benchmark of model speed. The result reflects routing changes and the resulting reduction in model calls/tokens; per-case prompt content and generated output also affect the duration. The comparison should be rerun with repeated runs and unchanged test cases when evaluating later NLU changes.
+
+### Observed route distribution
+
+| Case | Evaluation topic | Source |
+|---:|---|---|
+| 0001 | Greeting (Indonesian) | NLU |
+| 0002 | Indonesian conversation | AI |
+| 0003 | General health knowledge question | AI |
+| 0004 | Conversation history/context | AI |
+| 0005 | Current date phrasing | AI |
+| 0006 | English greeting | NLU |
+| 0007 | General-practitioner availability phrasing | AI |
+| 0008 | Available-specialties question | NLU |
+| 0009 | Dermatologist schedule next week | NLU |
+| 0010 | Cardiologist schedule tomorrow | NLU |
+| 0011 | General knowledge / largest planet | AI |
+
+The source labels describe the chosen execution path, not whether each answer was semantically complete. The compact summary’s `AVG AI(s)` is averaged across all 11 cases, including the five NLU cases that recorded zero AI inference; the mean among the six AI-invoked cases is approximately 57.66 seconds. In particular, the current rules do not yet provide a dedicated list-specialties intent, and `minggu depan` date-range behavior still needs specification. Cases without a semantic validator can pass when they return any non-empty response. See [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md) for these limitations and the next NLU priorities.
+
 ## 9. Future benchmark plan
 
-For future optimization work, record: - LiteRT-LM version and model
-identifier. - Backend and CPU thread count. - Speculative decoding
-mode. - Prefill token count and decode token count. - Number of runs and
-whether warmup was used. - Prefill speed, decode speed, initialization
-time, and time to first token. - Actual MedChat response duration. -
-Approximate generated output length, if available. - Whether the test
-used a generic benchmark prompt or a representative MedChat intent task.
+For future optimization work, record:
 
-For meaningful comparisons: 1. Keep benchmark configuration constant
-except for the variable being tested. 2. Prefer multiple runs and
-compare averages. 3. Separate raw model benchmark results from
-end-to-end Django request timings. 4. Test representative MedChat tasks,
-not only generic text generation. 5. Do not assume faster prefill means
-a faster user-visible response; decode speed and output length matter
-too.
+- LiteRT-LM version and model identifier.
+- Backend and CPU thread count.
+- Speculative decoding mode.
+- Prefill token count and decode token count.
+- Number of runs and whether warmup was used.
+- Prefill speed, decode speed, initialization time, and time to first token.
+- Actual MedChat response duration.
+- Approximate generated output length, if available.
+- NLU/AI route counts and the exact test-case version.
+
+For meaningful comparisons:
+
+1. Keep benchmark configuration constant except for the variable being tested.
+2. Prefer multiple runs and compare averages.
+3. Separate raw model benchmark results from end-to-end Django coordinator timings.
+4. Test representative MedChat tasks, not only generic text generation.
+5. Compare NLU coverage and AI latency together; reducing AI calls is a product-level improvement, but it does not prove faster model execution.
+6. Do not assume faster prefill means a faster user-visible response; decode speed and output length matter too.
 
 ## 10. Useful commands
 
@@ -344,3 +388,4 @@ configuration remains the default CPU configuration.
 - [Project Overview](../PROJECT_OVERVIEW.md)
 - [Backend Application Architecture](../ARCHITECTURE.md)
 - [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
+- [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md)

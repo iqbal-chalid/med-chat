@@ -26,6 +26,9 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - USER/ASSISTANT/SYSTEM message roles and backend ownership restrictions.
 - Sequential per-account conversation session numbers and initial title generation.
 - `BaseResponder`, `SimpleResponder`, and local `GemmaResponder` integration.
+- Rule-based NLU package (`models.py`, `rules.py`, `entity_extractors.py`, and `engine.py`).
+- `ConversationCoordinator` routes recognized deterministic intents before invoking the AI responder; greetings, supported date/time questions, and a subset of doctor-availability requests can avoid model inference.
+- AI remains the fallback for unknown/unsupported messages and open-ended conversation.
 
 ### Local AI integration
 
@@ -33,7 +36,7 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - Django calls the local OpenAI-compatible inference endpoint; Flutter calls Django only.
 - Provider/model/URL/timeout/system prompt are configured through Django settings and environment variables.
 - Django supplies dynamic `Asia/Jakarta` date/time context to Gemma.
-- Availability requests use Gemma for intent extraction and response wording, while Django's healthcare service supplies the authoritative availability data.
+- The initial availability implementation was model-led; the current coordinator uses NLU rules and entity extraction first for recognized requests, then calls Django's healthcare availability service. Unsupported or unrecognized wording can still fall back to AI.
 
 ### Healthcare domain foundation
 
@@ -44,55 +47,62 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - Availability service filters doctors by specialty/facility/date and accounts for confirmed appointments.
 - Availability service and model behavior have 10 passing healthcare tests.
 
-### Calendar context
+### Calendar context and deterministic date/time routing
 
 - Django calculates current date/time and Monday–Sunday ranges for this week and next week using `Asia/Jakarta`.
 - The context function was checked in Django shell and returned correct boundaries for 1 December 2026.
-- **Known unresolved issue:** mobile testing still showed Gemma answering a next-week calendar question incorrectly. Context injection is implemented, but reliable date answers are not yet guaranteed. Deterministic date-question handling in Django is the recommended next improvement.
+- The NLU coordinator now answers date/time phrases that match its current rules without invoking Gemma.
+- **Known coverage gap:** the evaluation wording `Sekarang tanggal berapa? Sebutkan tanggal hari ini...` still routed to AI. Relative date ranges such as `minggu depan` also need more complete entity extraction and domain-service handling.
+- Calendar questions that reach Gemma can still receive an incorrect date answer; deterministic handling is only partial, not complete.
 
 ### Performance baseline and AI response evaluation
 
 - Local LiteRT-LM CPU/GPU/thread/speculative-decoding experiments are recorded in `docs/performance/medchat_local_llm_performance_baseline.md`.
 - The recorded default CPU configuration produced the best measured decode speed in those experiments.
 - No permanent runtime tuning change was selected.
-- A development AI response integration/evaluation runner exercises named conversation cases and optional validations against the configured responder.
+- The development evaluation runner now sends each case through `ConversationCoordinator`, so it measures whether the response was handled by NLU or required the configured AI responder.
 - The runner uses Python `unittest.TestCase` so Healthcare ORM queries can use the configured application database and its injected development data; it is separate from Django's isolated unit/API test suite.
 - Selected-case progress displays the current position within the selected subset (for example, `(2 of 4)`) while preserving original case numbers.
 - The runner reports CPU, logical processor count, RAM, detected GPU, and OS so results can be compared across machines.
-- Per-case performance reporting includes total duration, inference duration, provider-reported input/output/total tokens, and average output tokens per second, plus average and aggregate rows.
-- Token usage is only meaningful when the responder captures provider usage metadata and accumulates usage across every inference call in a multi-call response path. Missing provider usage is shown as `N/A`.
-- Application-level response throughput is kept distinct from LiteRT-LM's raw prefill/decode benchmark metrics.
+- Per-case reporting shows a green `NLU` or yellow `AI` source indicator, total duration, actual AI inference duration, provider-reported input/output/total tokens, and total token throughput in a compact summary.
+- Missing token/timing values and NLU token fields display as `--`.
+- Application-level evaluation throughput is kept distinct from LiteRT-LM's raw prefill/decode benchmark metrics.
 
 ## Verification snapshot
 
-Recorded results from the current development work:
+Recorded results from the current development work (3 December 2026 unless otherwise noted):
 
 | Check | Result |
 |---|---|
-| `python manage.py check` | No issues reported |
-| `python manage.py seed_healthcare` | 3 facilities, 11 departments, 10 doctors created/updated |
-| `python manage.py test apps.healthcare` | 10 tests passed |
-| `python manage.py test` | 35 tests passed |
-| `build_datetime_context()` in Django shell | Correct calendar boundaries for 1 December 2026 |
-| Mobile calendar question test | Incorrect Gemma date answer still observed; unresolved |
+| `python manage.py check` (3 Dec 2026) | No issues reported |
+| `python manage.py test apps.chat` (3 Dec 2026) | 26 tests passed |
+| `test_ai_responses.py` coordinator evaluation (3 Dec 2026) | 11/11 cases successful; 5 NLU, 6 AI; 345.94 seconds aggregate AI inference |
+| Earlier AI evaluation baseline | 9 AI-invoked cases; 608.25 seconds aggregate inference |
+| Observed inference reduction | 262.31 seconds (approximately 43.1%) in the latest evaluation comparison |
+| `python manage.py seed_healthcare` (earlier verification) | 3 facilities, 11 departments, 10 doctors created/updated |
+| `python manage.py test apps.healthcare` (earlier verification) | 10 tests passed |
+| `python manage.py test` (earlier full-suite verification) | 35 tests passed |
+| `build_datetime_context()` in Django shell (earlier verification) | Correct calendar boundaries for 1 December 2026 |
+| Mobile calendar question | Incorrect Gemma date answer has been observed when the question reaches AI; unresolved |
 
 Rerun the checks against the exact submission checkout. The results above are not a substitute for CI or production validation.
 
 ## Current stage and next priorities
 
-### 1. Continue AI response evaluation across hardware
+### 1. Expand deterministic NLU coverage
 
-- Run the same named test cases with a fixed model, system prompt, and inference configuration on each target machine.
-- Record the hardware report and per-case input/output token counts alongside inference duration and output throughput.
-- Compare token usage separately from speed; a faster run is not necessarily more token-efficient.
-- Confirm provider usage metadata is present and accumulated across multi-call responder paths before relying on token totals.
+- Add tests and rules for current-date phrases that currently fall through to AI.
+- Recognize common availability formulations such as `ada dokter umum hari ini`.
+- Add a dedicated list-available-specialties intent backed by Healthcare data.
+- Define deterministic relative date-range handling before routing `minggu depan` as a completed availability search.
+- Add explicit positive/negative tests and improve semantic assertions in the AI evaluation cases.
 
-### 2. Make calendar answers deterministic
+### 2. Continue AI response evaluation across hardware
 
-- Add a Django-side handler for exact calendar/date questions such as today, tomorrow, this week, and next week.
-- Return dates/ranges calculated by Python rather than asking Gemma to calculate or restate them.
-- Add unit tests for Indonesian and English date phrases, week boundaries, year transitions, and timezone behavior.
-- Keep the model for natural-language wording only when appropriate; do not let it override computed values.
+- Keep the same named cases, system prompt, model, and inference configuration when comparing devices.
+- Track NLU/AI routing share alongside AI inference, tokens, and throughput.
+- Compare the routing effect separately from model-runtime effects; use repeated runs for reliable hardware conclusions.
+- Keep raw LiteRT-LM benchmark measurements separate from application-level coordinator measurements.
 
 ### 3. Verify live healthcare availability through mobile
 
@@ -134,4 +144,4 @@ Rerun the checks against the exact submission checkout. The results above are no
 
 ## Documentation
 
-Use the [Documentation Index](README.md) to navigate the project guides and specifications. The [Flutter Client Guide](med_chat/README.md), [Django Backend Guide](backends/django_chat/README.md), and [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) describe current implementation details.
+Use the [Documentation Index](README.md) to navigate the project guides and specifications. The [Flutter Client Guide](med_chat/README.md), [Django Backend Guide](backends/django_chat/README.md), [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md), and [Conversation Coordination and NLU Guide](backends/django_chat/CONVERSATION_COORDINATION.md) describe current implementation details.

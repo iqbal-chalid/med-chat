@@ -99,13 +99,13 @@ The Chat page remains the primary conversational experience. This navigation cha
 
 ## Current AI exchange and error behavior
 
-In Account mode, Flutter submits a USER message to Django. Django persists the user message, invokes the configured responder, and persists an ASSISTANT response when generation succeeds. Flutter reloads the conversation messages and conversation summaries after the request.
+In Account mode, Flutter submits a USER message to Django. Django persists the user message, then routes it through `ConversationCoordinator`: recognized deterministic requests can be answered by NLU/domain logic, while unhandled requests invoke the configured AI responder. Django persists the resulting ASSISTANT response when processing succeeds. Flutter reloads the conversation messages and conversation summaries after the request.
 
 If AI generation fails after the backend has saved the USER message, that user message remains in conversation history. Flutter reconciles the displayed messages and presents a transient, conversation-specific error panel beneath the corresponding user message. The panel shows a friendly message by default and can be expanded to reveal technical details. This presentation error is held in client state and is not persisted as a chat message. Starting another send in that conversation clears its previous transient message error.
 
 Sending state and message errors are associated with conversation IDs. Switching to another session therefore does not move an error to the wrong conversation, and a request completing in the background must not overwrite the currently selected session's message list.
 
-This is still a basic text response exchange. The canonical AI Response Contract, action/workflow orchestration, and live server-driven GENUI rendering are not yet implemented.
+This is still a basic text response exchange. The backend now has an NLU-first coordinator with AI fallback, but the canonical AI Response Contract, general action/workflow orchestration, and live server-driven GENUI rendering are not yet implemented.
 
 ## Long-term client responsibilities
 
@@ -137,3 +137,4 @@ This is still a basic text response exchange. The canonical AI Response Contract
 - [Platform Specifications](../platform/README.md)
 - [Backend Services](../backends/README.md)
 - [Django Backend](../backends/django_chat/README.md)
+- [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md)

@@ -21,6 +21,7 @@ This is the documentation index for the MedChat repository. The repository-level
 - [Backend Repository Architecture](backends/ARCHITECTURE.md) — repository organization, modular-monolith approach, identity, and API boundaries.
 - [Django Chat Backend Guide](backends/django_chat/README.md) — setup, authentication, chat APIs, AI integration, and verification.
 - [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) — implemented healthcare models, specialty normalization, schedules, availability service, seed data, and booking limitations.
+- [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md) — the current deterministic NLU-first routing, entity extraction, AI fallback, known coverage gaps, and benchmark source indicators.
 
 ## Platform architecture specifications
 
@@ -28,7 +29,7 @@ These documents describe intended platform contracts. They do not imply that eve
 
 ## Performance records
 
-- [Local LLM Performance Baseline](performance/medchat_local_llm_performance_baseline.md) — recorded LiteRT-LM measurements, hardware context, AI response evaluation metrics, token usage, and optimization direction.
+- [Local LLM Performance Baseline](performance/medchat_local_llm_performance_baseline.md) — recorded LiteRT-LM measurements, hardware context, NLU-versus-AI evaluation results, token usage, and optimization direction.
 
 ## Documentation conventions
 

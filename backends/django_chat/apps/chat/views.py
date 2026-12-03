@@ -15,6 +15,7 @@ from rest_framework.permissions import IsAuthenticated
 from .models import Conversation, ConversationSequence, Message
 from .serializers import ConversationSerializer, MessageSerializer
 from .responders import AIProviderError, get_responder
+from .coordination.coordinator import ConversationCoordinator
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,6 @@ class MessageListCreateView(ListCreateAPIView):
 
             if not has_previous_user_message:
                 title = user_message.content.strip()[:255]
-
                 conversation.title = title or self.DEFAULT_TITLE
 
             conversation.updated_at = timezone.now()
@@ -167,12 +167,15 @@ class MessageListCreateView(ListCreateAPIView):
             time.perf_counter() - stage_start,
         )
 
-        # 3. Generate AI response outside the database transaction.
+        # 3. Coordinate the response outside the database transaction.
         stage_start = time.perf_counter()
 
         try:
-            responder = get_responder()
-            response_content = responder.generate_response(messages)
+            coordinator = ConversationCoordinator(
+                responder_factory=get_responder,
+            )
+
+            response_content = coordinator.process(messages)
 
         except AIProviderError as exc:
             logger.exception("[CHAT] AI response generation failed")
@@ -182,7 +185,7 @@ class MessageListCreateView(ListCreateAPIView):
             ) from exc
 
         logger.info(
-            "[CHAT] AI response generated | duration=%.2fs",
+            "[CHAT] Coordinated response generated | duration=%.2fs",
             time.perf_counter() - stage_start,
         )
 
@@ -199,11 +202,6 @@ class MessageListCreateView(ListCreateAPIView):
             conversation.updated_at = timezone.now()
 
             conversation.save(update_fields=["updated_at"])
-
-        logger.info(
-            "[CHAT] Assistant message saved | duration=%.3fs",
-            time.perf_counter() - stage_start,
-        )
 
         logger.info(
             "[CHAT] Message exchange completed | duration=%.2fs",
@@ -225,7 +223,10 @@ class MessageDetailView(RetrieveUpdateDestroyAPIView):
         if message.role != Message.Role.USER:
             raise ValidationError({"detail": "Only USER messages can be edited."})
 
-        requested_role = serializer.validated_data.get("role", message.role)
+        requested_role = serializer.validated_data.get(
+            "role",
+            message.role,
+        )
 
         if requested_role != Message.Role.USER:
             raise ValidationError(

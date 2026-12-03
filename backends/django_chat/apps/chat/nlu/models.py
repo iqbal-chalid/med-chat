@@ -1,0 +1,31 @@
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any
+
+
+class Intent(StrEnum):
+    """Supported MedChat conversation intents."""
+
+    GREETING = "GREETING"
+    DATE_TIME = "DATE_TIME"
+    FIND_AVAILABLE_DOCTORS = "FIND_AVAILABLE_DOCTORS"
+    OUT_OF_SCOPE_MEDICAL = "OUT_OF_SCOPE_MEDICAL"
+    GENERAL_CONVERSATION = "GENERAL_CONVERSATION"
+    UNKNOWN = "UNKNOWN"
+
+
+@dataclass(frozen=True)
+class NLUResult:
+    """Structured result produced by the NLU engine."""
+
+    intent: Intent
+    confidence: float
+    entities: dict[str, Any] = field(default_factory=dict)
+    requires_ai: bool = True
+
+    def __post_init__(self):
+        if not 0.0 <= self.confidence <= 1.0:
+            raise ValueError("Confidence must be between 0.0 and 1.0.")
+
+        if not isinstance(self.entities, dict):
+            raise TypeError("Entities must be a dictionary.")

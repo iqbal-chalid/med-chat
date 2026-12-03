@@ -17,7 +17,7 @@ This directory contains the platform-level design decisions agreed during the 27
 - [Error Handling and Observability](ERROR_HANDLING_AND_OBSERVABILITY_SPECIFICATION.md)
 - [Extensibility and Plugin Architecture](EXTENSIBILITY_AND_PLUGIN_ARCHITECTURE.md) — draft, not approved.
 
-These specifications are conceptual contracts. Concrete API schemas, database models, endpoint definitions, and implementation interfaces are deferred until the relevant development phase.
+These specifications are conceptual contracts. Concrete API schemas, database models, endpoint definitions, and implementation interfaces are deferred until the relevant development phase. The current partial NLU-first implementation is recorded separately in the [Conversation Coordination and NLU Guide](../backends/django_chat/CONVERSATION_COORDINATION.md) and should not be mistaken for a complete Action/Workflow engine.
 
 
 ## Project context

@@ -1,0 +1,100 @@
+# MedChat — Backend Architecture
+
+**Status:** Current architecture and implementation record  
+**Last updated:** 3 December 2026
+
+## 1. Purpose
+
+This document records how backend services are organized and distinguishes implemented functionality from possible future services. The repository uses `backends/` as the parent directory for backend services. Service directories follow `{technology}_{service}` naming. MedChat currently has one service: `backends/django_chat/`.
+
+## 2. Repository organization
+
+```text
+med-chat/
+├── med_chat/                       # Flutter frontend
+├── backends/
+│   └── django_chat/                # Current Django service
+├── docs/
+└── README.md
+```
+
+## 3. Current backend: `django_chat`
+
+The service uses Django, Django REST Framework, Django ORM, and SimpleJWT. It is a modular monolith: one Django project and deployable application separated internally into Django apps.
+
+```text
+backends/django_chat/
+├── config/                         # Django settings and root URLs
+├── apps/
+│   ├── accounts/                   # Account, AuthIdentity, authentication API
+│   ├── chat/                       # Conversation, Message, NLU, coordination, responders
+│   └── healthcare/                 # Facilities, doctors, specialties, schedules, appointments
+├── requirements/
+├── .env                            # Local secrets; ignored by Git
+└── manage.py
+```
+
+### Accounts and identity
+
+- Django's built-in User model stores credential identity.
+- Application `Account` and `AuthIdentity` map application ownership to authentication identity.
+- JWT claims identify the application account.
+- Chat resources are scoped to the authenticated account.
+- The project deliberately avoids a custom Django User model; application identity remains separate from provider-specific credentials.
+
+### Chat
+
+- Conversation and Message models use UUID primary keys.
+- Message roles include USER, ASSISTANT, and SYSTEM.
+- Client message creation is restricted to USER; assistant/system records are backend-owned.
+- Message creation invokes `ConversationCoordinator` and stores its ASSISTANT response.
+- `apps.chat.nlu` contains the rule-based intent detector, entity extractor, and NLU engine.
+- `apps.chat.coordination` applies deterministic handlers and invokes the configured responder only for unhandled messages.
+- Conversation sessions receive sequential per-account numbers.
+
+### AI responder
+
+`apps.chat.responders` defines `BaseResponder`, `SimpleResponder`, `GemmaResponder`, `AIProviderError`, and `get_responder()`. The provider is selected through `AI_PROVIDER`. Gemma settings include endpoint, model, timeout, timezone, and system prompt.
+
+Django supplies dynamic date/time/calendar context calculated in `Asia/Jakarta` to AI requests. Before the provider is called, `ConversationCoordinator` runs the rule-based NLU engine. The first deterministic rules cover greetings, selected date/time patterns, and a subset of doctor-availability requests. Exact date/time handling is now partly deterministic, but phrasing coverage and relative date-range handling remain incomplete. Calendar questions that fall through to Gemma can still be answered incorrectly.
+
+For recognized doctor-availability requests, the NLU layer extracts specialty/date/facility parameters and the coordinator calls the healthcare availability service directly. Missing/ambiguous parameters can result in clarification. The healthcare service remains the source of schedule truth; the AI model is not allowed to invent doctors or times.
+
+### Healthcare
+
+`apps.healthcare` contains HealthcareFacility, Department, Doctor, DoctorAssignment, MedicalSpecialty, DoctorSchedule, and Appointment. Specialty is normalized into a separate model and referenced from DoctorAssignment. A doctor may have different specialties at different assignments. The seed command creates demo data for 1 November through 31 December 2026. Availability queries use the specialty name/code and schedule data, and account for confirmed appointments.
+
+The healthcare model and availability foundation are implemented, but complete booking APIs and concurrency-safe overlap prevention are not yet delivered. See [Healthcare Domain Guide](django_chat/HEALTHCARE.md).
+
+## 4. Modular monolith first
+
+Keep the Django backend modular while development and deployment remain simpler as one service. Introduce a separate service only when there is a concrete need for independent deployment, scaling, runtime, ownership, or operational isolation. AI orchestration does not currently require a separate service. The NLU engine and conversation coordinator remain internal modules in the Django `apps.chat` package.
+
+## 5. API boundary
+
+The client-facing API should expose stable application concepts rather than Django ORM internals or LiteRT-LM-specific response structures. Authentication-provider identities, model-provider formats, and persistence implementation remain behind backend boundaries where practical.
+
+The implemented API surface includes authentication and account-scoped conversation/message operations. Healthcare availability is currently exposed through the backend service/responder integration; a complete public healthcare REST API has not been established. Appointment create/list/cancel endpoints remain future work.
+
+## 6. Security and operations
+
+- Derive ownership from verified authentication, never from client-supplied account IDs.
+- Validate all user/model input and authorize every protected operation.
+- Treat model output as untrusted; never execute arbitrary model-generated code.
+- Do not hold database transactions open while waiting for slow inference.
+- Use idempotency for retried state-changing operations.
+- Keep secrets in `.env`; never commit local environment files.
+- CORS permissiveness, `DEBUG=True`, SQLite, and local HTTP are development-only. Production requires HTTPS, restrictive CORS/hosts, managed secrets, appropriate database/backups, rate limits, privacy review, and observability.
+
+## 7. Verification snapshot
+
+The recorded 1 December development verification includes `python manage.py check` with no issues, 10 passing healthcare tests, and 35 passing tests for the complete Django suite. The healthcare seed command reported 3 facilities, 11 departments, and 10 doctors. Rerun these commands against the submitted checkout.
+
+## Related documentation
+
+- [Backend Services Overview](README.md)
+- [Django Chat Backend Guide](django_chat/README.md)
+- [Conversation Coordination and NLU](django_chat/CONVERSATION_COORDINATION.md)
+- [Healthcare Domain Guide](django_chat/HEALTHCARE.md)
+- [Backend Application Architecture](../ARCHITECTURE.md)
+- [Platform Specifications](../platform/README.md)

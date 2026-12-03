@@ -1,7 +1,7 @@
 # Healthcare Domain — Django Implementation
 
 **Status:** Implemented domain foundation and doctor-availability query; booking API is incomplete.  
-**Last updated:** 1 December 2026
+**Last updated:** 3 December 2026
 
 ## 1. Scope
 
@@ -39,7 +39,7 @@ At a high level, it:
 4. Accounts for confirmed appointments when deriving available intervals.
 5. Returns doctor, facility, specialty, and available interval information for the responder.
 
-The service is the source of truth for schedule availability. Gemma may extract the user's requested specialty/date and phrase the result, but it must not invent doctors, facilities, or times.
+The service is the source of truth for schedule availability. The current NLU entity extractor may extract the requested specialty/date/facility and the coordinator may call the service directly. Requests that do not match the configured rules can still fall back to AI. Neither NLU nor AI may invent doctors, facilities, or times.
 
 ### Important limitations
 
@@ -80,25 +80,18 @@ The command is intended for demonstration/testing data, not real healthcare reco
 
 ## 6. AI availability integration
 
-The current `GemmaResponder` has a keyword-based availability-question gate. For recognized requests it asks Gemma to extract a JSON intent containing:
+The current request path is NLU-first. `ConversationCoordinator` calls `NLUEngine` on the latest user message. When the rules recognize a doctor-availability request, `EntityExtractor` extracts supported specialty/date/facility values and the coordinator calls `get_available_doctors()` directly. The coordinator asks for missing specialty/date information, rejects past dates, and formats the returned service data. No Gemma inference is required for a request handled entirely by this deterministic branch.
 
-```json
-{
-  "intent": "find_available_doctors",
-  "specialty": "General Practitioner",
-  "date": "YYYY-MM-DD",
-  "facility_id": null
-}
-```
+If a request does not match the current NLU rules, it falls through to the configured responder. Gemma's system prompt still defines the assistant's scope and fallback behavior, but the model is not the source of availability truth.
 
-The extraction prompt receives Django's dynamic date/time/calendar context. Django validates the extracted date, rejects past dates, calls `get_available_doctors()`, and sends the verified data to Gemma for a concise natural-language response.
+Known limitations from the 3 December 2026 evaluation:
 
-Known limitations:
-
-- The keyword gate can miss paraphrased availability questions that do not contain one of its configured keywords.
-- Intent/date extraction depends on model output and must be validated.
-- The general calendar context includes correct current/next-week ranges, but mobile testing has shown Gemma can still answer a calendar question incorrectly. Exact calendar answers should be handled deterministically in Django.
-- Live model behavior should be tested separately from unit tests that mock inference.
+- `Apakah hari ini ada dokter umum hari ini?` was routed to AI; the rule set does not yet recognize this `ada ... hari ini` phrasing as an availability request.
+- `Dokter spesialis yang tersedia apa saja?` was routed through the doctor-availability NLU branch, but there is no dedicated list-available-specialties intent yet. A clarification response is not the same as returning the specialty catalogue.
+- `Minta jadwal dokter kulit untuk minggu depan` was routed to NLU, but full relative date-range parsing/querying is not established; asking for a specific date is clarification, not a completed week-range search.
+- Date/time phrasing coverage is incomplete. Some current-date questions still fall back to Gemma.
+- Pattern-based rules can miss paraphrases, mixed-language phrases, and punctuation variants.
+- The live AI evaluation runner must be checked for semantic correctness, not only non-empty response status. See [Conversation Coordination and NLU](CONVERSATION_COORDINATION.md).
 
 ## 7. API status
 
@@ -133,7 +126,7 @@ These results are point-in-time development verification. Rerun all commands aga
 
 ### Live AI availability evaluation
 
-The separate `apps/chat/tests/test_ai_responses.py` evaluation runner can exercise doctor-availability questions through the configured AI responder and Healthcare availability service. Unlike the isolated Django healthcare tests above, this runner is intended to query the configured application database containing the data injected by `seed_healthcare`. It uses Python's `unittest.TestCase` rather than Django's `SimpleTestCase`/`TestCase` database behavior. Ensure the active Django settings point to the intended development database and that its Healthcare seed data is present before evaluating availability responses. The runner's selected-test progress counter reports position within the selected subset; original case numbers remain unchanged.
+The separate `apps/chat/tests/test_ai_responses.py` evaluation runner exercises doctor-availability questions through `ConversationCoordinator`, which routes recognized patterns through NLU and falls back to the configured AI responder for unrecognized wording. Unlike the isolated Django healthcare tests above, this runner is intended to query the configured application database containing the data injected by `seed_healthcare`. It uses Python's `unittest.TestCase` rather than Django's `SimpleTestCase`/`TestCase` database behavior. Ensure the active Django settings point to the intended development database and that its Healthcare seed data is present before evaluating availability responses. The runner's selected-test progress counter reports position within the selected subset; original case numbers remain unchanged. It prints a green `NLU` or yellow `AI` source indicator per case and in its compact summary. The 3 December evaluation passed 11/11 cases with 5 NLU-routed and 6 AI-routed cases; this source label identifies the path, not semantic quality.
 
 ## 9. Related documentation
 
@@ -141,3 +134,4 @@ The separate `apps/chat/tests/test_ai_responses.py` evaluation runner can exerci
 - [Backend Architecture](../ARCHITECTURE.md)
 - [Project Overview](../../PROJECT_OVERVIEW.md)
 - [Development Roadmap](../../DEVELOPMENT_ROADMAP.md)
+- [Conversation Coordination and NLU](CONVERSATION_COORDINATION.md)

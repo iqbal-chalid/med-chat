@@ -6,14 +6,15 @@ The `backends/` directory contains server-side services for MedChat. The current
 
 The backend is intended to become the application engine for the universal, server-driven conversational platform. It owns business rules, authorization, validation, persistence, and—when implemented—actions, workflow state, application configuration, and server-generated UI descriptions.
 
-AI is integrated behind a responder abstraction. The current responder returns plain assistant text. Doctor-availability requests additionally use a structured extraction step and a Django healthcare service so the model does not directly invent availability data. The general structured AI response contract and action/workflow orchestration are not implemented.
+Account chat now follows an NLU-first route: a rule-based engine and conversation coordinator handle recognized deterministic intents before invoking the configured responder. The responder remains behind a provider abstraction and returns plain assistant text. Recognized doctor-availability requests can use extracted parameters and the Django healthcare availability service; the service, not the model, is authoritative for schedule data. The general structured AI response contract and action/workflow orchestration are not implemented.
 
 ## Current service
 
-- `django_chat/`: Django project with `apps.accounts`, `apps.chat`, and `apps.healthcare`.
+- `django_chat/`: Django project with `apps.accounts`, `apps.chat`, and `apps.healthcare`; chat includes `nlu/` and `coordination/` packages.
 - Authentication: Django built-in User credentials mapped to application Account/AuthIdentity records; JWT via SimpleJWT.
 - Chat: account-scoped Conversation and Message APIs.
-- AI: `BaseResponder`, `SimpleResponder`, and `GemmaResponder`.
+- Deterministic conversation handling: `NLUEngine` plus `ConversationCoordinator` for greetings, selected date/time requests, and a subset of doctor-availability requests.
+- AI fallback: `BaseResponder`, `SimpleResponder`, and `GemmaResponder`.
 - Local inference: Gemma 4 E2B through the LiteRT-LM OpenAI-compatible chat-completions API.
 - Healthcare: facility, department, doctor, assignment, specialty, schedule, and appointment models; seeded demonstration data and a doctor-availability service.
 
@@ -32,4 +33,4 @@ These remain architectural goals or incomplete capabilities:
 
 Backend service directories use `{technology}_{service}` naming, currently `django_chat/`. Keep client-facing contracts provider-neutral where practical. Django is the current implementation, not a required permanent dependency for Flutter.
 
-See [Backend Architecture](ARCHITECTURE.md), [Django Chat Guide](django_chat/README.md), and [Healthcare Domain Guide](django_chat/HEALTHCARE.md).
+See [Backend Architecture](ARCHITECTURE.md), [Django Chat Guide](django_chat/README.md), [Healthcare Domain Guide](django_chat/HEALTHCARE.md), and [Conversation Coordination and NLU](django_chat/CONVERSATION_COORDINATION.md).

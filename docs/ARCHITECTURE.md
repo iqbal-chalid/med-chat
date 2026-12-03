@@ -13,7 +13,7 @@ backends/django_chat/
 ├── config/                  # Django project settings and URLs
 ├── apps/
 │   ├── accounts/            # Account/AuthIdentity and JWT auth
-│   └── chat/                # Conversation/Message and responders
+│   └── chat/                # Conversation/Message, NLU, coordinator, and responders
 ├── requirements/
 └── manage.py
 ```
@@ -33,7 +33,9 @@ This separation avoids requiring the application domain and Flutter contract to 
 - Message roles include USER, ASSISTANT, and SYSTEM.
 - Client message creation is restricted to USER.
 - Assistant/system records are backend-owned.
-- Message creation invokes the configured responder and stores an ASSISTANT response.
+- Message creation invokes `ConversationCoordinator` and stores the resulting ASSISTANT response.
+- `apps.chat.nlu` performs deterministic intent and entity recognition before any AI provider is constructed.
+- `apps.chat.coordination` handles deterministic branches and invokes the responder factory only for fallback cases.
 
 ### Responders
 
@@ -45,11 +47,11 @@ This separation avoids requiring the application domain and Flutter contract to 
 - `AIProviderError`: normalized provider failure.
 - `get_responder()`: selects the provider from Django settings.
 
-The provider is selected through `AI_PROVIDER`. Gemma configuration is environment-driven. Django supplies dynamic date/time and calendar context, although mobile testing has shown that Gemma can still produce incorrect calendar answers; deterministic date handling remains a follow-up.
+The provider is selected through `AI_PROVIDER`. Gemma configuration is environment-driven. The rule-based `NLUEngine` currently recognizes greetings, selected date/time phrases, and a subset of doctor-availability requests. The coordinator handles these deterministically and sends unhandled messages to the AI responder. Date/time phrase coverage and relative date-range handling are incomplete; questions that fall through to Gemma can still receive incorrect calendar answers.
 
 ### Healthcare
 
-The current `apps.healthcare` app contains facility, department, doctor, assignment, MedicalSpecialty, schedule, and appointment models. Specialty is normalized and linked from DoctorAssignment. The seed command creates demonstration data for November–December 2026. The availability service supplies verified doctor/schedule results for the Gemma responder. Complete booking APIs and concurrency-safe overlap prevention remain future work. See [Healthcare Domain](backends/django_chat/HEALTHCARE.md).
+The current `apps.healthcare` app contains facility, department, doctor, assignment, MedicalSpecialty, schedule, and appointment models. Specialty is normalized and linked from DoctorAssignment. The seed command creates demonstration data for November–December 2026. Recognized availability requests are routed from NLU to the availability service; its verified doctor/schedule results are authoritative and must not be fabricated by the model. Complete booking APIs and concurrency-safe overlap prevention remain future work. See [Healthcare Domain](backends/django_chat/HEALTHCARE.md).
 
 ## 3. Target application engine
 
@@ -80,9 +82,9 @@ Provides server-driven app identity, theme tokens, welcome content, and declarat
 1. Authenticate the user and resolve the app/business context.
 2. Load current conversation and workflow state.
 3. Receive either natural-language input or a structured component event.
-4. For natural-language input, call AI with relevant context and available capabilities.
-5. Normalize the AI response through a provider-neutral contract.
-6. Resolve the proposal against the action registry and current workflow.
+4. For natural-language input, run deterministic NLU rules first.
+5. Handle a recognized deterministic intent directly through coordinator/domain services; otherwise invoke the configured AI provider with relevant context and conversation history.
+6. As the future action/workflow architecture is implemented, normalize any AI proposal through a provider-neutral contract and resolve it against the action registry and current workflow.
 7. Apply business rules, authorization, and required confirmation policy.
 8. Execute the action or request more user input.
 9. Return message, data, UI description, and updated workflow state.
@@ -123,5 +125,6 @@ Django is the current backend, but the mobile client and AI contract should not 
 - [Project Overview](PROJECT_OVERVIEW.md)
 - [Backend Services Overview](backends/README.md)
 - [Backend Repository Architecture](backends/ARCHITECTURE.md)
+- [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md)
 - [Platform Architecture](platform/ARCHITECTURE.md)
 - [Development Roadmap](DEVELOPMENT_ROADMAP.md)

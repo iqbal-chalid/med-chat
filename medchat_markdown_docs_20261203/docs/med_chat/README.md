@@ -1,0 +1,140 @@
+# MedChat Flutter Client
+
+## Purpose
+
+The Flutter app is intended to evolve into the generic client runtime for a universal, server-driven conversational application platform. It should render supported GENUI components, apply server-provided theme/branding configuration, collect user interactions, and provide native/device capabilities.
+
+Business rules and business-specific workflow definitions belong on the backend. A new business case should normally use existing Flutter capabilities rather than require a new business-specific Flutter page. Flutter changes remain necessary when the generic widget catalog or native capability set must expand.
+
+## Requirements
+
+Use Flutter and Dart versions compatible with `pubspec.yaml`.
+
+## Getting started
+
+```powershell
+flutter pub get
+flutter run -d chrome
+```
+
+List devices:
+
+```powershell
+flutter devices
+flutter emulators
+```
+
+## Development checks
+
+```powershell
+flutter analyze
+flutter test
+```
+
+Regenerate Drift code after database schema changes:
+
+```powershell
+dart run build_runner build --delete-conflicting-outputs
+```
+
+## Development API URLs
+
+| Runtime              | API base URL            |
+| -------------------- | ----------------------- |
+| Chrome / Flutter Web | `http://127.0.0.1:8000` |
+| Windows desktop      | `http://127.0.0.1:8000` |
+| Android Emulator     | `http://10.0.2.2:8000`  |
+
+These are local development settings. Production must use HTTPS and environment-appropriate server configuration.
+
+## Current implementation
+
+### Authentication
+
+- Demo and Account login modes.
+- `AuthCubit` with separate demo and remote repositories.
+- Account login through Django JWT API.
+- Session metadata in SharedPreferences.
+- JWT tokens in `flutter_secure_storage`.
+- Dio `ApiClient` with access-token attachment.
+
+### Main navigation
+
+The authenticated application uses a persistent Material 3 bottom navigation bar with four destinations:
+
+| Destination | Route      | Responsibility                                                                                                                      | Current status                                                                                     |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Chat**    | `/chat`    | Conversational interface and access to conversation history. History is part of Chat, not a separate bottom-navigation destination. | Existing chat functionality is retained. The Chat toolbar does not provide logout.                 |
+| **Ongoing** | `/ongoing` | View active work and previously completed workflow activity.                                                                        | UI placeholder with **Active** and **History** tabs; workflow data integration is not implemented. |
+| **Actions** | `/actions` | Discover capabilities that users can initiate directly.                                                                             | UI placeholder; the Action Registry and action execution are not implemented.                      |
+| **Profile** | `/profile` | View account information and access logout.                                                                                         | Displays the current account information and provides logout. Settings are not implemented.        |
+
+The navigation is implemented by `app/router.dart` and `app/navigation/main_shell.dart`. GoRouter's `StatefulShellRoute.indexedStack` keeps each destination in its own navigation branch and preserves branch state while users switch destinations. Selecting the already-active destination returns that branch to its initial route.
+
+The **Ongoing** label is user-facing terminology. The underlying domain concept remains the workflow instance described in `docs/platform/APPLICATION_WORKFLOW_MODEL.md`; it is not a system-health or service-monitoring page.
+
+The Chat page remains the primary conversational experience. This navigation change does not replace or redesign its message list, message input, conversation handling, or AI response flow. Logout is accessed from Profile rather than the Chat toolbar.
+
+### Chat
+
+- `ChatRepository` abstraction.
+- Demo mode uses `DriftChatRepository`; Account mode uses the remote Django repository/data source.
+- String conversation IDs at the domain boundary.
+- USER and ASSISTANT messages render as chat bubbles; SYSTEM messages are filtered from normal chat display.
+- The Chat page supports multiple conversation sessions through a conversation-history sheet.
+- Conversation titles are generated from the first user message and remain stable afterward. Each Account conversation receives a sequential session number; deleted numbers are not reused.
+- Conversation history supports selecting and deleting individual sessions and starting a new session.
+- Optimistic display of user messages while sending.
+- Sending state is tracked per conversation, so a request in one session does not block sending in another session.
+- Selection-operation guards prevent stale asynchronous loads from replacing a newer conversation selection.
+- Current Dio settings: connect timeout 15 seconds, send timeout 30 seconds, receive timeout 120 seconds.
+
+### UI exploration
+
+- Material 3 theme and centralized colors/theme files.
+- A2UI processor/catalog exploration.
+- Native DoctorCard component.
+- UI Playground.
+- Separate Widgetbook application.
+
+## Current AI exchange and error behavior
+
+In Account mode, Flutter submits a USER message to Django. Django persists the user message, then routes it through `ConversationCoordinator`: recognized deterministic requests can be answered by NLU/domain logic, while unhandled requests invoke the configured AI responder. Django persists the resulting ASSISTANT response when processing succeeds. Flutter reloads the conversation messages and conversation summaries after the request.
+
+If AI generation fails after the backend has saved the USER message, that user message remains in conversation history. Flutter reconciles the displayed messages and presents a transient, conversation-specific error panel beneath the corresponding user message. The panel shows a friendly message by default and can be expanded to reveal technical details. This presentation error is held in client state and is not persisted as a chat message. Starting another send in that conversation clears its previous transient message error.
+
+Sending state and message errors are associated with conversation IDs. Switching to another session therefore does not move an error to the wrong conversation, and a request completing in the background must not overwrite the currently selected session's message list.
+
+This is still a basic text response exchange. The backend now has an NLU-first coordinator with AI fallback, but the canonical AI Response Contract, general action/workflow orchestration, and live server-driven GENUI rendering are not yet implemented.
+
+## Long-term client responsibilities
+
+- Render generic chat and supported GENUI components.
+- Apply bounded server-provided branding/theme tokens.
+- Submit structured component events and user inputs.
+- Handle loading, empty, error, unsupported-component, and offline states.
+- Maintain compatibility with versioned server UI definitions.
+- Keep business rules and domain-specific workflow decisions out of Flutter.
+
+## Current limitations and follow-ups
+
+- No completed server-driven theme/configuration API.
+- No complete dynamic server-driven GENUI workflow rendering in live chat.
+- No workflow/action protocol implementation yet.
+- Token refresh and expired-session recovery require further work.
+- A robust request-id/idempotency contract is still needed for retrying a request after the backend has persisted the user message but AI generation failed. Current client reconciliation uses the latest matching persisted user message content; identical concurrent messages make this a weaker correlation strategy than a shared request ID.
+- Android device/emulator verification should complement Chrome testing.
+- Registration/password reset and complete healthcare booking workflows are not complete. The backend now contains a healthcare domain and doctor-availability foundation; see the [Healthcare Domain Guide](../backends/django_chat/HEALTHCARE.md).
+
+## Related documentation
+
+- [Project Overview](../PROJECT_OVERVIEW.md)
+- [Architecture](../ARCHITECTURE.md)
+- [UI Guidelines](../UI_GUIDELINES.md)
+- [Widgetbook](../WIDGETBOOK.md)
+- [Documentation Index](../README.md)
+- [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
+- [Platform Specifications](../platform/README.md)
+- [Backend Services](../backends/README.md)
+- [Django Backend](../backends/django_chat/README.md)
+- [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md)

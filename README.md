@@ -1,6 +1,6 @@
 # MedChat
 
-MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes local Demo chat, authenticated Account chat, Django REST APIs, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
+MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes local Demo chat, authenticated Account chat, Django REST APIs, a deterministic NLU-first conversation coordinator with AI fallback, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
 
 This repository-level README is the main entry point. It describes the repository and points to the implementation guides and architecture specifications.
 
@@ -33,10 +33,11 @@ med-chat/
 - [Flutter Client](docs/med_chat/README.md) — setup, authentication, navigation, local/remote chat, and client behavior.
 - [Django Backend](docs/backends/django_chat/README.md) — setup, authentication, chat APIs, AI responder, healthcare domain, and verification.
 - [Healthcare Domain](docs/backends/django_chat/HEALTHCARE.md) — facilities, departments, doctors, specialties, schedules, appointments, availability, seed data, and current API scope.
+- [Conversation Coordination and NLU](docs/backends/django_chat/CONVERSATION_COORDINATION.md) — deterministic intent routing, entity extraction, AI fallback, NLU coverage, and benchmark source labels.
 - [Backend Services](docs/backends/README.md) — service boundaries and backend direction.
 - [Backend Repository Architecture](docs/backends/ARCHITECTURE.md) — backend organization and provider-neutral boundaries.
 - [Widgetbook Guide](docs/WIDGETBOOK.md) — reusable component development and inspection.
-- [Local LLM Performance Baseline](docs/performance/medchat_local_llm_performance_baseline.md) — LiteRT-LM experiments and the AI response evaluation/benchmarking approach.
+- [Local LLM Performance Baseline](docs/performance/medchat_local_llm_performance_baseline.md) — LiteRT-LM experiments, NLU-versus-AI routing measurements, and the application evaluation approach.
 
 ## Platform specifications
 
@@ -66,7 +67,7 @@ Seed the healthcare demonstration data with:
 python manage.py seed_healthcare
 ```
 
-The development-only AI response evaluation runner is separate from the regular Django test suite: it uses the configured application database so Healthcare availability cases can query the data injected by `seed_healthcare`. See the [Django Backend Guide](docs/backends/django_chat/README.md#ai-response-evaluation) for its database behavior, validations, progress display, and performance metrics.
+The development-only AI response evaluation runner is separate from the regular Django test suite: it sends test cases through `ConversationCoordinator`, records NLU-versus-AI routing, and uses the configured application database so Healthcare availability cases can query the data injected by `seed_healthcare`. See the [Django Backend Guide](docs/backends/django_chat/README.md#ai-response-evaluation) and [Conversation Coordination Guide](docs/backends/django_chat/CONVERSATION_COORDINATION.md) for its database behavior, source indicators, validations, and performance metrics.
 
 See the component-specific guides for environment configuration, API URLs, migrations, and platform-specific setup.
 
