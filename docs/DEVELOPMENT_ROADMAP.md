@@ -145,3 +145,15 @@ Rerun the checks against the exact submission checkout. The results above are no
 ## Documentation
 
 Use the [Documentation Index](README.md) to navigate the project guides and specifications. The [Flutter Client Guide](med_chat/README.md), [Django Backend Guide](backends/django_chat/README.md), [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md), and [Conversation Coordination and NLU Guide](backends/django_chat/CONVERSATION_COORDINATION.md) describe current implementation details.
+
+### Modular prompt assembly (4 December 2026)
+
+- Added `PromptBuilder` to load and combine nine Markdown prompt modules in a fixed order.
+- Connected `GemmaResponder` to the modular prompt loader.
+- Preserved dynamic date/time context, task context, and conversation-history ordering.
+- Retained legacy single-string prompt support in `PromptBuilder` and kept `gemma_system_prompt.md` as a reference/fallback.
+- Verified the integration with 26 passing chat tests and a clean `python manage.py check`.
+- All modules are currently loaded for final AI responses; selective module loading and token reduction are not yet implemented.
+- The AI intent-detection and availability-parameter extraction prompts remain separate from Prompt Builder.
+
+The next prompt-related work is to review the assembled module content against the original monolithic prompt, correct any omissions or wording drift, and only then consider task-specific prompt selection. Prompt tuning is deliberately deferred while functionality continues to develop.

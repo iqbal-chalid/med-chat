@@ -1,0 +1,41 @@
+
+{
+  "warmup_cases": [
+    {
+      "name": "New Patient Registration",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bagaimana prosedur pendaftaran sebagai pasien baru di fasilitas layanan kesehatan?"
+        }
+      ]
+    },
+    {
+      "name": "Appointment Requirements",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Dokumen atau informasi apa saja yang perlu saya siapkan sebelum membuat janji temu dengan dokter?"
+        }
+      ]
+    },
+    {
+      "name": "Appointment Rescheduling",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Jika saya sudah memiliki janji temu tetapi ingin mengubah tanggal kunjungan, bagaimana prosedurnya?"
+        }
+      ]
+    },
+    {
+      "name": "Healthcare Facility Information",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bagaimana cara mengetahui fasilitas dan layanan kesehatan yang tersedia sebelum saya melakukan pendaftaran?"
+        }
+      ]
+    }
+  ]
+}

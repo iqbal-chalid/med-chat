@@ -37,3 +37,7 @@ These documents describe intended platform contracts. They do not imply that eve
 - Treat planned/proposed/future/draft statements as design intent, not delivered functionality.
 - The [Project Overview](PROJECT_OVERVIEW.md) and [Development Roadmap](DEVELOPMENT_ROADMAP.md) are the primary sources for cross-project status.
 - Component-specific setup belongs in the relevant application guide; platform-wide design belongs in `platform/`.
+
+## Modular prompt configuration
+
+The Django backend's modular system prompt is implemented under `backends/django_chat/config/prompts/`. The nine modules are loaded by `apps.chat.prompt_builder.PromptBuilder` and assembled for final Gemma response generation. See the [Django Chat Backend Guide](backends/django_chat/README.md#modular-system-prompt-and-prompt-builder) and [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026) for the module order, runtime boundaries, and verification status.

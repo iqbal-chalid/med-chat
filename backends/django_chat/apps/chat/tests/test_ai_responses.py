@@ -315,8 +315,6 @@ def get_system_prompt_info():
         "words": word_count,
         "bytes": byte_count,
         "kilobytes": byte_count / 1024,
-        # This is only a rough estimate. Exact token counts require the
-        # tokenizer used by the loaded Gemma model.
         "estimated_tokens": math.ceil(character_count / 4),
     }
 
@@ -778,19 +776,96 @@ class GemmaResponseTests(TestCase):
     # for this class. ORM queries use the configured application database.
     databases = set()
 
+    def _load_json_cases(self, filename, key):
+        """Load a list of cases from a JSON file beside this test module."""
+        cases_file = Path(__file__).with_name(filename)
+
+        if not cases_file.is_file():
+            self.fail(f"Test data file not found: {cases_file}")
+
+        try:
+            with cases_file.open("r", encoding="utf-8") as file:
+                data = json.load(file)
+        except (OSError, json.JSONDecodeError) as error:
+            self.fail(f"Unable to read {filename}: {error}")
+
+        cases = data.get(key) if isinstance(data, dict) else None
+
+        if not isinstance(cases, list):
+            self.fail(f"Invalid {filename}: expected a list under the '{key}' key.")
+
+        return cases
+
+    def _run_warmup(self, warmup_cases):
+        """Execute each configured warm-up conversation exactly once."""
+        print("\n")
+        print("WARM-UP")
+        print("-" * 70)
+        print(f"Warm-up prompts : {len(warmup_cases)}")
+        print("Executions      : Once per prompt")
+        print("Metrics         : Excluded from benchmark")
+        print("-" * 70)
+
+        warmup_start = time.perf_counter()
+        warmup_successes = 0
+        warmup_failures = 0
+
+        for index, warmup_case in enumerate(warmup_cases, start=1):
+            name = warmup_case.get("name", f"Warm-up {index}")
+            messages = warmup_case.get("messages")
+
+            print()
+            print(grey(f"WARM-UP {index}/{len(warmup_cases)} : {name}"))
+
+            if not isinstance(messages, list) or not messages:
+                warmup_failures += 1
+                print(red("WARM-UP : FAILED - missing or invalid messages."))
+                continue
+
+            try:
+                coordinator = ConversationCoordinator(
+                    responder_factory=get_responder,
+                )
+                response = coordinator.process(messages)
+
+                if response and response.strip():
+                    warmup_successes += 1
+                    print(green("WARM-UP : COMPLETED"))
+                else:
+                    warmup_failures += 1
+                    print(yellow("WARM-UP : EMPTY RESPONSE"))
+
+            except Exception as error:
+                warmup_failures += 1
+                print(red(f"WARM-UP : ERROR - " f"{type(error).__name__}: {error}"))
+
+        warmup_duration = time.perf_counter() - warmup_start
+
+        print()
+        print("WARM-UP SUMMARY")
+        print(f"Successful prompts : {warmup_successes}")
+        print(f"Failed prompts     : {warmup_failures}")
+        print(f"Warm-up duration   : {warmup_duration:.2f} seconds")
+        print("-" * 70)
+
     def test_manual_ai_responses(self):
         evaluation_start = time.perf_counter()
 
-        # Load test cases from JSON.
-        test_cases_file = Path(__file__).with_name("ai_test_cases.json")
-
-        with test_cases_file.open("r", encoding="utf-8") as file:
-            test_cases = json.load(file)["test_cases"]
+        # Load actual evaluation cases.
+        test_cases = self._load_json_cases(
+            "ai_test_cases.json",
+            "test_cases",
+        )
 
         start_case = getattr(self, "ai_start_case", 1)
         only_case = getattr(self, "ai_only_case", None)
+        warmup_enabled = getattr(self, "ai_warmup_enabled", False)
+        repeat_count = getattr(self, "ai_repeat_count", 1)
 
         total_cases = len(test_cases)
+
+        if not test_cases:
+            self.fail("No test cases were found in ai_test_cases.json.")
 
         if only_case is not None:
             if not 1 <= only_case <= total_cases:
@@ -799,7 +874,6 @@ class GemmaResponseTests(TestCase):
                 )
 
             selected_cases = [(only_case, test_cases[only_case - 1])]
-
         else:
             if not 1 <= start_case <= total_cases:
                 self.fail(
@@ -813,167 +887,215 @@ class GemmaResponseTests(TestCase):
                 if number >= start_case
             ]
 
-        successful_cases = 0
-        failed_cases = 0
-        performance = []
+        if repeat_count < 1:
+            self.fail("--repeat must be at least 1.")
+
+        total_selected_cases = len(selected_cases)
+        total_executions = total_selected_cases * repeat_count
 
         print("\n")
         print("AI RESPONSE EVALUATION")
         print()
         print(f"Available test cases : {total_cases}")
-        print(f"Selected test cases  : {len(selected_cases)}")
+        print(f"Selected test cases  : {total_selected_cases}")
+        print(f"Repeat count         : {repeat_count}")
+        print(f"Total executions     : {total_executions}")
+        print(f"Warm-up enabled      : {'Yes' if warmup_enabled else 'No'}")
 
         print_system_prompt_info()
         print_hardware_info()
 
-        total_selected_cases = len(selected_cases)
+        # Warm-up is optional. It runs each warm-up case once and is not
+        # included in the measured benchmark duration or performance table.
+        if warmup_enabled:
+            warmup_cases = self._load_json_cases(
+                "ai_warmup_cases.json",
+                "warmup_cases",
+            )
+            self._run_warmup(warmup_cases)
 
-        for test_index, (case_number, test_case) in enumerate(
-            selected_cases,
-            start=1,
-        ):
-            print()
+        # Start benchmark timing only after warm-up has finished.
+        benchmark_start = time.perf_counter()
+
+        successful_cases = 0
+        failed_cases = 0
+        performance = []
+        execution_index = 0
+
+        for case_number, test_case in selected_cases:
             test_case_id = test_case.get("test_case_id", case_number)
+            test_case_name = test_case.get("name", f"Test case {case_number}")
+            messages = test_case.get("messages")
 
-            print(grey(f"# {test_case_id:04d} : " f"{test_case['name']} " f"{'-' * 7}"))
-            print()
+            if not isinstance(messages, list) or not messages:
+                self.fail(f"Test case {test_case_id} has missing or invalid messages.")
 
-            messages = test_case["messages"]
-
-            for message in messages:
-                content = message["content"]
-
-                if message["role"].lower() == "user":
-                    print(aqua(content))
-                else:
-                    print(content)
+            for repeat_index in range(1, repeat_count + 1):
+                execution_index += 1
 
                 print()
-
-            result_status = "FAILED"
-            inference_duration = 0.0
-            response = ""
-            responder = None
-
-            # The source remains NLU unless the coordinator actually asks
-            # the responder factory for an AI provider.
-            route_info = {
-                "source": "NLU",
-                "responder": None,
-            }
-            inference_timing = {
-                "inference_duration": 0.0,
-            }
-
-            def tracked_responder_factory():
-                route_info["source"] = "AI"
-                raw_responder = get_responder()
-                route_info["responder"] = raw_responder
-
-                return TimedResponder(
-                    responder=raw_responder,
-                    timing=inference_timing,
-                    evaluation_start_time=evaluation_start,
-                    current_test=test_index,
-                    total_tests=total_selected_cases,
+                print(
+                    grey(
+                        f"# {test_case_id:04d} : {test_case_name} "
+                        f"[RUN {repeat_index}/{repeat_count}]"
+                    )
                 )
-
-            case_start = time.perf_counter()
-
-            try:
-                coordinator = ConversationCoordinator(
-                    responder_factory=tracked_responder_factory,
-                )
-
-                response = coordinator.process(messages)
-                responder = route_info["responder"]
-                inference_duration = inference_timing["inference_duration"]
-
-                if response and response.strip():
-                    print(source_indicator(route_info["source"]))
-                    print(response)
-                    result_status = "OK"
-                else:
-                    print("The coordinator returned an empty response.")
-
-            except Exception as error:
-                responder = route_info["responder"]
-                inference_duration = inference_timing["inference_duration"]
-                print(f"{type(error).__name__}: {error}")
-
-            if response:
                 print()
 
-            validation = test_case.get("validation")
+                for message in messages:
+                    content = message["content"]
 
-            if result_status == "OK" and validation:
-                if not run_validation(validation, response):
-                    result_status = "FAILED"
+                    if message["role"].lower() == "user":
+                        print(aqua(content))
+                    else:
+                        print(content)
 
-            total_duration = time.perf_counter() - case_start
+                    print()
 
-            input_tokens, output_tokens, total_tokens = get_token_usage(responder)
-            prefill_duration, decode_duration = get_inference_timings(responder)
+                result_status = "FAILED"
+                response = ""
+                responder = None
 
-            prefill_speed = calculate_speed(input_tokens, prefill_duration)
-            decode_speed = calculate_speed(output_tokens, decode_duration)
-            total_speed = calculate_speed(total_tokens, inference_duration)
-
-            performance.append(
-                {
-                    "number": test_case_id,
-                    "name": test_case["name"],
-                    "source": route_info["source"],
-                    "total_duration": total_duration,
-                    "inference_duration": inference_duration,
-                    "input_tokens": input_tokens,
-                    "output_tokens": output_tokens,
-                    "total_tokens": total_tokens,
-                    "prefill_duration": prefill_duration,
-                    "decode_duration": decode_duration,
-                    "prefill_speed": prefill_speed,
-                    "decode_speed": decode_speed,
-                    "total_speed": total_speed,
-                    "status": result_status,
+                # A case is classified as NLU unless the coordinator actually
+                # requests an AI responder from the factory.
+                route_info = {
+                    "source": "NLU",
+                    "responder": None,
                 }
-            )
+                inference_timing = {
+                    "inference_duration": 0.0,
+                }
 
-            print_case_metrics(
-                result_status=result_status,
-                total_duration=total_duration,
-                inference_duration=inference_duration,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                total_tokens=total_tokens,
-                prefill_speed=prefill_speed,
-                decode_speed=decode_speed,
-                total_speed=total_speed,
-            )
+                def tracked_responder_factory():
+                    route_info["source"] = "AI"
+                    raw_responder = get_responder()
+                    route_info["responder"] = raw_responder
 
-            if result_status == "OK":
-                successful_cases += 1
-            else:
-                failed_cases += 1
+                    return TimedResponder(
+                        responder=raw_responder,
+                        timing=inference_timing,
+                        evaluation_start_time=benchmark_start,
+                        current_test=execution_index,
+                        total_tests=total_executions,
+                    )
 
-            with self.subTest(case=case_number):
-                self.assertEqual(
-                    result_status,
-                    "OK",
-                    f"Test case ID {test_case_id} failed.",
+                case_start = time.perf_counter()
+
+                try:
+                    coordinator = ConversationCoordinator(
+                        responder_factory=tracked_responder_factory,
+                    )
+
+                    response = coordinator.process(messages)
+                    responder = route_info["responder"]
+
+                    if response and response.strip():
+                        print(source_indicator(route_info["source"]))
+                        print(response)
+                        result_status = "OK"
+                    else:
+                        print("The coordinator returned an empty response.")
+
+                except Exception as error:
+                    responder = route_info["responder"]
+                    print(f"{type(error).__name__}: {error}")
+
+                if response:
+                    print()
+
+                validation = test_case.get("validation")
+
+                if result_status == "OK" and validation:
+                    if not run_validation(validation, response):
+                        result_status = "FAILED"
+
+                total_duration = time.perf_counter() - case_start
+                inference_duration = inference_timing["inference_duration"]
+
+                input_tokens, output_tokens, total_tokens = get_token_usage(responder)
+                prefill_duration, decode_duration = get_inference_timings(responder)
+
+                prefill_speed = calculate_speed(
+                    input_tokens,
+                    prefill_duration,
+                )
+                decode_speed = calculate_speed(
+                    output_tokens,
+                    decode_duration,
+                )
+                total_speed = calculate_speed(
+                    total_tokens,
+                    inference_duration,
                 )
 
+                performance.append(
+                    {
+                        "number": test_case_id,
+                        "name": test_case_name,
+                        "repeat": repeat_index,
+                        "source": route_info["source"],
+                        "total_duration": total_duration,
+                        "inference_duration": inference_duration,
+                        "input_tokens": input_tokens,
+                        "output_tokens": output_tokens,
+                        "total_tokens": total_tokens,
+                        "prefill_duration": prefill_duration,
+                        "decode_duration": decode_duration,
+                        "prefill_speed": prefill_speed,
+                        "decode_speed": decode_speed,
+                        "total_speed": total_speed,
+                        "status": result_status,
+                    }
+                )
+
+                print_case_metrics(
+                    result_status=result_status,
+                    total_duration=total_duration,
+                    inference_duration=inference_duration,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    total_tokens=total_tokens,
+                    prefill_speed=prefill_speed,
+                    decode_speed=decode_speed,
+                    total_speed=total_speed,
+                )
+
+                if result_status == "OK":
+                    successful_cases += 1
+                else:
+                    failed_cases += 1
+
+                with self.subTest(
+                    case=case_number,
+                    repeat=repeat_index,
+                ):
+                    self.assertEqual(
+                        result_status,
+                        "OK",
+                        f"Test case ID {test_case_id} failed "
+                        f"on repetition {repeat_index}.",
+                    )
+
+        total_benchmark_duration = time.perf_counter() - benchmark_start
         total_evaluation_duration = time.perf_counter() - evaluation_start
 
         print("\n")
         print("RESPONSE SUMMARY")
         print("-" * 70)
         print()
-        print(f"Successful cases : {successful_cases}")
-        print(f"Failed cases     : {failed_cases}")
-        print(f"Total cases      : {len(selected_cases)}")
+        print(f"Successful executions : {successful_cases}")
+        print(f"Failed executions     : {failed_cases}")
+        print(f"Selected test cases   : {total_selected_cases}")
+        print(f"Repeat count          : {repeat_count}")
+        print(f"Total executions      : {total_executions}")
         print()
         print(
-            f"Total Duration : "
+            f"Benchmark Duration : "
+            f"{total_benchmark_duration:.2f} seconds "
+            f"/ {total_benchmark_duration / 60:.2f} minutes"
+        )
+        print(
+            f"Total Duration     : "
             f"{total_evaluation_duration:.2f} seconds "
             f"/ {total_evaluation_duration / 60:.2f} minutes"
         )

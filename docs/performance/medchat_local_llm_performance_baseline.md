@@ -389,3 +389,43 @@ configuration remains the default CPU configuration.
 - [Backend Application Architecture](../ARCHITECTURE.md)
 - [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
 - [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md)
+
+## 8.2 Modular Prompt Builder evaluation (4 December 2026)
+
+After integrating the modular prompt loader into `GemmaResponder`, the developer ran the 26-test chat suite. All tests passed, and `python manage.py check` reported no issues. The application-level performance summary from that run is recorded below.
+
+### Observed results
+
+| Case | Test topic | Source | AI inference |
+|---:|---|---|---:|
+| 1 | Greeting and introduction | NLU | 0.00 s |
+| 2 | Indonesian conversation | AI | 19.68 s |
+| 3 | Health knowledge | AI | 21.80 s |
+| 4 | Conversation context | AI | 62.90 s |
+| 5 | Current-date accuracy | AI | 61.24 s |
+| 6 | English greeting | NLU | 0.00 s |
+| 7 | General-practitioner availability | AI | 64.51 s |
+| 8 | Specialist list | NLU | 0.00 s |
+| 9 | Dermatologist schedule | NLU | 0.00 s |
+| 10 | Cardiologist schedule | NLU | 0.00 s |
+| 11 | General knowledge / largest planet | AI | 65.17 s |
+
+| Measure | Result |
+|---|---:|
+| Test cases | 11 |
+| Successful cases | 11 |
+| NLU-routed cases | 5 |
+| AI-invoked cases | 6 |
+| Aggregate case duration | 295.35 s |
+| Aggregate AI inference | 295.31 s |
+| Average AI inference per AI-invoked case | 49.22 s |
+| Input tokens (AI cases) | 17,869 |
+| Output tokens (AI cases) | 442 |
+| Total tokens (AI cases) | 18,311 |
+| Aggregate application throughput | 62.01 tokens/s |
+
+The summary's `AVG AI(s)` of 26.85 seconds averages across all 11 cases, including the five NLU cases with zero AI time. For the six AI-invoked cases, the average is approximately 49.22 seconds. Aggregate throughput is total reported input-plus-output tokens divided by aggregate AI inference time; it is not LiteRT-LM decode-only speed.
+
+The 4 December run is a point-in-time application evaluation, not a controlled comparison of prompt versions or runtime configurations. The current modular builder loads all nine prompt modules for each final AI response, so modularization should not be interpreted as a token-reduction optimization. Case-level token counts vary substantially, and comparisons with earlier runs require identical test cases, conversation history, model/runtime settings, and prompt content. The current run's 17,869 input tokens should not be compared directly with earlier totals without confirming those conditions.
+
+The result demonstrates that the exercised modular integration paths completed successfully, but the 26 passing tests do not prove full semantic equivalence between the modular prompt and the original `gemma_system_prompt.md`. Content-equivalence review and controlled repeated measurements remain outstanding. Prompt tuning and selective module loading are deferred while functionality development continues.

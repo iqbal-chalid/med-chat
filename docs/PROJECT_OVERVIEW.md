@@ -157,3 +157,11 @@ These are development verification results, not production certification. Rerun 
 - [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md)
 - [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md)
 - [Platform Specifications](platform/README.md)
+
+## 12. Modular prompt assembly (4 December 2026)
+
+The Gemma responder now uses a Prompt Builder to assemble its final system instruction from nine Markdown modules in `backends/django_chat/config/prompts/`. The modules separate core identity, scope, clarification, language/style, identity rules, calendar rules, safety, rule priorities, and main principles.
+
+The runtime path is conditional: deterministic NLU responses can return directly. When final AI generation is required, Prompt Builder assembles the core prompt, then the responder adds dynamic date/time context, optional task context, and conversation history before calling Gemma. The AI intent-detection and availability-extraction prompts remain separate at this stage.
+
+This makes prompt maintenance and category-specific refinement easier. It does not yet reduce input tokens because all nine modules are loaded for every final AI response. The original monolithic prompt remains available as a reference/fallback until content equivalence is reviewed. See the [Django Chat Backend Guide](backends/django_chat/README.md#modular-system-prompt-and-prompt-builder).

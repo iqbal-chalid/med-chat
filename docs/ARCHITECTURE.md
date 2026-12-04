@@ -128,3 +128,11 @@ Django is the current backend, but the mobile client and AI contract should not 
 - [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md)
 - [Platform Architecture](platform/ARCHITECTURE.md)
 - [Development Roadmap](DEVELOPMENT_ROADMAP.md)
+
+## 9. Prompt assembly in the current Gemma responder
+
+The current Gemma response path separates intent handling from prompt assembly. Rule-based intent handling may produce a deterministic response without AI. When the responder needs a final model-generated answer, `PromptBuilder` assembles the system prompt from nine Markdown modules under `config/prompts/`, then adds dynamic date/time context, optional task context, and conversation history in that order.
+
+Prompt Builder is a composition component, not an intent detector, workflow engine, or AI provider. The current integration does not require every request to pass through it: deterministic NLU responses bypass final AI generation. Dedicated AI intent-detection and availability-extraction calls still use their own prompts.
+
+All nine modules are currently loaded for each final AI response. Category-specific module refinement is now possible, but selective loading and prompt-token optimization have not yet been implemented. The original monolithic prompt remains as a reference/fallback pending equivalence review. See [Prompt Builder integration](backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026).

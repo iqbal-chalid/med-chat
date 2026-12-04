@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.chat.ai_intent_detector import AIIntentDetector
 from apps.chat.intent_detector import RuleBasedIntentDetector
+from apps.chat.prompt_builder import PromptBuilder
 from apps.healthcare.services import get_available_doctors
 
 
@@ -141,6 +142,10 @@ class GemmaResponder(BaseResponder):
 
     def __init__(self):
         self.last_usage = None
+
+        # Load the modular system prompt from config/prompts/.
+        self.prompt_builder = PromptBuilder()
+
         self.intent_detector = RuleBasedIntentDetector()
         self.ai_intent_detector = AIIntentDetector(
             request_completion=self._request_completion,
@@ -395,21 +400,11 @@ is missing, still return find_available_doctors with null values.
             "- Use the user's language."
         )
 
-        response_messages = [
-            {
-                "role": "system",
-                "content": settings.GEMMA_SYSTEM_PROMPT,
-            },
-            {
-                "role": "system",
-                "content": build_datetime_context(),
-            },
-            {
-                "role": "system",
-                "content": result_context,
-            },
-            *messages,
-        ]
+        response_messages = self.prompt_builder.build_messages(
+            conversation_messages=messages,
+            dynamic_context=build_datetime_context(),
+            task_context=result_context,
+        )
 
         return self._request_completion(response_messages)
 
@@ -481,17 +476,10 @@ is missing, still return find_available_doctors with null values.
 
         # Unknown, ambiguous, or low-confidence intents retain the existing
         # general Gemma response behavior.
-        request_messages = [
-            {
-                "role": "system",
-                "content": settings.GEMMA_SYSTEM_PROMPT,
-            },
-            {
-                "role": "system",
-                "content": build_datetime_context(),
-            },
-            *messages,
-        ]
+        request_messages = self.prompt_builder.build_messages(
+            conversation_messages=messages,
+            dynamic_context=build_datetime_context(),
+        )
 
         return self._request_completion(request_messages)
 

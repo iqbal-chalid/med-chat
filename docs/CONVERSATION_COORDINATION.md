@@ -161,3 +161,56 @@ The latest source-labelled run shows useful remaining work:
 - [Project Overview](../../PROJECT_OVERVIEW.md)
 - [Development Roadmap](../../DEVELOPMENT_ROADMAP.md)
 - [Performance Baseline](../../performance/medchat_local_llm_performance_baseline.md)
+
+## 10. Modular prompt assembly (4 December 2026)
+
+The current `GemmaResponder` now uses `apps.chat.prompt_builder.PromptBuilder` to assemble the system instructions used for its final response-generation request. Prompt Builder is downstream of intent routing: deterministic NLU responses can still return without invoking the builder or Gemma. When AI generation is required, the responder builds the final message list and sends it to the configured provider.
+
+```text
+Latest user message + conversation history
+                 |
+                 v
+       RuleBasedIntentDetector
+          |             |
+     recognized      not handled
+          |             |
+ deterministic       AI intent / existing
+ response or         availability handling
+ domain workflow          |
+                          v
+                    PromptBuilder
+                          |
+                          v
+                    Gemma provider
+                          |
+                          v
+                    Assistant response
+```
+
+The flow is conditional rather than a mandatory linear pipeline for every message. The builder is used for the final normal AI response and for the final response based on verified doctor-availability data. The separate AI intent-detection and availability-parameter extraction prompts remain dedicated requests and are not yet assembled through Prompt Builder.
+
+### Prompt module layout and order
+
+Prompt modules are stored under `backends/django_chat/config/prompts/` and loaded in this fixed order:
+
+| Order | File | Responsibility |
+|---:|---|---|
+| 1 | `core.md` | MedChat identity and fundamental role |
+| 2 | `scope.md` | Healthcare-administration scope and out-of-scope handling |
+| 3 | `clarification.md` | Clarification behavior |
+| 4 | `language_style.md` | Indonesian language and communication style |
+| 5 | `identity.md` | Introduction and identity rules |
+| 6 | `calendar.md` | Date and calendar interpretation |
+| 7 | `safety.md` | Healthcare safety boundaries |
+| 8 | `priorities.md` | Rule priority |
+| 9 | `principles.md` | Main operating principles |
+
+`PromptBuilder()` loads these files from the default Django project path, validates that the directory and every required non-empty module exist, and joins their contents into one core system instruction. `build_messages()` then preserves the established message order: assembled core prompt, optional dynamic date/time context, optional task context (for example, verified availability data), and conversation history.
+
+The builder retains a legacy `core_prompt` constructor option for compatibility. The active `GemmaResponder` initialization now uses `PromptBuilder()` so the modular directory is the runtime source. The original `config/gemma_system_prompt.md` is retained as a reference/fallback and should not be deleted until the modular prompt has been reviewed and verified against it.
+
+The module split improves maintainability and makes category-specific refinement possible. It does not, by itself, reduce the number of tokens: all nine modules are currently included in the assembled core prompt for every final AI response. Selective task-specific prompt composition is a later optimization, not part of this integration.
+
+### Verification snapshot
+
+On 4 December 2026, the modular integration was exercised through the AI response test suite. All 26 tests passed and `python manage.py check` reported no issues. This confirms the exercised application paths remain functional; it does not establish complete semantic equivalence with the original monolithic prompt or prove that every instruction is preserved. Those checks remain follow-up work.

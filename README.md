@@ -1,6 +1,6 @@
 # MedChat
 
-MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes local Demo chat, authenticated Account chat, Django REST APIs, a deterministic NLU-first conversation coordinator with AI fallback, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
+MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes local Demo chat, authenticated Account chat, Django REST APIs, deterministic NLU handling with AI fallback, modular prompt assembly for Gemma, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
 
 This repository-level README is the main entry point. It describes the repository and points to the implementation guides and architecture specifications.
 
@@ -78,3 +78,7 @@ See the component-specific guides for environment configuration, API URLs, migra
 - [Project Overview](docs/PROJECT_OVERVIEW.md) and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) are the primary cross-project status documents.
 - Clearly distinguish implemented behavior from proposed, deferred, or draft architecture.
 - Test results are point-in-time records; rerun the documented commands against the current checkout before release.
+
+## Modular prompt configuration
+
+The Django Gemma responder now assembles its final system prompt from nine Markdown modules using `apps.chat.prompt_builder.PromptBuilder`. See [Conversation Coordination and NLU](docs/backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026) for the runtime flow and verification notes.

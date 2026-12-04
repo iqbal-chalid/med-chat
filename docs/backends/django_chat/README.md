@@ -191,7 +191,7 @@ The backend selects a responder using `AI_PROVIDER`:
 | `AI_PROVIDER=gemma` | Uses `GemmaResponder` and the LiteRT-LM OpenAI-compatible endpoint. This is the default in the current Django settings. |
 | `AI_PROVIDER=simple` | Uses `SimpleResponder`, which returns a fixed development/test response. |
 
-Gemma settings are read from `GEMMA_API_URL`, `GEMMA_MODEL`, `GEMMA_TIMEOUT`, and `GEMMA_SYSTEM_PROMPT`. Defaults are defined in `config/settings.py`. The responder interface returns assistant text. `ConversationCoordinator` runs `NLUEngine` before creating a responder. Supported deterministic requests are handled without AI; unrecognized requests fall back through the configured responder factory. Doctor-availability requests recognized by the current rules use extracted entities and the Django availability service. General structured AI output, action selection, and workflow coordination remain future work.
+Gemma connection settings are read from `GEMMA_API_URL`, `GEMMA_MODEL`, and `GEMMA_TIMEOUT`. The legacy `GEMMA_SYSTEM_PROMPT` setting remains available for compatibility/reference, but the active `GemmaResponder` now initializes `PromptBuilder()` to load the modular prompt files. Defaults are defined in `config/settings.py`. The responder interface returns assistant text. `ConversationCoordinator` runs `NLUEngine` before creating a responder. Supported deterministic requests are handled without AI; unrecognized requests fall back through the configured responder factory. Doctor-availability requests recognized by the current rules use extracted entities and the Django availability service. General structured AI output, action selection, and workflow coordination remain future work.
 
 ## AI Response Evaluation
 
@@ -372,3 +372,29 @@ python manage.py test
 - Full Django suite: 35 passed.
 
 Rerun these commands against the exact checkout before submission. The project remains development-only (`DEBUG=True`, SQLite, permissive local CORS) and must not be used with real patient data or exposed publicly without production hardening.
+
+## Modular system prompt and Prompt Builder
+
+The active `GemmaResponder` initializes `PromptBuilder()` without passing `GEMMA_SYSTEM_PROMPT`. The builder loads nine required Markdown modules from `config/prompts/`, in a fixed order, and assembles them into one core system instruction. Missing directories, missing files, and empty modules raise explicit errors during initialization rather than silently producing an incomplete prompt.
+
+The modules are:
+
+1. `core.md`
+2. `scope.md`
+3. `clarification.md`
+4. `language_style.md`
+5. `identity.md`
+6. `calendar.md`
+7. `safety.md`
+8. `priorities.md`
+9. `principles.md`
+
+For final response generation, `build_messages()` places the assembled core prompt first, followed by optional dynamic date/time context, optional task context (such as verified healthcare availability results), and then the conversation history. The existing legacy `core_prompt` option remains supported by the builder, but the active responder now uses modular loading.
+
+Prompt Builder is not a replacement for NLU or the responder. It is the prompt-assembly component used when the AI response path is selected. Deterministic NLU responses can bypass it. The separate AI intent-detection and availability-parameter extraction requests still use their dedicated prompts and are not yet routed through the builder.
+
+All nine modules are currently included for each final AI response. This is a maintainability and prompt-organization improvement, not yet selective prompt loading or token reduction. The original `config/gemma_system_prompt.md` remains in the repository as a reference/fallback pending a content-equivalence review.
+
+### 4 December 2026 verification
+
+After connecting the modular prompt to `GemmaResponder`, the developer ran the chat test suite: 26 tests passed. `python manage.py check` reported no issues. The test results verify the exercised test cases and Django configuration; they do not prove that every original prompt instruction is semantically preserved. See the [Conversation Coordination and NLU guide](CONVERSATION_COORDINATION.md) for the runtime flow and the [Local LLM Performance Baseline](../../performance/medchat_local_llm_performance_baseline.md) for the latest measurements.
