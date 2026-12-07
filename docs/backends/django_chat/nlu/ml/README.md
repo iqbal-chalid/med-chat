@@ -1,0 +1,46 @@
+# MedChat NLU: ML Intent Classification
+
+This documentation describes the machine-learning intent-classification training workflow used during MedChat NLU development.
+
+It covers the current five-intent classifier, its CSV datasets, the training/evaluation script, and the agreed method for improving coverage by turning failed evaluation cases into training examples while replacing them with new unseen evaluation cases.
+
+> **Scope:** These documents describe the standalone ML intent-classification training work. They do not claim that the new five-intent classifier has already been integrated into the Django `NLUEngine` or `ConversationCoordinator`. Runtime integration is a separate step.
+
+## Documents
+
+- [Intent Model](INTENT_MODEL.md) — the five intent labels, their meaning, and intended handling.
+- [Training and Evaluation](TRAINING_AND_EVALUATION.md) — setup, files, model configuration, execution, and reported metrics.
+- [Dataset Maintenance](DATASET_MAINTENANCE.md) — CSV format, labeling guidance, examples, and data quality rules.
+- [Continuous Improvement Workflow](CONTINUOUS_IMPROVEMENT.md) — the failure-driven process for expanding coverage without evaluation leakage.
+
+## Current baseline
+
+The latest recorded local run uses:
+
+| Item | Current value |
+|---|---:|
+| Training examples | 293 |
+| Evaluation examples | 50 |
+| Intent classes | 5 |
+| Evaluation distribution | 10 examples per intent |
+| Correct evaluation predictions | 50 / 50 |
+| Recorded accuracy | 100.00% |
+| Model | TF-IDF + Logistic Regression |
+
+This is a successful result on the current fixed 50-example evaluation set. It is not a guarantee of 100% accuracy on unseen real-world messages. Continue adding new, independently written evaluation cases.
+
+## Current ML workspace
+
+The training script expects this layout relative to its own directory:
+
+```text
+apps/chat/nlu/ml/
+├── train.py
+├── dataset/
+│   ├── intents.csv
+│   └── evaluation.csv
+└── models/
+    └── intent_classifier.joblib
+```
+
+The script creates `models/` when saving the trained model. Keep the CSV files in the expected `dataset/` directory and preserve the filenames unless the script is intentionally changed.

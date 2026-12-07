@@ -1,0 +1,168 @@
+from unittest import TestCase
+from unittest.mock import Mock
+
+from apps.chat.nlu.engine import NLUEngine
+from apps.chat.nlu.models import Intent, NLUResult
+
+
+class NLUEngineTests(TestCase):
+    def setUp(self):
+        self.intent_detector = Mock()
+        self.entity_extractor = Mock()
+        self.ml_predictor = Mock()
+
+        # Entity extraction must return a dictionary by default.
+        self.entity_extractor.extract.return_value = {}
+
+        self.engine = NLUEngine(
+            intent_detector=self.intent_detector,
+            entity_extractor=self.entity_extractor,
+            ml_predictor=self.ml_predictor,
+        )
+
+        self.unknown_result = NLUResult(
+            intent=Intent.UNKNOWN,
+            confidence=0.0,
+            requires_ai=True,
+        )
+
+        self.intent_detector.detect.return_value = self.unknown_result
+
+    def test_rule_based_detection_bypasses_ml(self):
+        self.intent_detector.detect.return_value = NLUResult(
+            intent=Intent.GREETING,
+            confidence=1.0,
+            requires_ai=False,
+        )
+
+        result = self.engine.process("Halo")
+
+        self.assertEqual(result.intent, Intent.GREETING)
+        self.assertEqual(result.confidence, 1.0)
+        self.assertFalse(result.requires_ai)
+
+        self.ml_predictor.assert_not_called()
+        self.entity_extractor.extract.assert_not_called()
+
+    def test_unknown_rule_result_invokes_ml_classifier(self):
+        self.ml_predictor.return_value = {
+            "intent": "OUT_OF_SCOPE_MEDICAL",
+            "confidence": 0.85,
+            "probabilities": {
+                "GREETING": 0.05,
+                "DATE_TIME": 0.03,
+                "FIND_AVAILABLE_DOCTORS": 0.07,
+                "OUT_OF_SCOPE_MEDICAL": 0.85,
+            },
+        }
+
+        result = self.engine.process("What causes a headache?")
+
+        self.ml_predictor.assert_called_once_with("What causes a headache?")
+
+        self.assertEqual(
+            result.intent,
+            Intent.OUT_OF_SCOPE_MEDICAL,
+        )
+        self.assertEqual(result.confidence, 0.85)
+        self.assertTrue(result.requires_ai)
+
+    def test_ml_can_classify_greeting(self):
+        self.ml_predictor.return_value = {
+            "intent": "GREETING",
+            "confidence": 0.80,
+            "probabilities": {},
+        }
+
+        result = self.engine.process("Good afternoon MedChat")
+
+        self.assertEqual(result.intent, Intent.GREETING)
+        self.assertEqual(result.confidence, 0.80)
+        self.assertFalse(result.requires_ai)
+
+    def test_ml_can_classify_date_time(self):
+        self.ml_predictor.return_value = {
+            "intent": "DATE_TIME",
+            "confidence": 0.80,
+            "probabilities": {},
+        }
+
+        result = self.engine.process("Tell me the current date")
+
+        self.assertEqual(result.intent, Intent.DATE_TIME)
+        self.assertEqual(result.confidence, 0.80)
+        self.assertFalse(result.requires_ai)
+
+        self.entity_extractor.extract.assert_called_once_with(
+            "Tell me the current date"
+        )
+
+    def test_ml_can_classify_doctor_availability_and_extract_entities(self):
+        expected_entities = {
+            "specialty": "Pediatrics",
+            "date": None,
+            "facility_id": None,
+        }
+
+        self.ml_predictor.return_value = {
+            "intent": "FIND_AVAILABLE_DOCTORS",
+            "confidence": 0.90,
+            "probabilities": {},
+        }
+
+        self.entity_extractor.extract.return_value = expected_entities
+
+        result = self.engine.process("Please find a pediatrician")
+
+        self.assertEqual(
+            result.intent,
+            Intent.FIND_AVAILABLE_DOCTORS,
+        )
+        self.assertEqual(result.confidence, 0.90)
+        self.assertFalse(result.requires_ai)
+        self.assertEqual(result.entities, expected_entities)
+
+        self.entity_extractor.extract.assert_called_once_with(
+            "Please find a pediatrician"
+        )
+
+    def test_low_confidence_prediction_returns_unknown(self):
+        self.ml_predictor.return_value = {
+            "intent": "GREETING",
+            "confidence": 0.25,
+            "probabilities": {},
+        }
+
+        result = self.engine.process("An unfamiliar message")
+
+        self.assertEqual(result.intent, Intent.UNKNOWN)
+        self.assertEqual(result.confidence, 0.25)
+        self.assertTrue(result.requires_ai)
+
+        self.entity_extractor.extract.assert_not_called()
+
+    def test_ml_classifier_error_falls_back_to_ai(self):
+        self.ml_predictor.side_effect = RuntimeError("Model loading failed")
+
+        with self.assertLogs(
+            "apps.chat.nlu.engine",
+            level="ERROR",
+        ):
+            result = self.engine.process("An unfamiliar message")
+
+        self.assertEqual(result.intent, Intent.UNKNOWN)
+        self.assertEqual(result.confidence, 0.0)
+        self.assertTrue(result.requires_ai)
+
+    def test_empty_message_does_not_invoke_detectors(self):
+        for message in ("", "   ", None):
+            with self.subTest(message=message):
+                result = self.engine.process(message)
+
+                self.assertEqual(result.intent, Intent.UNKNOWN)
+                self.assertEqual(result.confidence, 0.0)
+                self.assertTrue(result.requires_ai)
+
+        self.intent_detector.detect.assert_not_called()
+        self.ml_predictor.assert_not_called()
+        self.entity_extractor.extract.assert_not_called()

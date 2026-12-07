@@ -1,0 +1,294 @@
+text,intent
+Halo,GREETING
+"Assalamualaikum, MedChat.",GREETING
+"Selamat pagi, apakah kamu ada?",GREETING
+"Halo, saya kembali lagi.",GREETING
+"Hai, boleh ngobrol sebentar?",GREETING
+"Selamat sore, MedChat.",GREETING
+"Permisi, halo.",GREETING
+Apa kabar?,GREETING
+"Hello MedChat, are you there?",GREETING
+"Hi, nice to meet you.",GREETING
+"Good morning, how are you?",GREETING
+"Hey, I am back.",GREETING
+Hello there.,GREETING
+Hi assistant.,GREETING
+"Good evening, MedChat.",GREETING
+"Hey, can we chat?",GREETING
+"Greetings, MedChat.",GREETING
+"Hello, I need some help.",GREETING
+"Hai, selamat datang.",GREETING
+"Halo MedChat, apa kabar hari ini?",GREETING
+Hai asisten.,GREETING
+Hey MedChat,GREETING
+Good day,GREETING
+Hai MedChat,GREETING
+Selamat pagi,GREETING
+Selamat siang,GREETING
+Selamat sore,GREETING
+Selamat malam,GREETING
+"Hai, saya mau bertanya",GREETING
+Pagi MedChat,GREETING
+"Assalamualaikum, halo",GREETING
+"Halo, apa kabar?",GREETING
+"Hi, I have a question",GREETING
+Hi MedChat,GREETING
+Good morning,GREETING
+Good afternoon,GREETING
+Good evening,GREETING
+Hey there,GREETING
+"Hello, how are you?",GREETING
+Hello,GREETING
+Boleh tahu sekarang hari apa?,DATE_TIME
+Apa tanggal untuk hari ini?,DATE_TIME
+Sekarang sudah jam berapa?,DATE_TIME
+Sekarang pukul berapa tepatnya?,DATE_TIME
+Berapa waktu sekarang di Jakarta?,DATE_TIME
+Hari ini jatuh pada hari apa?,DATE_TIME
+Jam berapa saat ini?,DATE_TIME
+Tolong sebutkan tanggal hari ini.,DATE_TIME
+Could you tell me what time it is right now?,DATE_TIME
+Tell me what day it is.,DATE_TIME
+Which weekday is today?,DATE_TIME
+Can you give me the current date and time?,DATE_TIME
+What time is it in Jakarta right now?,DATE_TIME
+Please tell me today's weekday.,DATE_TIME
+I need to know the current time.,DATE_TIME
+Can you check today's date for me?,DATE_TIME
+What is the time right now?,DATE_TIME
+Bisa kasih tahu hari dan tanggal hari ini?,DATE_TIME
+What is the date at the moment?,DATE_TIME
+Tanggal berapa sekarang?,DATE_TIME
+Boleh tahu waktu saat ini?,DATE_TIME
+I want to know the date today,DATE_TIME
+"Tell me the current time, please",DATE_TIME
+Sekarang tanggal berapa?,DATE_TIME
+Hari ini hari apa?,DATE_TIME
+Sekarang jam berapa?,DATE_TIME
+Tolong beri tahu tanggal hari ini,DATE_TIME
+Bisa cek waktu sekarang?,DATE_TIME
+Sekarang hari apa di kalender?,DATE_TIME
+Jam saat ini menunjukkan pukul berapa?,DATE_TIME
+Saya ingin tahu tanggal sekarang,DATE_TIME
+Tanggal hari ini berapa ya?,DATE_TIME
+What is the date today?,DATE_TIME
+Could you tell me the time?,DATE_TIME
+What is the current date?,DATE_TIME
+Please check the current time,DATE_TIME
+Which day is it today?,DATE_TIME
+What time is it now?,DATE_TIME
+What day is it today?,DATE_TIME
+Can you tell me today's date?,DATE_TIME
+Jam berapa dokter jantung mulai menerima pasien?,FIND_AVAILABLE_DOCTORS
+Tolong tampilkan jadwal praktik dokter kulit.,FIND_AVAILABLE_DOCTORS
+Ada dokter mata yang bisa ditemui besok?,FIND_AVAILABLE_DOCTORS
+Saya ingin tahu dokter gigi yang sedang praktik.,FIND_AVAILABLE_DOCTORS
+Kapan dokter kandungan menerima pasien?,FIND_AVAILABLE_DOCTORS
+Apakah ada jadwal konsultasi dengan dokter saraf?,FIND_AVAILABLE_DOCTORS
+Dokter umum mana yang bertugas hari ini?,FIND_AVAILABLE_DOCTORS
+Bisa carikan dokter yang praktik hari Senin?,FIND_AVAILABLE_DOCTORS
+Can I see the available doctors today?,FIND_AVAILABLE_DOCTORS
+Does the clinic have a general practitioner on duty today?,FIND_AVAILABLE_DOCTORS
+Is there a pediatrician on duty this afternoon?,FIND_AVAILABLE_DOCTORS
+I need to find an available eye doctor.,FIND_AVAILABLE_DOCTORS
+Which dentist is available tomorrow?,FIND_AVAILABLE_DOCTORS
+What are the consultation hours for the dermatologist?,FIND_AVAILABLE_DOCTORS
+Can you find a gynecologist with an open schedule?,FIND_AVAILABLE_DOCTORS
+Show me doctors who are seeing patients this week.,FIND_AVAILABLE_DOCTORS
+When is the neurologist available for an appointment?,FIND_AVAILABLE_DOCTORS
+Dokter anak tersedia hari ini tidak?,FIND_AVAILABLE_DOCTORS
+Please show the schedule for the cardiologist.,FIND_AVAILABLE_DOCTORS
+Saya mau mencari dokter spesialis jantung.,FIND_AVAILABLE_DOCTORS
+List the doctors working today,FIND_AVAILABLE_DOCTORS
+Are there any gynecologists available this week?,FIND_AVAILABLE_DOCTORS
+Apakah ada dokter anak yang tersedia?,FIND_AVAILABLE_DOCTORS
+Dokter kulit yang praktik hari ini siapa?,FIND_AVAILABLE_DOCTORS
+Tolong carikan dokter umum,FIND_AVAILABLE_DOCTORS
+Saya ingin melihat jadwal dokter gigi,FIND_AVAILABLE_DOCTORS
+Ada dokter saraf yang bertugas besok?,FIND_AVAILABLE_DOCTORS
+Dokter spesialis apa saja yang tersedia?,FIND_AVAILABLE_DOCTORS
+Kapan jadwal praktik dokter mata?,FIND_AVAILABLE_DOCTORS
+Apakah tersedia dokter kandungan minggu ini?,FIND_AVAILABLE_DOCTORS
+Cari dokter jantung,FIND_AVAILABLE_DOCTORS
+Find a cardiologist,FIND_AVAILABLE_DOCTORS
+Are any pediatricians available?,FIND_AVAILABLE_DOCTORS
+Which dermatologists are working today?,FIND_AVAILABLE_DOCTORS
+Please find a general practitioner,FIND_AVAILABLE_DOCTORS
+Show me the dentist's schedule,FIND_AVAILABLE_DOCTORS
+Is a neurologist on duty tomorrow?,FIND_AVAILABLE_DOCTORS
+What medical specialists are available?,FIND_AVAILABLE_DOCTORS
+When does the ophthalmologist practice?,FIND_AVAILABLE_DOCTORS
+Tampilkan dokter yang praktik hari ini,FIND_AVAILABLE_DOCTORS
+What can cause someone to have migraines?,AI_REQUIRED
+How does the immune system fight infections?,AI_REQUIRED
+How does influenza spread from person to person?,AI_REQUIRED
+Why can high blood pressure be harmful to the body?,AI_REQUIRED
+What are common side effects of antibiotics?,AI_REQUIRED
+What are the signs and symptoms of anemia?,AI_REQUIRED
+What is the difference between a viral infection and a bacterial infection?,AI_REQUIRED
+How does asthma affect the airways?,AI_REQUIRED
+Why can a person become dehydrated during a fever?,AI_REQUIRED
+How can high cholesterol affect heart health?,AI_REQUIRED
+What are common causes of stomach ulcers?,AI_REQUIRED
+What are the risks of using antibiotics incorrectly?,AI_REQUIRED
+What is the difference between influenza and the common cold?,AI_REQUIRED
+How do pain relief medicines work?,AI_REQUIRED
+What do systolic and diastolic blood pressure mean?,AI_REQUIRED
+What are the risk factors for kidney disease?,AI_REQUIRED
+What are the early symptoms of heart disease?,AI_REQUIRED
+How do vaccines help prevent diseases?,AI_REQUIRED
+What causes diabetes?,AI_REQUIRED
+Why do people with diabetes need to monitor blood sugar?,AI_REQUIRED
+Apa yang dimaksud dengan tekanan darah sistolik dan diastolik?,AI_REQUIRED
+Apa saja faktor risiko penyakit ginjal?,AI_REQUIRED
+Apa saja gejala awal penyakit jantung?,AI_REQUIRED
+Bagaimana virus influenza menular dari satu orang ke orang lain?,AI_REQUIRED
+Apa efek samping yang umum dari obat antibiotik?,AI_REQUIRED
+Mengapa tekanan darah tinggi dapat membahayakan tubuh?,AI_REQUIRED
+Apa perbedaan antara infeksi virus dan infeksi bakteri?,AI_REQUIRED
+Bagaimana sistem kekebalan tubuh melawan infeksi?,AI_REQUIRED
+Apa yang menyebabkan seseorang mengalami migrain?,AI_REQUIRED
+Apa saja tanda dan gejala anemia?,AI_REQUIRED
+Apa penyebab penyakit diabetes?,AI_REQUIRED
+Bagaimana penyakit asma memengaruhi saluran pernapasan?,AI_REQUIRED
+Mengapa penderita diabetes perlu mengontrol kadar gula darah?,AI_REQUIRED
+Apa fungsi vaksin dalam mencegah penyakit?,AI_REQUIRED
+Bagaimana kolesterol tinggi memengaruhi kesehatan jantung?,AI_REQUIRED
+Apa penyebab umum sakit maag?,AI_REQUIRED
+Apa risiko penggunaan antibiotik yang tidak tepat?,AI_REQUIRED
+Mengapa seseorang bisa mengalami dehidrasi saat demam?,AI_REQUIRED
+Apa perbedaan gejala flu dan pilek biasa?,AI_REQUIRED
+Bagaimana cara kerja obat pereda nyeri?,AI_REQUIRED
+Write a short poem about friendship.,OUT_OF_CONTEXT
+Can you recommend a good comedy movie?,OUT_OF_CONTEXT
+How do I bake a chocolate cake?,OUT_OF_CONTEXT
+Who is the current president of the United States?,OUT_OF_CONTEXT
+What is the capital city of Japan?,OUT_OF_CONTEXT
+Tell me about the history of the Roman Empire.,OUT_OF_CONTEXT
+Why does the sky look blue?,OUT_OF_CONTEXT
+What does the philosophy of minimalism mean?,OUT_OF_CONTEXT
+When is the next music concert in Jakarta?,OUT_OF_CONTEXT
+Write a Python program to sort a list of numbers.,OUT_OF_CONTEXT
+What is the stock price of a technology company today?,OUT_OF_CONTEXT
+Give me some tips for learning English.,OUT_OF_CONTEXT
+Explain the basic rules of chess.,OUT_OF_CONTEXT
+How do I take care of an orchid plant?,OUT_OF_CONTEXT
+Plan a three-day vacation in Bali.,OUT_OF_CONTEXT
+What is the difference between a planet and a star?,OUT_OF_CONTEXT
+Who won the football match last night?,OUT_OF_CONTEXT
+How can I fix a laptop that will not turn on?,OUT_OF_CONTEXT
+Tolong hitung luas segitiga dengan alas 10 cm dan tinggi 5 cm.,OUT_OF_CONTEXT
+Bagaimana cara memperbaiki laptop yang tidak bisa menyala?,OUT_OF_CONTEXT
+Berikan tips belajar bahasa Inggris.,OUT_OF_CONTEXT
+How do I change a car tire?,OUT_OF_CONTEXT
+Berapa hasil pertandingan sepak bola tadi malam?,OUT_OF_CONTEXT
+Siapa presiden Amerika Serikat saat ini?,OUT_OF_CONTEXT
+Ceritakan sejarah Kerajaan Majapahit.,OUT_OF_CONTEXT
+Apa ibu kota negara Jepang?,OUT_OF_CONTEXT
+Mengapa langit terlihat biru?,OUT_OF_CONTEXT
+Bagaimana cara membuat kue cokelat?,OUT_OF_CONTEXT
+Rekomendasikan film komedi yang bagus.,OUT_OF_CONTEXT
+Tolong buatkan puisi tentang persahabatan.,OUT_OF_CONTEXT
+Apa arti filosofi hidup sederhana?,OUT_OF_CONTEXT
+Tolong buatkan program Python untuk mengurutkan angka.,OUT_OF_CONTEXT
+Berapa harga saham perusahaan teknologi hari ini?,OUT_OF_CONTEXT
+Kapan konser musik berikutnya di Jakarta?,OUT_OF_CONTEXT
+Jelaskan aturan permainan catur.,OUT_OF_CONTEXT
+Bagaimana cara merawat tanaman anggrek?,OUT_OF_CONTEXT
+Buatkan rencana perjalanan wisata ke Bali.,OUT_OF_CONTEXT
+Apa perbedaan planet dan bintang?,OUT_OF_CONTEXT
+Bagaimana cara mengganti ban mobil?,OUT_OF_CONTEXT
+Calculate the area of a triangle with a base of 10 cm and a height of 5 cm.,OUT_OF_CONTEXT
+Bagaimana cara membuat nasi goreng yang enak?,OUT_OF_CONTEXT
+"Laptop saya cepat panas, apa yang harus saya lakukan?",OUT_OF_CONTEXT
+Apa penyebab suara berdecit pada rem sepeda?,OUT_OF_CONTEXT
+Mengapa bentuk bulan terlihat berubah setiap malam?,OUT_OF_CONTEXT
+Sebutkan tiga tempat wisata populer di Kyoto.,OUT_OF_CONTEXT
+Bagaimana cara memangkas tanaman mawar?,OUT_OF_CONTEXT
+Jelaskan perbedaan saham dan obligasi.,OUT_OF_CONTEXT
+Buatkan ide permainan untuk acara keluarga.,OUT_OF_CONTEXT
+Apa fungsi decorator dalam Python?,OUT_OF_CONTEXT
+Jelaskan aturan offside dalam sepak bola.,OUT_OF_CONTEXT
+How do I make a good fried rice?,OUT_OF_CONTEXT
+Why does my laptop get so hot?,OUT_OF_CONTEXT
+How can I repair a squeaky bicycle brake?,OUT_OF_CONTEXT
+Why does the Moon appear to change shape?,OUT_OF_CONTEXT
+Name three popular attractions in Kyoto.,OUT_OF_CONTEXT
+How should I prune a rose bush?,OUT_OF_CONTEXT
+Can you explain the difference between stocks and bonds?,OUT_OF_CONTEXT
+Suggest some games for a family gathering.,OUT_OF_CONTEXT
+What does a Python decorator do?,OUT_OF_CONTEXT
+Can you explain the offside rule in soccer?,OUT_OF_CONTEXT
+Mengapa kadar gula darah bisa meningkat?,AI_REQUIRED
+Apa fungsi ginjal dalam tubuh manusia?,AI_REQUIRED
+Bagaimana vaksin membantu melindungi tubuh dari penyakit?,AI_REQUIRED
+Apa perbedaan infeksi virus dan infeksi bakteri?,AI_REQUIRED
+Mengapa seseorang bisa mengalami migrain?,AI_REQUIRED
+Bagaimana cara kerja obat antihistamin?,AI_REQUIRED
+Apa saja tanda umum dehidrasi?,AI_REQUIRED
+Mengapa kolesterol tinggi dapat meningkatkan risiko penyakit jantung?,AI_REQUIRED
+Apa yang terjadi pada tubuh saat seseorang mengalami asma?,AI_REQUIRED
+Apa perbedaan efek samping dan alergi obat?,AI_REQUIRED
+Why can blood sugar levels become elevated?,AI_REQUIRED
+What do the kidneys do in the human body?,AI_REQUIRED
+How do vaccines help protect people from disease?,AI_REQUIRED
+What is the difference between a viral and bacterial infection?,AI_REQUIRED
+Why might someone experience a migraine?,AI_REQUIRED
+How do antihistamine medicines work?,AI_REQUIRED
+What are common signs of dehydration?,AI_REQUIRED
+Why can high cholesterol increase the risk of heart disease?,AI_REQUIRED
+What happens in the body during an asthma attack?,AI_REQUIRED
+What is the difference between a medication side effect and an allergic reaction?,AI_REQUIRED
+Siapa yang menjabat sebagai perdana menteri Inggris sekarang?,OUT_OF_CONTEXT
+Berapa nilai tukar rupiah terhadap dolar hari ini?,OUT_OF_CONTEXT
+Jelaskan mengapa terjadi gerhana matahari.,OUT_OF_CONTEXT
+Apa perbedaan antara massa dan berat dalam fisika?,OUT_OF_CONTEXT
+Bagaimana cara membuat sup ayam sederhana?,OUT_OF_CONTEXT
+Apa bahan utama untuk membuat roti sourdough?,OUT_OF_CONTEXT
+Mengapa pesawat dapat terbang di udara?,OUT_OF_CONTEXT
+Bagaimana cara menghapus cache pada browser?,OUT_OF_CONTEXT
+Siapa yang memenangkan penghargaan film tahun ini?,OUT_OF_CONTEXT
+Apa saja destinasi wisata terkenal di Yogyakarta?,OUT_OF_CONTEXT
+Who is the current prime minister of the United Kingdom?,OUT_OF_CONTEXT
+What is the rupiah to US dollar exchange rate today?,OUT_OF_CONTEXT
+Why do solar eclipses happen?,OUT_OF_CONTEXT
+What is the difference between mass and weight in physics?,OUT_OF_CONTEXT
+How can I prepare a simple chicken soup?,OUT_OF_CONTEXT
+What ingredients are used to make sourdough bread?,OUT_OF_CONTEXT
+How does an airplane stay in the air?,OUT_OF_CONTEXT
+How do I clear the cache in my web browser?,OUT_OF_CONTEXT
+Which film won the major award this year?,OUT_OF_CONTEXT
+What are some popular tourist attractions in Yogyakarta?,OUT_OF_CONTEXT
+Can you explain why insulin is important for people with diabetes?,AI_REQUIRED
+Apa fungsi hormon tiroid bagi metabolisme tubuh?,AI_REQUIRED
+Why can an untreated bacterial infection become serious?,AI_REQUIRED
+Apa hubungan antara osteoporosis dan kepadatan tulang?,AI_REQUIRED
+How do antihistamines help relieve allergy symptoms?,AI_REQUIRED
+Jelaskan bagaimana tubuh mengatur kadar gula dalam darah.,AI_REQUIRED
+What is the difference between a migraine and a tension headache?,AI_REQUIRED
+Mengapa penggunaan antibiotik yang tidak tepat dapat menimbulkan resistansi?,AI_REQUIRED
+How does the liver process substances in the body?,AI_REQUIRED
+Apa yang terjadi pada tubuh ketika mengalami peradangan?,AI_REQUIRED
+Why does the Moon have phases during the month?,OUT_OF_CONTEXT
+Bagaimana pesawat bisa tetap terangkat saat terbang?,OUT_OF_CONTEXT
+What makes bread dough rise when baking?,OUT_OF_CONTEXT
+Bagaimana cara memilih lensa kamera untuk fotografi malam?,OUT_OF_CONTEXT
+Why do metal objects expand when heated?,OUT_OF_CONTEXT
+Apa penyebab harga barang naik di pasar?,OUT_OF_CONTEXT
+How does a solar panel convert sunlight into electricity?,OUT_OF_CONTEXT
+Bagaimana cara membuat saus tomat sendiri di rumah?,OUT_OF_CONTEXT
+Why do some countries drive on the left side of the road?,OUT_OF_CONTEXT
+Apa perbedaan antara tabungan dan deposito bank?,OUT_OF_CONTEXT
+Do you have an eye specialist available this week?,FIND_AVAILABLE_DOCTORS
+Apakah ada dokter anak yang sedang menerima pasien sore ini?,FIND_AVAILABLE_DOCTORS
+Which medical specialties have doctors on duty tomorrow?,FIND_AVAILABLE_DOCTORS
+Saya ingin mengetahui jadwal praktik dokter THT.,FIND_AVAILABLE_DOCTORS
+Can I book an appointment with a dermatologist for Friday?,FIND_AVAILABLE_DOCTORS
+How can inflammation affect different organs?,AI_REQUIRED
+What is the purpose of the thyroid gland?,AI_REQUIRED
+Bagaimana cara kerja vaksin dalam membentuk kekebalan?,AI_REQUIRED
+What is today's day of the week?,DATE_TIME
+I need to know the next available appointment with a pediatrician.,FIND_AVAILABLE_DOCTORS
+When can I see an ENT specialist?,FIND_AVAILABLE_DOCTORS
+What are the rules of badminton?,OUT_OF_CONTEXT
+What role does the immune system play in autoimmune diseases?,AI_REQUIRED

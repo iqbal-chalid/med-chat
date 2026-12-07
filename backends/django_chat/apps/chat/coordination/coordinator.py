@@ -73,7 +73,7 @@ class ConversationCoordinator:
         if self._is_indonesian(message):
             return (
                 f"Sekarang hari {current_date.strftime('%A')}, "
-                f"{current_date.strftime('%d-%m-%Y')}. "
+                f"{current_date.isoformat()}. "
                 f"Waktu saat ini {current_time.strftime('%H:%M:%S')}."
             )
 
