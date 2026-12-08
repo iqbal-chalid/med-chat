@@ -51,8 +51,8 @@ These are local development settings. Production must use HTTPS and environment-
 
 ### Authentication
 
-- Demo and Account login modes.
-- `AuthCubit` with separate demo and remote repositories.
+- Authenticated Account login through Django JWT.
+- The Demo Account path has been removed from the current active application flow.
 - Account login through Django JWT API.
 - Session metadata in SharedPreferences.
 - JWT tokens in `flutter_secure_storage`.
@@ -77,8 +77,9 @@ The Chat page remains the primary conversational experience. This navigation cha
 
 ### Chat
 
-- `ChatRepository` abstraction.
-- Demo mode uses `DriftChatRepository`; Account mode uses the remote Django repository/data source.
+- `ChatRepository` abstraction, with `ChatCoordinator` as the active authenticated-chat implementation.
+- `ChatCoordinator` composes `DriftChatRepository` (local persistence) and `RemoteChatRepository` (Django API).
+- Drift is the local source of truth for chat reads and the first write target for user messages; remote communication happens through the coordinator.
 - String conversation IDs at the domain boundary.
 - USER and ASSISTANT messages render as chat bubbles; SYSTEM messages are filtered from normal chat display.
 - The Chat page supports multiple conversation sessions through a conversation-history sheet.
@@ -88,6 +89,20 @@ The Chat page remains the primary conversational experience. This navigation cha
 - Sending state is tracked per conversation, so a request in one session does not block sending in another session.
 - Selection-operation guards prevent stale asynchronous loads from replacing a newer conversation selection.
 - Current Dio settings: connect timeout 15 seconds, send timeout 30 seconds, receive timeout 120 seconds.
+
+### Local-first online chat flow (8 December 2026)
+
+`ChatPage` reads the shared `AppDatabase` and shared `ApiClient` from the widget tree. It constructs:
+
+- `DriftChatRepository(database)` for local conversations and messages.
+- `RemoteChatDataSource(apiClient.dio)` and `RemoteChatRepository` for Django communication.
+- `ChatCoordinator(localRepository, remoteRepository, userId)` as the repository passed to `ChatCubit`.
+
+When a user sends a message, the coordinator persists it in Drift first. It then resolves the remote conversation ID or creates a remote conversation, posts the message to Django, fetches the remote messages after backend processing, marks the local user message as synchronized, and inserts the assistant response into Drift. The UI continues to reload messages from the local repository via the coordinator.
+
+The backend endpoint is responsible for the NLU-first and AI-fallback flow. Flutter does not call Gemma or LiteRT-LM directly. Since the Django POST response represents the submitted USER message rather than the generated ASSISTANT message, the client performs a GET after the POST to retrieve the assistant response.
+
+The user confirmed successful login and a basic message-response exchange. Hard questions expected to invoke AI/Gemma are still under test.
 
 ### UI exploration
 
@@ -99,7 +114,7 @@ The Chat page remains the primary conversational experience. This navigation cha
 
 ## Current AI exchange and error behavior
 
-In Account mode, Flutter submits a USER message to Django. Django persists the user message, then routes it through `ConversationCoordinator`: recognized deterministic requests can be answered by NLU/domain logic, while unhandled requests invoke the configured AI responder. Django persists the resulting ASSISTANT response when processing succeeds. Flutter reloads the conversation messages and conversation summaries after the request.
+In the authenticated chat flow, Flutter persists a USER message locally and then submits it to Django through `ChatCoordinator`. Django persists the user message, then routes it through `ConversationCoordinator`: recognized deterministic requests can be answered by NLU/domain logic, while unhandled requests invoke the configured AI responder. Django persists the resulting ASSISTANT response when processing succeeds. Flutter reloads the conversation messages and conversation summaries after the request.
 
 If AI generation fails after the backend has saved the USER message, that user message remains in conversation history. Flutter reconciles the displayed messages and presents a transient, conversation-specific error panel beneath the corresponding user message. The panel shows a friendly message by default and can be expanded to reveal technical details. This presentation error is held in client state and is not persisted as a chat message. Starting another send in that conversation clears its previous transient message error.
 
@@ -122,7 +137,7 @@ This is still a basic text response exchange. The backend now has an NLU-first c
 - No complete dynamic server-driven GENUI workflow rendering in live chat.
 - No workflow/action protocol implementation yet.
 - Token refresh and expired-session recovery require further work.
-- A robust request-id/idempotency contract is still needed for retrying a request after the backend has persisted the user message but AI generation failed. Current client reconciliation uses the latest matching persisted user message content; identical concurrent messages make this a weaker correlation strategy than a shared request ID.
+- Automatic retry and durable offline synchronization are not implemented. A robust request-id/idempotency contract is required before retrying requests after ambiguous network failures. Current client reconciliation matches remote user-message content and is not safe for concurrent identical messages or automatic replay.
 - Android device/emulator verification should complement Chrome testing.
 - Registration/password reset and complete healthcare booking workflows are not complete. The backend now contains a healthcare domain and doctor-availability foundation; see the [Healthcare Domain Guide](../backends/django_chat/HEALTHCARE.md).
 

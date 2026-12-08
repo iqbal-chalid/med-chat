@@ -1,6 +1,6 @@
 # MedChat
 
-MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes local Demo chat, authenticated Account chat, Django REST APIs, deterministic NLU handling with AI fallback, modular prompt assembly for Gemma, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
+MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes authenticated chat, Drift-backed local persistence, a local-first chat coordinator that connects to Django REST APIs, deterministic NLU handling with AI fallback, modular prompt assembly for Gemma, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
 
 This repository-level README is the main entry point. It describes the repository and points to the implementation guides and architecture specifications.
 
@@ -84,4 +84,17 @@ See the component-specific guides for environment configuration, API URLs, migra
 The Django Gemma responder now assembles its final system prompt from nine Markdown modules using `apps.chat.prompt_builder.PromptBuilder`. See [Conversation Coordination and NLU](docs/backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026) for the runtime flow and verification notes.
 ## Latest development checkpoint (8 December 2026)
 
-The current NLU development iteration includes a five-class scikit-learn intent classifier, runtime enum alignment for `AI_REQUIRED` and `OUT_OF_CONTEXT`, a recorded 50/50 (100.00%) evaluation result on the fixed 50-example evaluation set, and successful physical-phone chat testing against the Django development backend. The evaluation result is dataset-specific and should not be interpreted as perfect generalization. Development console logs now distinguish incoming questions, NLU replies, AI/Gemma replies, and errors with color-coded output. See `docs/backends/django_chat/nlu/ml/README.md` and `docs/platform/ERROR_HANDLING_AND_OBSERVABILITY_SPECIFICATION.md`.
+The NLU iteration includes a five-class scikit-learn intent classifier, runtime enum alignment for `AI_REQUIRED` and `OUT_OF_CONTEXT`, and a recorded 50/50 (100.00%) result on the fixed 50-example evaluation set. This result is dataset-specific and is not a guarantee of generalization. Physical-device chat testing against the Django development backend was successful.
+
+The Flutter Account chat path has now been changed to use a local-first `ChatCoordinator`:
+
+- `DriftChatRepository` persists conversations and messages locally.
+- `RemoteChatRepository` communicates with Django through the shared `ApiClient` / Dio instance.
+- `ChatCoordinator` writes the user message locally first, creates/maps the remote conversation when needed, submits the message to Django, fetches the resulting conversation messages, and stores the assistant response in Drift.
+- `ChatPage` injects this coordinator into `ChatCubit`; the UI continues to read from the local repository through the coordinator.
+
+The user confirmed that login and a basic message exchange returned a response. Further testing of questions that require the AI/Gemma fallback is still in progress. Flutter analysis passed with no issues after the integration changes, and the ChatCubit test suite previously passed all 17 tests.
+
+This is the initial online-chat integration, not a completed synchronization system. Automatic retries, connectivity-triggered synchronization, robust request idempotency, remote deletion synchronization, and full reconciliation of remote history are not implemented. Message matching currently relies on content and timestamps as a temporary correlation mechanism; do not treat it as safe for concurrent identical messages or automatic retries.
+
+See [Flutter Client](docs/med_chat/README.md), [Project Overview](docs/PROJECT_OVERVIEW.md), [Conversation Coordination](docs/CONVERSATION_COORDINATION.md), and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).

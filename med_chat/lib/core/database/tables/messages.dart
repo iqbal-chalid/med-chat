@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'conversations.dart';
 
 class Messages extends Table {
+  // Local database identifier.
   IntColumn get id => integer().autoIncrement()();
 
   IntColumn get conversationId =>
@@ -12,8 +13,17 @@ class Messages extends Table {
 
   TextColumn get content => text()();
 
+  // Django message ID.
+  // Null until the message has been synchronized.
+  TextColumn get remoteId => text().nullable()();
+
+  // pending: waiting to be synchronized.
+  // synced: successfully synchronized with Django.
+  TextColumn get syncStatus => text().withDefault(const Constant('pending'))();
+
   DateTimeColumn get createdAt =>
       dateTime().clientDefault(() => DateTime.now())();
 
+  // Existing message status; retained for compatibility.
   TextColumn get status => text().withDefault(const Constant('sent'))();
 }

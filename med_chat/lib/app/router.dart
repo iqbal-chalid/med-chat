@@ -18,17 +18,6 @@ final GoRouter appRouter = GoRouter(
       path: '/',
       name: 'login',
       builder: (context, state) => LoginPage(
-        onDemoLogin: (username, password) async {
-          final authCubit = context.read<AuthCubit>();
-
-          await authCubit.loginDemo(username: username, password: password);
-
-          final authState = authCubit.state;
-
-          if (authState.status != AuthStatus.authenticated) {
-            throw Exception(authState.errorMessage ?? 'Authentication failed.');
-          }
-        },
         onAccountLogin: (email, password) async {
           final authCubit = context.read<AuthCubit>();
 
@@ -43,12 +32,10 @@ final GoRouter appRouter = GoRouter(
       ),
     ),
 
-    // Main application navigation
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           MainShell(navigationShell: navigationShell),
       branches: [
-        // 1. Chat
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -58,8 +45,6 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
-
-        // 2. Ongoing
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -69,8 +54,6 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
-
-        // 3. Actions
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -80,8 +63,6 @@ final GoRouter appRouter = GoRouter(
             ),
           ],
         ),
-
-        // 4. Profile
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -94,7 +75,6 @@ final GoRouter appRouter = GoRouter(
       ],
     ),
 
-    // Development playground
     GoRoute(
       path: '/playground',
       name: 'playground',

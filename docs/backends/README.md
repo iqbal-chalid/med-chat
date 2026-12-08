@@ -34,3 +34,8 @@ These remain architectural goals or incomplete capabilities:
 Backend service directories use `{technology}_{service}` naming, currently `django_chat/`. Keep client-facing contracts provider-neutral where practical. Django is the current implementation, not a required permanent dependency for Flutter.
 
 See [Backend Architecture](ARCHITECTURE.md), [Django Chat Guide](django_chat/README.md), [Healthcare Domain Guide](django_chat/HEALTHCARE.md), and [Conversation Coordination and NLU](django_chat/CONVERSATION_COORDINATION.md).
+
+
+## Flutter chat integration checkpoint (8 December 2026)
+
+The Flutter client now preserves local-first Drift persistence while using the existing Django Chat API for authenticated online exchanges. See the [Flutter Client Guide](../med_chat/README.md#local-first-online-chat-flow-8-december-2026) for the client repository composition and [Django Chat Backend Guide](django_chat/README.md#8-december-2026--flutter-local-first-client-integration) for the unchanged backend request lifecycle.

@@ -223,3 +223,12 @@ The latest recorded training run used 293 training examples and 50 evaluation ex
 A physical mobile phone successfully exchanged messages with the Django development backend, and the user reported excellent responsiveness. This is qualitative confirmation only. Gemma/LiteRT-LM continues to run behind the backend on the development machine; the mobile app should call the Django API, not the local inference port directly.
 
 The preferred console view now highlights the incoming question in light cyan/blue, NLU reply labels in green, AI/Gemma reply labels in yellow, and errors in red. Reply timing identifies the path as `[CHAT] [NLU] Reply in ... secs` or `[CHAT] [AI] Reply in ... secs`. The question line replaces the old request-received line; verbose history and intermediate coordinator timing lines were removed from the preferred view.
+
+
+## 8 December 2026 — Flutter local-first online chat integration
+
+The Flutter Account chat path now routes through `ChatCoordinator`, which implements the shared `ChatRepository` interface and composes `DriftChatRepository` with `RemoteChatRepository`. The coordinator persists each user message locally first, resolves/creates the remote Django conversation, posts the user message, fetches the remote message list after Django processing, marks the local user message synchronized, and persists the assistant response locally. `ChatCubit` continues to depend on the repository abstraction, and `ChatPage` obtains the shared `ApiClient` rather than creating a separate Dio instance.
+
+Django remains responsible for NLU-first routing and invoking the configured AI responder when the message is not handled deterministically. Flutter does not invoke Gemma/LiteRT-LM directly. Basic authenticated login and a message-response exchange were confirmed from the Flutter app. Additional hard-question testing of the AI/Gemma fallback is pending, so this update does not claim that every AI-required path has been fully validated on the device.
+
+The current synchronization implementation is intentionally limited: there is no automatic retry worker, connectivity-triggered sync, stable client-generated idempotency key, remote deletion propagation, or full history reconciliation. Message correlation currently uses matching message content and local creation time; this is not robust enough for safe automatic replay or concurrent identical messages.

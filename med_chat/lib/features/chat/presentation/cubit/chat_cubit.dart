@@ -5,20 +5,11 @@ import '../../models/chat_message.dart';
 import 'chat_state.dart';
 
 class ChatCubit extends Cubit<ChatState> {
-  factory ChatCubit({
-    required ChatRepository repository,
-    required String userId,
-    required bool isDemoUser,
-  }) {
-    return ChatCubit._(repository, userId, isDemoUser);
-  }
-
-  ChatCubit._(this._repository, this._userId, this._isDemoUser)
+  ChatCubit({required this.repository, required this.userId})
     : super(const ChatState());
 
-  final ChatRepository _repository;
-  final String _userId;
-  final bool _isDemoUser;
+  final ChatRepository repository;
+  final String userId;
 
   // Identifies the latest conversation selection operation.
   // Prevents older asynchronous operations from overriding newer selections.
@@ -34,33 +25,25 @@ class ChatCubit extends Cubit<ChatState> {
     emit(state.copyWith(isLoading: true, clearError: true));
 
     try {
-      var conversations = await _repository.getConversations(_userId);
+      final conversations = await repository.getConversations(userId);
 
       if (requestId != _selectionRequestId) return;
 
-      // Initialize sample data for a new demo user.
-      if (conversations.isEmpty && _isDemoUser) {
-        await _repository.resetDemoData(_userId);
-        conversations = await _repository.getConversations(_userId);
-      }
-
-      if (requestId != _selectionRequestId) return;
-
-      // Create an empty conversation for a new account user.
+      // Create an empty conversation for a new account.
       if (conversations.isEmpty) {
-        final id = await _repository.createConversation(userId: _userId);
+        final id = await repository.createConversation(userId: userId);
 
         if (requestId != _selectionRequestId) return;
 
-        conversations = await _repository.getConversations(_userId);
+        final updatedConversations = await repository.getConversations(userId);
 
-        final messages = await _repository.getMessages(id);
+        final messages = await repository.getMessages(id);
 
         if (requestId != _selectionRequestId) return;
 
         emit(
           state.copyWith(
-            conversations: conversations,
+            conversations: updatedConversations,
             activeConversationId: id,
             messages: messages,
             clearError: true,
@@ -73,7 +56,7 @@ class ChatCubit extends Cubit<ChatState> {
       // Open the most recently updated conversation.
       final activeConversation = conversations.first;
 
-      final messages = await _repository.getMessages(activeConversation.id);
+      final messages = await repository.getMessages(activeConversation.id);
 
       if (requestId != _selectionRequestId) return;
 
@@ -117,7 +100,7 @@ class ChatCubit extends Cubit<ChatState> {
     emit(state.copyWith(isLoading: true, clearError: true));
 
     try {
-      final messages = await _repository.getMessages(conversationId);
+      final messages = await repository.getMessages(conversationId);
 
       if (requestId != _selectionRequestId) return;
 
@@ -178,13 +161,13 @@ class ChatCubit extends Cubit<ChatState> {
     );
 
     try {
-      await _repository.addMessage(
+      await repository.addMessage(
         conversationId: conversationId,
         message: message,
       );
 
-      final messages = await _repository.getMessages(conversationId);
-      final conversations = await _repository.getConversations(_userId);
+      final messages = await repository.getMessages(conversationId);
+      final conversations = await repository.getConversations(userId);
 
       if (isClosed) return;
 
@@ -213,13 +196,13 @@ class ChatCubit extends Cubit<ChatState> {
       List<ConversationSummary>? refreshedConversations;
 
       try {
-        reconciledMessages = await _repository.getMessages(conversationId);
+        reconciledMessages = await repository.getMessages(conversationId);
       } catch (_) {
         // Keep the current local messages if reconciliation fails.
       }
 
       try {
-        refreshedConversations = await _repository.getConversations(_userId);
+        refreshedConversations = await repository.getConversations(userId);
       } catch (_) {
         // Keep the current conversation list if refresh fails.
       }
@@ -278,11 +261,11 @@ class ChatCubit extends Cubit<ChatState> {
     emit(state.copyWith(isLoading: true, clearError: true));
 
     try {
-      final id = await _repository.createConversation(userId: _userId);
+      final id = await repository.createConversation(userId: userId);
 
       if (requestId != _selectionRequestId) return;
 
-      final conversations = await _repository.getConversations(_userId);
+      final conversations = await repository.getConversations(userId);
 
       if (requestId != _selectionRequestId) return;
 
@@ -316,11 +299,11 @@ class ChatCubit extends Cubit<ChatState> {
     emit(state.copyWith(isLoading: true, clearError: true));
 
     try {
-      await _repository.deleteConversation(conversationId);
+      await repository.deleteConversation(conversationId);
 
       if (requestId != _selectionRequestId) return;
 
-      final conversations = await _repository.getConversations(_userId);
+      final conversations = await repository.getConversations(userId);
 
       if (requestId != _selectionRequestId) return;
 
@@ -347,13 +330,11 @@ class ChatCubit extends Cubit<ChatState> {
 
       if (conversations.isEmpty) {
         // Create a new conversation if the last one was deleted.
-        final id = await _repository.createConversation(userId: _userId);
+        final id = await repository.createConversation(userId: userId);
 
         if (requestId != _selectionRequestId) return;
 
-        final updatedConversations = await _repository.getConversations(
-          _userId,
-        );
+        final updatedConversations = await repository.getConversations(userId);
 
         if (requestId != _selectionRequestId) return;
 
@@ -371,7 +352,7 @@ class ChatCubit extends Cubit<ChatState> {
         // Select the most recently updated remaining conversation.
         final nextConversation = conversations.first;
 
-        final messages = await _repository.getMessages(nextConversation.id);
+        final messages = await repository.getMessages(nextConversation.id);
 
         if (requestId != _selectionRequestId) return;
 
@@ -386,64 +367,6 @@ class ChatCubit extends Cubit<ChatState> {
           ),
         );
       }
-    } catch (e) {
-      if (requestId == _selectionRequestId) {
-        emit(state.copyWith(errorMessage: e.toString()));
-      }
-    } finally {
-      if (!isClosed && requestId == _selectionRequestId) {
-        emit(state.copyWith(isLoading: false));
-      }
-    }
-  }
-
-  // --------------------------------------------------
-  // Reset Demo data
-  // --------------------------------------------------
-
-  Future<void> resetDemoData() async {
-    if (!_isDemoUser) {
-      emit(
-        state.copyWith(
-          errorMessage: 'Reset demo data is only available for demo users.',
-        ),
-      );
-      return;
-    }
-
-    final requestId = ++_selectionRequestId;
-
-    emit(state.copyWith(isLoading: true, clearError: true));
-
-    try {
-      await _repository.resetDemoData(_userId);
-
-      if (requestId != _selectionRequestId) return;
-
-      final conversations = await _repository.getConversations(_userId);
-
-      if (requestId != _selectionRequestId) return;
-
-      if (conversations.isEmpty) {
-        throw Exception('Failed to restore demo conversations.');
-      }
-
-      final activeConversation = conversations.first;
-
-      final messages = await _repository.getMessages(activeConversation.id);
-
-      if (requestId != _selectionRequestId) return;
-
-      emit(
-        state.copyWith(
-          conversations: conversations,
-          activeConversationId: activeConversation.id,
-          messages: messages,
-          sendingConversationIds: const {},
-          clearMessageErrors: true,
-          clearError: true,
-        ),
-      );
     } catch (e) {
       if (requestId == _selectionRequestId) {
         emit(state.copyWith(errorMessage: e.toString()));

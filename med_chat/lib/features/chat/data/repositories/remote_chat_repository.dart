@@ -7,14 +7,8 @@ class RemoteChatRepository implements ChatRepository {
 
   final RemoteChatDataSource _remoteDataSource;
 
-  // --------------------------------------------------
-  // Conversations
-  // --------------------------------------------------
-
   @override
   Future<List<ConversationSummary>> getConversations(String userId) async {
-    // Django identifies the account using the JWT token.
-    // userId is therefore not sent to the API.
     final response = await _remoteDataSource.getConversations();
 
     return response.map(_mapConversation).toList();
@@ -45,21 +39,9 @@ class RemoteChatRepository implements ChatRepository {
   }
 
   @override
-  Future<void> resetDemoData(String userId) async {
-    throw UnsupportedError(
-      'Reset demo data is only available in the local repository.',
-    );
-  }
-
-  // --------------------------------------------------
-  // Messages
-  // --------------------------------------------------
-
-  @override
   Future<List<ChatMessage>> getMessages(String conversationId) async {
     final response = await _remoteDataSource.getMessages(conversationId);
 
-    // Only display USER and ASSISTANT messages.
     return response
         .where((data) {
           final role = _readString(data, 'role').toUpperCase();
@@ -82,10 +64,6 @@ class RemoteChatRepository implements ChatRepository {
       content: message.content,
     );
   }
-
-  // --------------------------------------------------
-  // JSON mapping
-  // --------------------------------------------------
 
   ConversationSummary _mapConversation(Map<String, dynamic> data) {
     return ConversationSummary(
@@ -117,9 +95,7 @@ class RemoteChatRepository implements ChatRepository {
   String _readString(Map<String, dynamic> data, String field) {
     final value = data[field];
 
-    if (value is String) {
-      return value;
-    }
+    if (value is String) return value;
 
     throw FormatException('Invalid or missing "$field" in API response.');
   }
@@ -127,9 +103,7 @@ class RemoteChatRepository implements ChatRepository {
   int _readInt(Map<String, dynamic> data, String field) {
     final value = data[field];
 
-    if (value is int) {
-      return value;
-    }
+    if (value is int) return value;
 
     throw FormatException('Invalid or missing "$field" in API response.');
   }
@@ -137,9 +111,7 @@ class RemoteChatRepository implements ChatRepository {
   DateTime _readDateTime(Map<String, dynamic> data, String field) {
     final value = data[field];
 
-    if (value is String) {
-      return DateTime.parse(value);
-    }
+    if (value is String) return DateTime.parse(value);
 
     throw FormatException('Invalid or missing "$field" in API response.');
   }

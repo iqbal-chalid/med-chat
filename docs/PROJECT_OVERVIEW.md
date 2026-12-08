@@ -38,11 +38,27 @@ Backend service directories follow `{technology}_{service}` naming. Django is th
 - Flutter application with GoRouter and a persistent bottom navigation shell.
 - Chat, Ongoing, Actions, and Profile destinations.
 - Cubit-based state management.
-- Drift local persistence for Demo chat and a remote repository path for Account chat.
-- JWT-backed Account login and remote conversation/message integration.
+- Drift local persistence for authenticated chat, with the local database remaining the UI-facing source of truth.
+- JWT-backed login and Django conversation/message integration through a local-first `ChatCoordinator`.
 - Multi-conversation history, session selection, new-session creation, and individual session deletion.
 - Long-running request state, typing indicator, responsive message list, and transient per-conversation AI error display.
 - A2UI/GENUI exploration, a native DoctorCard component, UI Playground, and a separate Widgetbook application.
+
+### Flutter chat integration (8 December 2026)
+
+The authenticated Chat page constructs a `DriftChatRepository`, a `RemoteChatDataSource` using the shared `ApiClient.dio`, a `RemoteChatRepository`, and a `ChatCoordinator`. The coordinator implements `ChatRepository` and is injected into `ChatCubit`.
+
+For a user message, the coordinator:
+
+1. Persists the message in Drift first.
+2. Looks up the local conversation's remote ID, creating a Django conversation if no mapping exists.
+3. Posts the user message to the Django conversation endpoint.
+4. Fetches the remote conversation messages after Django has processed the request.
+5. Marks the matching local user message as synchronized and stores the assistant response in Drift.
+
+Conversation and message reads remain local through the coordinator, so the existing chat UI does not need to read directly from Django. This is an initial local-first online exchange, not yet a complete offline synchronization engine. Retry safety, durable retry scheduling, request idempotency, remote delete propagation, and full remote-history reconciliation remain open work. The current message correlation by matching content is temporary and has limitations for repeated identical or concurrent messages.
+
+The user confirmed a successful login and basic message-response exchange. Questions requiring the AI/Gemma fallback are still being tested; do not record that path as fully verified until those tests are complete.
 
 ### Django backend
 
@@ -72,7 +88,7 @@ Django supplies Gemma with current date/time and calendar context in the configu
 | Concern | Owner | Notes |
 |---|---|---|
 | Presentation and local interaction state | Flutter | Renders chat and supported UI; owns transient UI state. |
-| Local cache and offline chat continuity | Flutter/Drift | Repository abstraction hides local persistence details. |
+| Local chat persistence | Flutter/Drift | User messages are stored locally before the remote request; automatic offline retry and full synchronization are not implemented. |
 | Authentication validation and account ownership | Backend | JWT identifies the application account. |
 | Healthcare data and availability rules | Backend | Django models/services are authoritative. |
 | Intent routing | NLU engine + conversation coordinator | Deterministic rules handle supported patterns first; unknown or unsupported requests fall back to AI. |

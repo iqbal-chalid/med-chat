@@ -2,12 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-enum LoginMode { demo, account }
-
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.onDemoLogin, this.onAccountLogin});
-
-  final Future<void> Function(String username, String password)? onDemoLogin;
+  const LoginPage({super.key, this.onAccountLogin});
 
   final Future<void> Function(String email, String password)? onAccountLogin;
 
@@ -18,61 +14,34 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
-  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  LoginMode _loginMode = LoginMode.account;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
   @override
-  void initState() {
-    super.initState();
-
-    _usernameController.text = 'demo';
-    _passwordController.text = 'demo';
-  }
-
-  @override
   void dispose() {
-    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _changeMode(LoginMode mode) {
-    setState(() {
-      _loginMode = mode;
-    });
-  }
-
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (widget.onAccountLogin == null) {
+      _showMessage('Remote authentication is not connected yet.');
+      return;
+    }
 
     setState(() => _isLoading = true);
 
     try {
-      if (_loginMode == LoginMode.demo) {
-        if (widget.onDemoLogin != null) {
-          await widget.onDemoLogin!(
-            _usernameController.text.trim(),
-            _passwordController.text,
-          );
-        } else {
-          _showMessage('Demo authentication is not connected yet.');
-        }
-      } else {
-        if (widget.onAccountLogin != null) {
-          await widget.onAccountLogin!(
-            _emailController.text.trim(),
-            _passwordController.text,
-          );
-        } else {
-          _showMessage('Remote authentication is not connected yet.');
-        }
-      }
+      await widget.onAccountLogin!(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
     } catch (e) {
       if (mounted) {
         _showMessage('Login failed. Please try again.');
@@ -103,8 +72,6 @@ class _LoginPageState extends State<LoginPage> {
                 children: [
                   _buildHeader(),
                   const SizedBox(height: 40),
-                  _buildModeSelector(),
-                  const SizedBox(height: 28),
                   _buildLoginForm(),
                   const SizedBox(height: 24),
                   _buildLoginButton(),
@@ -154,144 +121,44 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildModeSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Welcome to MedChat',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Choose how you want to sign in.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSecondary,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              _buildModeButton(
-                label: 'Account',
-                icon: Icons.person_outline,
-                mode: LoginMode.account,
-              ),
-              _buildModeButton(
-                label: 'Demo',
-                icon: Icons.science_outlined,
-                mode: LoginMode.demo,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildModeButton({
-    required String label,
-    required IconData icon,
-    required LoginMode mode,
-  }) {
-    final selected = _loginMode == mode;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _changeMode(mode),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected ? AppColors.primary : AppColors.textSecondary,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: selected ? AppColors.primary : AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildLoginForm() {
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _loginMode == LoginMode.demo
-                ? 'Demo Credentials'
-                : 'Account Credentials',
-            style: const TextStyle(
-              fontSize: 16,
+          const Text(
+            'Welcome to MedChat',
+            style: TextStyle(
+              fontSize: 22,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          const Text(
+            'Sign in to continue.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 28),
 
-          if (_loginMode == LoginMode.demo) ...[
-            _buildTextField(
-              controller: _usernameController,
-              label: 'Username',
-              icon: Icons.person_outline,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter your username';
-                }
-                return null;
-              },
-            ),
-          ] else ...[
-            _buildTextField(
-              controller: _emailController,
-              label: 'Email address',
-              icon: Icons.email_outlined,
-              keyboardType: TextInputType.emailAddress,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter your email';
-                }
-                if (!value.contains('@')) {
-                  return 'Please enter a valid email';
-                }
-                return null;
-              },
-            ),
-          ],
+          _buildTextField(
+            controller: _emailController,
+            label: 'Email address',
+            icon: Icons.email_outlined,
+            keyboardType: TextInputType.emailAddress,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Please enter your email';
+              }
+
+              if (!value.contains('@')) {
+                return 'Please enter a valid email';
+              }
+
+              return null;
+            },
+          ),
 
           const SizedBox(height: 16),
 
@@ -317,35 +184,10 @@ class _LoginPageState extends State<LoginPage> {
               if (value == null || value.isEmpty) {
                 return 'Please enter your password';
               }
+
               return null;
             },
           ),
-
-          if (_loginMode == LoginMode.demo) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline, color: AppColors.primary, size: 18),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Demo credentials: demo / demo',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -387,20 +229,15 @@ class _LoginPageState extends State<LoginPage> {
                   color: Colors.white,
                 ),
               )
-            : Row(
+            : const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    _loginMode == LoginMode.demo
-                        ? 'Continue with Demo'
-                        : 'Sign In',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    'Sign In',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, size: 18),
                 ],
               ),
       ),

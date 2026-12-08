@@ -157,7 +157,12 @@ class MessageListCreateView(ListCreateAPIView):
         response_source = {"value": "NLU"}
 
         def tracked_responder_factory():
+            logger.info(
+                "[CHAT] [NLU] No response handler matched | " "Escalating to AI..."
+            )
+
             response_source["value"] = "AI"
+
             return get_responder()
 
         try:

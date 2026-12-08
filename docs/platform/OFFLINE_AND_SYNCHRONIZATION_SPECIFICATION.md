@@ -31,3 +31,10 @@ The client distinguishes last known backend state, local edits, pending operatio
 Offline storage, tokens, account separation, logout behavior, and cleanup require explicit policies. Repositories should hide persistence and synchronization mechanics behind provider-neutral contracts.
 
 **Local-first for availability. Backend-authoritative for business state. Reliable synchronization for continuity.**
+
+
+## Current implementation status (8 December 2026)
+
+The specification above describes the target synchronization behavior, not the current delivered capability. The Flutter client currently has Drift-backed local chat persistence and an initial `ChatCoordinator` that writes a user message locally before attempting the Django request. On a successful request, it fetches the remote conversation messages and persists the assistant response locally.
+
+The following specification items are **not yet implemented** in the current chat path: durable retry scheduling, connectivity monitoring/triggered synchronization, stable operation IDs and backend idempotency, safe retry after an ambiguous response, remote deletion propagation, and complete incremental remote-history reconciliation. A pending local message is not automatically replayed after reconnect. The existing message-content matching is a temporary correlation technique, not an idempotency mechanism.

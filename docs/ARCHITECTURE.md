@@ -98,7 +98,7 @@ Not finalized. Candidate concepts include a short optional message, intent, extr
 ## 6. Data ownership and boundaries
 
 - Backend owns authoritative business data and workflow state.
-- Flutter may maintain transient presentation state and local Demo data.
+- Flutter may maintain transient presentation state and locally persisted authenticated chat data through Drift.
 - AI receives only the context needed for the current task.
 - AI output is untrusted input and must be parsed/validated before use.
 - Provider-specific request/response formats remain inside provider adapters.
@@ -141,3 +141,25 @@ All nine modules are currently loaded for each final AI response. Category-speci
 The chat request path uses deterministic rule-based intent detection first and the supervised scikit-learn classifier when the rules return `UNKNOWN`. Supported deterministic intents and healthcare service operations should be handled in Django without an LLM call. The responder is the fallback for requests that require generated content. The classifier's five labels are `GREETING`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `AI_REQUIRED`, and `OUT_OF_CONTEXT`; the model labels, runtime enum, and coordinator routing must remain synchronized.
 
 A physical mobile phone has successfully used the Django development API over the local network. The phone communicates with Django; the local LiteRT-LM/Gemma service remains behind the backend on the development machine. This separation keeps the large local model and its inference endpoint out of the mobile client. The reported responsiveness is qualitative and should be supplemented with route-specific timing measurements before drawing benchmark conclusions.
+
+
+## 11. Flutter local-first chat repository integration (8 December 2026)
+
+The current authenticated chat path uses the following client-side composition:
+
+```text
+ChatPage
+  └── ChatCubit
+        └── ChatCoordinator (ChatRepository)
+              ├── DriftChatRepository (local persistence)
+              └── RemoteChatRepository
+                    └── RemoteChatDataSource
+                          └── shared ApiClient / Dio
+                                └── Django Chat API
+```
+
+`ChatCoordinator` keeps the UI-facing repository contract provider-neutral. It writes a user message to Drift before attempting the network request. It then resolves or creates the remote conversation, posts the user message, fetches the resulting remote messages, updates the local user's synchronization metadata, and inserts the assistant response into Drift. Reads are served from Drift through the coordinator.
+
+The Django message-create endpoint accepts the user message and performs the NLU-first/AI-fallback response generation in the existing backend flow. The Flutter client does not call LiteRT-LM or Gemma directly. The POST response represents the submitted user message, so the client performs a subsequent GET to obtain the assistant message.
+
+This integration currently proves the basic online exchange. It does not yet implement a durable synchronization manager, automatic retry, connectivity monitoring, idempotent client request IDs, safe replay after ambiguous network failures, remote deletion propagation, or complete remote-history reconciliation. The current content-based message correlation is a temporary first-pass mechanism and must be replaced before automatic retries or concurrent identical sends are supported.

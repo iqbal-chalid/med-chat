@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../auth/domain/models/app_user.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 
@@ -88,9 +87,7 @@ class ProfilePage extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            user.authMode == AuthMode.demo
-                                ? 'Demo Account'
-                                : 'Account',
+                            'Account',
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: AppColors.textSecondary),
                           ),
@@ -127,11 +124,7 @@ class ProfilePage extends StatelessWidget {
                           ListTile(
                             leading: const Icon(Icons.login_outlined),
                             title: const Text('Login Method'),
-                            subtitle: Text(
-                              user.authMode == AuthMode.demo
-                                  ? 'Demo'
-                                  : 'Account',
-                            ),
+                            subtitle: const Text('Account'),
                           ),
                         ],
                       ),

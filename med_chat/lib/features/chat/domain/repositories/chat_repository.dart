@@ -18,8 +18,6 @@ abstract class ChatRepository {
   Future<void> deleteConversation(String conversationId);
 
   Future<void> deleteAllConversations(String userId);
-
-  Future<void> resetDemoData(String userId);
 }
 
 class ConversationSummary {

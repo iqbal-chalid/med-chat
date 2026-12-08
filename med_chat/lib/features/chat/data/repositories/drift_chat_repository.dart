@@ -9,6 +9,14 @@ class DriftChatRepository implements ChatRepository {
 
   final AppDatabase _database;
 
+  static const String _syncPending = 'pending';
+  static const String _syncSynced = 'synced';
+  static const String _syncPendingDelete = 'pending_delete';
+
+  // --------------------------------------------------
+  // Conversations
+  // --------------------------------------------------
+
   @override
   Future<List<ConversationSummary>> getConversations(String userId) async {
     final query = _database.select(_database.conversations)
@@ -18,6 +26,7 @@ class DriftChatRepository implements ChatRepository {
     final rows = await query.get();
 
     return rows
+        .where((row) => row.syncStatus != _syncPendingDelete)
         .map(
           (row) => ConversationSummary(
             id: row.id.toString(),
@@ -44,7 +53,6 @@ class DriftChatRepository implements ChatRepository {
       late final int sessionNumber;
 
       if (existingSequence == null) {
-        // Initialize the sequence using the highest existing session number.
         final latestConversationQuery =
             _database.select(_database.conversations)
               ..where((table) => table.userId.equals(userId))
@@ -83,12 +91,48 @@ class DriftChatRepository implements ChatRepository {
               userId: Value(userId),
               sessionNumber: Value(sessionNumber),
               title: Value(title),
+              syncStatus: const Value(_syncPending),
             ),
           );
 
       return id.toString();
     });
   }
+
+  // --------------------------------------------------
+  // Conversation synchronization
+  // --------------------------------------------------
+
+  Future<String?> getRemoteConversationId(String conversationId) async {
+    final localId = int.parse(conversationId);
+
+    final query = _database.select(_database.conversations)
+      ..where((table) => table.id.equals(localId));
+
+    final conversation = await query.getSingleOrNull();
+
+    return conversation?.remoteId;
+  }
+
+  Future<void> setRemoteConversationId({
+    required String conversationId,
+    required String remoteId,
+  }) async {
+    final localId = int.parse(conversationId);
+
+    await (_database.update(
+      _database.conversations,
+    )..where((table) => table.id.equals(localId))).write(
+      ConversationsCompanion(
+        remoteId: Value(remoteId),
+        syncStatus: const Value(_syncSynced),
+      ),
+    );
+  }
+
+  // --------------------------------------------------
+  // Messages
+  // --------------------------------------------------
 
   @override
   Future<List<ChatMessage>> getMessages(String conversationId) async {
@@ -119,76 +163,128 @@ class DriftChatRepository implements ChatRepository {
   }) async {
     final localId = int.parse(conversationId);
 
+    await _database.transaction(() async {
+      await _database
+          .into(_database.messages)
+          .insert(
+            MessagesCompanion.insert(
+              conversationId: localId,
+              role: message.sender == MessageSender.user ? 'user' : 'assistant',
+              content: message.content,
+              createdAt: Value(message.createdAt),
+              syncStatus: const Value(_syncPending),
+            ),
+          );
+
+      await (_database.update(_database.conversations)
+            ..where((table) => table.id.equals(localId)))
+          .write(ConversationsCompanion(updatedAt: Value(DateTime.now())));
+    });
+  }
+
+  Future<void> markUserMessageSynced({
+    required String conversationId,
+    required String content,
+    required DateTime createdAt,
+    required String remoteMessageId,
+  }) async {
+    final localId = int.parse(conversationId);
+
+    await (_database.update(_database.messages)..where(
+          (table) =>
+              table.conversationId.equals(localId) &
+              table.role.equals('user') &
+              table.content.equals(content) &
+              table.createdAt.equals(createdAt) &
+              table.syncStatus.equals(_syncPending),
+        ))
+        .write(
+          MessagesCompanion(
+            remoteId: Value(remoteMessageId),
+            syncStatus: const Value(_syncSynced),
+          ),
+        );
+  }
+
+  Future<void> addSyncedAssistantMessage({
+    required String conversationId,
+    required String remoteMessageId,
+    required String content,
+    required DateTime createdAt,
+  }) async {
+    final localId = int.parse(conversationId);
+
+    final existingQuery = _database.select(_database.messages)
+      ..where((table) => table.remoteId.equals(remoteMessageId));
+
+    final existingMessage = await existingQuery.getSingleOrNull();
+
+    if (existingMessage != null) return;
+
     await _database
         .into(_database.messages)
         .insert(
           MessagesCompanion.insert(
             conversationId: localId,
-            role: message.sender == MessageSender.user ? 'user' : 'assistant',
-            content: message.content,
-            createdAt: Value(message.createdAt),
+            role: 'assistant',
+            content: content,
+            remoteId: Value(remoteMessageId),
+            syncStatus: const Value(_syncSynced),
+            createdAt: Value(createdAt),
           ),
         );
-
-    await (_database.update(_database.conversations)
-          ..where((table) => table.id.equals(localId)))
-        .write(ConversationsCompanion(updatedAt: Value(DateTime.now())));
   }
+
+  // --------------------------------------------------
+  // Delete conversation
+  // --------------------------------------------------
 
   @override
   Future<void> deleteConversation(String conversationId) async {
     final localId = int.parse(conversationId);
 
-    await (_database.delete(
-      _database.conversations,
-    )..where((table) => table.id.equals(localId))).go();
+    await _database.transaction(() async {
+      final query = _database.select(_database.conversations)
+        ..where((table) => table.id.equals(localId));
+
+      final conversation = await query.getSingleOrNull();
+
+      if (conversation == null) return;
+
+      if (conversation.remoteId != null) {
+        await (_database.update(
+          _database.conversations,
+        )..where((table) => table.id.equals(localId))).write(
+          const ConversationsCompanion(syncStatus: Value(_syncPendingDelete)),
+        );
+      } else {
+        await (_database.delete(
+          _database.conversations,
+        )..where((table) => table.id.equals(localId))).go();
+      }
+    });
   }
 
   @override
   Future<void> deleteAllConversations(String userId) async {
-    await (_database.delete(
-      _database.conversations,
-    )..where((table) => table.userId.equals(userId))).go();
-  }
-
-  @override
-  Future<void> resetDemoData(String userId) async {
     await _database.transaction(() async {
-      await deleteAllConversations(userId);
+      final query = _database.select(_database.conversations)
+        ..where((table) => table.userId.equals(userId));
 
-      final conversationId = await createConversation(
-        userId: userId,
-        title: 'Welcome to MedChat',
-      );
+      final conversations = await query.get();
 
-      final now = DateTime.now();
-
-      final sampleMessages = [
-        ChatMessage(
-          id: '1',
-          sender: MessageSender.assistant,
-          content:
-              "Hello! I'm your MedChat assistant. How can I help you today?",
-          createdAt: now.subtract(const Duration(minutes: 3)),
-        ),
-        ChatMessage(
-          id: '2',
-          sender: MessageSender.user,
-          content: "I've been having a headache since yesterday.",
-          createdAt: now.subtract(const Duration(minutes: 2)),
-        ),
-        ChatMessage(
-          id: '3',
-          sender: MessageSender.assistant,
-          content:
-              'I\'m sorry to hear that. Could you tell me where the headache '
-              'is located and how severe it feels?',
-          createdAt: now.subtract(const Duration(minutes: 1)),
-        ),
-      ];
-
-      for (final message in sampleMessages) {
-        await addMessage(conversationId: conversationId, message: message);
+      for (final conversation in conversations) {
+        if (conversation.remoteId != null) {
+          await (_database.update(
+            _database.conversations,
+          )..where((table) => table.id.equals(conversation.id))).write(
+            const ConversationsCompanion(syncStatus: Value(_syncPendingDelete)),
+          );
+        } else {
+          await (_database.delete(
+            _database.conversations,
+          )..where((table) => table.id.equals(conversation.id))).go();
+        }
       }
     });
   }

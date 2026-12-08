@@ -11,7 +11,6 @@ import '../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../features/auth/data/datasources/auth_session_storage.dart';
 import '../features/auth/data/datasources/auth_token_storage.dart';
 
-import '../features/auth/data/repositories/demo_auth_repository.dart';
 import '../features/auth/data/repositories/remote_auth_repository.dart';
 
 import '../features/auth/presentation/cubit/auth_cubit.dart';
@@ -57,10 +56,8 @@ class _MedChatAppState extends State<MedChatApp> {
     final remoteDataSource = AuthRemoteDataSource(_apiClient.dio);
 
     // --------------------------------------------------
-    // Authentication repositories
+    // Authentication repository
     // --------------------------------------------------
-
-    final demoRepository = DemoAuthRepository(sessionStorage);
 
     final accountRepository = RemoteAuthRepository(
       remoteDataSource,
@@ -72,10 +69,7 @@ class _MedChatAppState extends State<MedChatApp> {
     // Authentication Cubit
     // --------------------------------------------------
 
-    _authCubit = AuthCubit(
-      demoRepository: demoRepository,
-      accountRepository: accountRepository,
-    );
+    _authCubit = AuthCubit(accountRepository: accountRepository);
 
     // --------------------------------------------------
     // Restore previous session

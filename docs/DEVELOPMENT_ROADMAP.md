@@ -8,9 +8,9 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 
 - Flutter app structure, GoRouter navigation, and persistent bottom navigation.
 - Chat, Ongoing, Actions, and Profile destinations.
-- Demo and Account authentication modes.
+- Authenticated Account login through Django JWT; the Demo Account path has been removed from the current chat workflow.
 - Cubit-based state management.
-- Drift local persistence and remote Django chat repository abstraction.
+- Drift-backed local chat persistence with `ChatCoordinator` composing local Drift storage and the remote Django repository.
 - Dio networking, JWT token storage, and account chat integration.
 - Multi-session conversation history, session selection, new-session creation, and individual session deletion.
 - Per-conversation sending state and protection against stale asynchronous selection results.
@@ -166,3 +166,35 @@ The runtime `Intent` enum was extended with `AI_REQUIRED` and `OUT_OF_CONTEXT` a
 A physical mobile-device chat test against the Django development server succeeded, and the user reported that response performance felt very good. Record this as qualitative verification only; do not treat it as a measured latency benchmark. Continue to keep Gemma/LiteRT-LM behind the Django backend rather than exposing the local inference server to the mobile device.
 
 The development logging view was simplified: incoming questions are displayed in light cyan/blue, NLU replies in green, AI/Gemma replies in yellow, and errors in red. The concise reply line includes the response source and elapsed time. The verbose history-preparation and intermediate coordinator timing messages were removed from the preferred console output.
+
+
+## 8 December 2026 — Local-first chat integration checkpoint
+
+### Completed in this iteration
+
+- Removed Demo Account chat handling from the active authenticated chat path.
+- Kept Drift as the local persistence layer and UI-facing source of truth.
+- Added `ChatCoordinator` implementing `ChatRepository` and composing `DriftChatRepository` with `RemoteChatRepository`.
+- Wired `ChatPage` to the shared `ApiClient` and the coordinator; no second Dio client is created for chat.
+- Implemented the first online exchange: local user-message insert, remote conversation creation/mapping, Django message POST, remote message GET, local synchronization metadata update, and local assistant-message insert.
+- Confirmed `flutter analyze` reports no issues after the coordinator and ChatPage changes.
+- Previously confirmed 17 ChatCubit tests passing.
+- User confirmed that login and a basic message exchange returned a response from the Flutter app.
+
+### Verification still in progress
+
+Hard questions that should reach the AI/Gemma fallback are still being tested by the user. The basic exchange confirms the app-to-Django response path, but it does not by itself prove all AI-required prompts, long-running inference, or failure cases.
+
+### Next priorities
+
+1. Complete device tests for AI-required questions and verify that NLU-handled and AI-handled messages both display correctly.
+2. Add a stable client-generated message/request ID and backend idempotency support before implementing retries.
+3. Implement durable pending-operation synchronization and retry policy for transient failures.
+4. Add explicit sync triggers and reconciliation for messages/conversations after reconnect or app restart.
+5. Propagate conversation deletion to Django and define behavior for local pending-delete records.
+6. Reconcile remote conversation metadata (including server session numbering) with local records.
+7. Add tests for network failure after server-side persistence, duplicate sends, repeated identical content, and assistant-response persistence.
+
+### Scope boundary
+
+The current implementation is the first local-first online chat integration, not a finished offline synchronization engine. A locally persisted message may remain pending when a network request fails; automatic retry and duplicate-safe replay are not yet available. The content-based matching used to associate the posted user message with the fetched remote record is temporary and must not be treated as an idempotency guarantee.

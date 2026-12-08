@@ -13,11 +13,7 @@ void main() {
     setUp(() {
       repository = FakeChatRepository();
 
-      chatCubit = ChatCubit(
-        repository: repository,
-        userId: 'demo-user-001',
-        isDemoUser: false,
-      );
+      chatCubit = ChatCubit(repository: repository, userId: 'demo-user-001');
     });
 
     tearDown(() {
@@ -750,12 +746,5 @@ class FakeChatRepository implements ChatRepository {
   Future<void> deleteAllConversations(String userId) async {
     _conversations.clear();
     _messages.clear();
-  }
-
-  @override
-  Future<void> resetDemoData(String userId) async {
-    await deleteAllConversations(userId);
-
-    await createConversation(userId: userId, title: 'Welcome to MedChat');
   }
 }

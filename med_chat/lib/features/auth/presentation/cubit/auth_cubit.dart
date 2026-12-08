@@ -1,27 +1,17 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../domain/models/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit({required this.demoRepository, required this.accountRepository})
-    : super(const AuthState());
+  AuthCubit({required this.accountRepository}) : super(const AuthState());
 
-  final AuthRepository demoRepository;
   final AuthRepository accountRepository;
 
   Future<void> restoreSession() async {
     emit(const AuthState(status: AuthStatus.loading));
 
     try {
-      final demoUser = await demoRepository.restoreSession();
-
-      if (demoUser != null) {
-        emit(AuthState(status: AuthStatus.authenticated, user: demoUser));
-        return;
-      }
-
       final accountUser = await accountRepository.restoreSession();
 
       if (accountUser == null) {
@@ -40,24 +30,15 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  Future<void> loginDemo({required String username, required String password}) {
-    return _login(demoRepository, identifier: username, password: password);
-  }
-
-  Future<void> loginAccount({required String email, required String password}) {
-    return _login(accountRepository, identifier: email, password: password);
-  }
-
-  Future<void> _login(
-    AuthRepository repository, {
-    required String identifier,
+  Future<void> loginAccount({
+    required String email,
     required String password,
   }) async {
     emit(const AuthState(status: AuthStatus.loading));
 
     try {
-      final user = await repository.signIn(
-        identifier: identifier,
+      final user = await accountRepository.signIn(
+        identifier: email,
         password: password,
       );
 
@@ -78,11 +59,7 @@ class AuthCubit extends Cubit<AuthState> {
     emit(const AuthState(status: AuthStatus.loading));
 
     try {
-      if (currentUser?.authMode == AuthMode.demo) {
-        await demoRepository.signOut();
-      } else {
-        await accountRepository.signOut();
-      }
+      await accountRepository.signOut();
 
       emit(const AuthState(status: AuthStatus.unauthenticated));
     } catch (e) {

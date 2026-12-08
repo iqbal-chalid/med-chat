@@ -3,14 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/network/api_client.dart';
-
-import '../../../auth/domain/models/app_user.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 
 import '../../data/datasources/remote_chat_data_source.dart';
+import '../../data/repositories/chat_coordinator.dart';
 import '../../data/repositories/drift_chat_repository.dart';
 import '../../data/repositories/remote_chat_repository.dart';
-import '../../domain/repositories/chat_repository.dart';
 
 import '../cubit/chat_cubit.dart';
 import '../cubit/chat_state.dart';
@@ -38,26 +36,23 @@ class _ChatPageState extends State<ChatPage> {
     final authState = context.read<AuthCubit>().state;
     final user = authState.user!;
 
-    // Select repository based on authentication mode.
-    final ChatRepository repository;
+    // Local database repository.
+    final database = context.read<AppDatabase>();
+    final localRepository = DriftChatRepository(database);
 
-    if (user.authMode == AuthMode.demo) {
-      final database = context.read<AppDatabase>();
+    // Remote API repository using the shared API client.
+    final apiClient = context.read<ApiClient>();
+    final remoteDataSource = RemoteChatDataSource(apiClient.dio);
+    final remoteRepository = RemoteChatRepository(remoteDataSource);
 
-      repository = DriftChatRepository(database);
-    } else {
-      final apiClient = context.read<ApiClient>();
-
-      final remoteDataSource = RemoteChatDataSource(apiClient.dio);
-
-      repository = RemoteChatRepository(remoteDataSource);
-    }
-
-    _chatCubit = ChatCubit(
-      repository: repository,
+    // Coordinate local persistence and remote communication.
+    final repository = ChatCoordinator(
+      localRepository: localRepository,
+      remoteRepository: remoteRepository,
       userId: user.id,
-      isDemoUser: user.authMode == AuthMode.demo,
     );
+
+    _chatCubit = ChatCubit(repository: repository, userId: user.id);
 
     _chatCubit.initialize();
   }
@@ -100,37 +95,6 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
-  Future<void> _confirmResetDemoData() async {
-    final shouldReset = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Reset Demo Data'),
-          content: const Text(
-            'This will delete all demo conversations and messages '
-            'and restore the original sample conversation. '
-            'Your login session will remain active.\n\n'
-            'Do you want to continue?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Reset'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted || shouldReset != true) return;
-
-    await _chatCubit.resetDemoData();
-  }
-
   @override
   void dispose() {
     _scrollController.dispose();
@@ -140,9 +104,6 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDemoUser =
-        context.read<AuthCubit>().state.user?.authMode == AuthMode.demo;
-
     return BlocProvider.value(
       value: _chatCubit,
       child: BlocConsumer<ChatCubit, ChatState>(
@@ -167,12 +128,6 @@ class _ChatPageState extends State<ChatPage> {
                 ],
               ),
               actions: [
-                if (isDemoUser)
-                  IconButton(
-                    onPressed: state.isLoading ? null : _confirmResetDemoData,
-                    icon: const Icon(Icons.restart_alt),
-                    tooltip: 'Reset demo data',
-                  ),
                 IconButton(
                   onPressed: state.isLoading ? null : _showConversationHistory,
                   icon: const Icon(Icons.history),

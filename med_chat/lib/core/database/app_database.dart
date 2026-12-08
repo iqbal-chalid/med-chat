@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -38,10 +38,10 @@ class AppDatabase extends _$AppDatabase {
 
         // Assign sequential session numbers to existing conversations.
         final existingConversations = await customSelect('''
-          SELECT id, user_id
-          FROM conversations
-          ORDER BY user_id, created_at, id
-          ''').get();
+              SELECT id, user_id
+              FROM conversations
+              ORDER BY user_id, created_at, id
+              ''').get();
 
         final nextNumbers = <String, int>{};
 
@@ -53,10 +53,10 @@ class AppDatabase extends _$AppDatabase {
 
           await customUpdate(
             '''
-            UPDATE conversations
-            SET session_number = ?
-            WHERE id = ?
-            ''',
+                UPDATE conversations
+                SET session_number = ?
+                WHERE id = ?
+                ''',
             variables: [Variable.withInt(sessionNumber), Variable.withInt(id)],
           );
 
@@ -67,16 +67,38 @@ class AppDatabase extends _$AppDatabase {
         for (final entry in nextNumbers.entries) {
           await customUpdate(
             '''
-            INSERT INTO conversation_sequences
-              (user_id, next_session_number)
-            VALUES (?, ?)
-            ''',
+                INSERT INTO conversation_sequences
+                  (user_id, next_session_number)
+                VALUES (?, ?)
+                ''',
             variables: [
               Variable.withString(entry.key),
               Variable.withInt(entry.value),
             ],
           );
         }
+      }
+
+      if (from < 4) {
+        // Add synchronization fields to conversations.
+        await m.addColumn(conversations, conversations.remoteId);
+        await m.addColumn(conversations, conversations.syncStatus);
+
+        // Add synchronization fields to messages.
+        await m.addColumn(messages, messages.remoteId);
+        await m.addColumn(messages, messages.syncStatus);
+
+        // Existing records belong to the previous local Demo Account.
+        // Keep them local instead of uploading them to a real account.
+        await customStatement('''
+              UPDATE conversations
+              SET sync_status = 'local'
+            ''');
+
+        await customStatement('''
+              UPDATE messages
+              SET sync_status = 'local'
+            ''');
       }
     },
     beforeOpen: (details) async {
