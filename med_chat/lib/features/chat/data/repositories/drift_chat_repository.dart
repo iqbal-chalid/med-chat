@@ -12,6 +12,8 @@ class DriftChatRepository implements ChatRepository {
   static const String _syncPending = 'pending';
   static const String _syncSynced = 'synced';
   static const String _syncPendingDelete = 'pending_delete';
+  static const String _defaultTitle = 'New conversation';
+  static const int _maximumTitleLength = 255;
 
   // --------------------------------------------------
   // Conversations
@@ -25,24 +27,60 @@ class DriftChatRepository implements ChatRepository {
 
     final rows = await query.get();
 
-    return rows
-        .where((row) => row.syncStatus != _syncPendingDelete)
-        .map(
-          (row) => ConversationSummary(
-            id: row.id.toString(),
-            sessionNumber: row.sessionNumber,
-            title: row.title,
-            createdAt: row.createdAt,
-            updatedAt: row.updatedAt,
-          ),
-        )
-        .toList();
+    final conversations = <ConversationSummary>[];
+
+    for (final row in rows) {
+      if (row.syncStatus == _syncPendingDelete) continue;
+
+      var title = row.title;
+
+      // Repair default titles using the first user message.
+      // This also fixes conversations created before this update.
+      if (title == _defaultTitle) {
+        final firstUserMessageQuery = _database.select(_database.messages)
+          ..where(
+            (table) =>
+                table.conversationId.equals(row.id) & table.role.equals('user'),
+          )
+          ..orderBy([
+            (table) => OrderingTerm.asc(table.createdAt),
+            (table) => OrderingTerm.asc(table.id),
+          ])
+          ..limit(1);
+
+        final firstUserMessage = await firstUserMessageQuery.getSingleOrNull();
+
+        final generatedTitle = firstUserMessage?.content.trim();
+
+        if (generatedTitle != null && generatedTitle.isNotEmpty) {
+          title = generatedTitle.length > _maximumTitleLength
+              ? generatedTitle.substring(0, _maximumTitleLength)
+              : generatedTitle;
+
+          await (_database.update(_database.conversations)
+                ..where((table) => table.id.equals(row.id)))
+              .write(ConversationsCompanion(title: Value(title)));
+        }
+      }
+
+      conversations.add(
+        ConversationSummary(
+          id: row.id.toString(),
+          sessionNumber: row.sessionNumber,
+          title: title,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        ),
+      );
+    }
+
+    return conversations;
   }
 
   @override
   Future<String> createConversation({
     required String userId,
-    String title = 'New conversation',
+    String title = _defaultTitle,
   }) async {
     return _database.transaction(() async {
       final sequenceQuery = _database.select(_database.conversationSequences)
