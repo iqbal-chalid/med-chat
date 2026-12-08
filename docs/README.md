@@ -41,3 +41,6 @@ These documents describe intended platform contracts. They do not imply that eve
 ## Modular prompt configuration
 
 The Django backend's modular system prompt is implemented under `backends/django_chat/config/prompts/`. The nine modules are loaded by `apps.chat.prompt_builder.PromptBuilder` and assembled for final Gemma response generation. See the [Django Chat Backend Guide](backends/django_chat/README.md#modular-system-prompt-and-prompt-builder) and [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026) for the module order, runtime boundaries, and verification status.
+## Latest development checkpoint (8 December 2026)
+
+Recent work focused on supervised NLU classification, runtime intent-label alignment, physical-device chat verification, and clearer Django console diagnostics. The current five-class model's latest recorded evaluation was 50/50 (100.00%) on a fixed 50-example set, using 293 training examples. This is not a guarantee of accuracy on unseen messages. See the [NLU ML guide](backends/django_chat/nlu/ml/README.md), [conversation coordination](backends/django_chat/CONVERSATION_COORDINATION.md), and [observability specification](platform/ERROR_HANDLING_AND_OBSERVABILITY_SPECIFICATION.md).

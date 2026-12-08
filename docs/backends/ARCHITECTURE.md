@@ -98,3 +98,8 @@ The recorded 1 December development verification includes `python manage.py chec
 - [Healthcare Domain Guide](django_chat/HEALTHCARE.md)
 - [Backend Application Architecture](../ARCHITECTURE.md)
 - [Platform Specifications](../platform/README.md)
+## 8 December 2026 — NLU-first runtime and mobile development topology
+
+The current conversation pipeline combines rule-based intent detection with a scikit-learn classifier when the rule-based detector returns `UNKNOWN`. The classifier is a TF-IDF + Logistic Regression pipeline loaded once per Django process. Its five labels are `GREETING`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `AI_REQUIRED`, and `OUT_OF_CONTEXT`. Deterministic greeting, date/time, and doctor-availability handling should avoid invoking Gemma; messages requiring generated healthcare information use the AI responder fallback. Keep the model's class labels, runtime `Intent` enum, and coordinator behavior aligned.
+
+A physical mobile client has been tested against the Django development backend over the local network. In this topology the phone calls Django, while Django calls LiteRT-LM/Gemma on the development machine. Do not expose the inference endpoint directly to the phone or public network. The user's positive responsiveness feedback is qualitative; see the performance baseline for the verification note and measurement caveats.

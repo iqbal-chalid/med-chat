@@ -214,3 +214,12 @@ The module split improves maintainability and makes category-specific refinement
 ### Verification snapshot
 
 On 4 December 2026, the modular integration was exercised through the AI response test suite. All 26 tests passed and `python manage.py check` reported no issues. This confirms the exercised application paths remain functional; it does not establish complete semantic equivalence with the original monolithic prompt or prove that every instruction is preserved. Those checks remain follow-up work.
+## 8 December 2026 update — classifier labels, mobile test, and console output
+
+The current supervised classifier uses `GREETING`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `AI_REQUIRED`, and `OUT_OF_CONTEXT`. The runtime `Intent` enum was extended with `AI_REQUIRED` and `OUT_OF_CONTEXT` to resolve a label mismatch found during response testing. Keep the dataset, model classes, runtime enum, and coordinator routing synchronized.
+
+The latest recorded training run used 293 training examples and 50 evaluation examples (10 per intent) and achieved 50/50 correct predictions. Treat the 100.00% result as specific to this held-out set; continue testing unseen, naturally phrased user messages and avoid evaluation leakage. The configured threshold remains 90%.
+
+A physical mobile phone successfully exchanged messages with the Django development backend, and the user reported excellent responsiveness. This is qualitative confirmation only. Gemma/LiteRT-LM continues to run behind the backend on the development machine; the mobile app should call the Django API, not the local inference port directly.
+
+The preferred console view now highlights the incoming question in light cyan/blue, NLU reply labels in green, AI/Gemma reply labels in yellow, and errors in red. Reply timing identifies the path as `[CHAT] [NLU] Reply in ... secs` or `[CHAT] [AI] Reply in ... secs`. The question line replaces the old request-received line; verbose history and intermediate coordinator timing lines were removed from the preferred view.

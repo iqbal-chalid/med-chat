@@ -1,3 +1,4 @@
+
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -9,6 +10,12 @@ class Intent(StrEnum):
     GREETING = "GREETING"
     DATE_TIME = "DATE_TIME"
     FIND_AVAILABLE_DOCTORS = "FIND_AVAILABLE_DOCTORS"
+
+    # Machine-learning classifications
+    AI_REQUIRED = "AI_REQUIRED"
+    OUT_OF_CONTEXT = "OUT_OF_CONTEXT"
+
+    # Additional NLU classifications
     OUT_OF_SCOPE_MEDICAL = "OUT_OF_SCOPE_MEDICAL"
     GENERAL_CONVERSATION = "GENERAL_CONVERSATION"
     UNKNOWN = "UNKNOWN"

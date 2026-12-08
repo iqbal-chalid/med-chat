@@ -44,3 +44,8 @@ apps/chat/nlu/ml/
 ```
 
 The script creates `models/` when saving the trained model. Keep the CSV files in the expected `dataset/` directory and preserve the filenames unless the script is intentionally changed.
+## 8 December 2026 verification note
+
+The latest recorded training run reported 293 training examples, 50 evaluation examples, five intent classes, and 50/50 correct evaluation predictions (100.00%). The expected development threshold remains 90%. The class distribution and result are recorded in [Intent Model](INTENT_MODEL.md) and [Training and Evaluation](TRAINING_AND_EVALUATION.md).
+
+The model result is limited to the current fixed evaluation set. Add independently authored evaluation utterances from realistic mobile usage and retain the leakage checks before using the score as evidence of improved generalization. The runtime enum was also updated to recognize `AI_REQUIRED` and `OUT_OF_CONTEXT`; keep runtime mappings synchronized with the model's class labels.

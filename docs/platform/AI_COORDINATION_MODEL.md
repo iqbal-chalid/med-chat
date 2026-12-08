@@ -47,3 +47,8 @@ The current Django chat implementation introduces a deterministic NLU pass befor
 4. Doctor availability remains a Django domain-service operation; the Healthcare service is authoritative for doctors and schedule intervals.
 
 This is a first implementation of the coordination principle, not the complete future Action/Workflow orchestration described above. The current NLU is rule-based and has known coverage gaps. Some intents declared by the model are not yet emitted by the rule detector or handled as dedicated coordinator branches. See the [Conversation Coordination and NLU implementation guide](../backends/django_chat/CONVERSATION_COORDINATION.md) for the concrete behavior and benchmark results.
+## NLU-first routing checkpoint (8 December 2026)
+
+The current NLU engine applies rule-based detection first and invokes the supervised ML classifier only when the rules return `UNKNOWN`. The ML pipeline uses TF-IDF and Logistic Regression and emits one of five labels: `GREETING`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `AI_REQUIRED`, or `OUT_OF_CONTEXT`. The runtime enum and coordinator must recognize the same labels. The deterministic intents should return directly; only the AI-required/fallback path should construct the responder and invoke Gemma.
+
+The latest fixed evaluation set contains 50 examples (10 per intent) and was reported as 50/50 correct, with 293 training examples. This score is limited to that evaluation set. Continue testing new utterances and keep evaluation examples separate from training data.

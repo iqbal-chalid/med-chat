@@ -163,3 +163,8 @@ models/intent_classifier.joblib
 ```
 
 The saved object is the fitted scikit-learn pipeline, including the vectorizer and classifier. It should be loaded with compatible scikit-learn/joblib versions. Treat serialized model files as trusted application artifacts; do not load arbitrary untrusted Joblib files.
+## 8 December 2026 recorded run
+
+The latest user-reported run used 293 training examples and 50 evaluation examples across five classes. The evaluation set was balanced at 10 examples per class and the classifier predicted all 50 correctly (100.00%), exceeding the configured 90% expected threshold.
+
+This is a fixed-set development result, not a guarantee for future or naturally occurring user input. In particular, confidence values may be low or moderate even when the current evaluation predictions are correct; do not interpret the confidence score as calibrated correctness probability. The next evaluation should include fresh utterances that were not used to train or tune the model. Preserve the script's duplicate and train/evaluation leakage checks.

@@ -104,3 +104,8 @@ An iteration is complete when:
 - the new result and remaining failures have been recorded.
 
 A higher score is useful, but the primary goal is reliable intent routing on new user messages—not merely achieving 100% on a small fixed set.
+## 8 December 2026 checkpoint
+
+The latest recorded classifier run reached 100.00% (50/50) on the fixed evaluation set, with 293 training examples and 50 evaluation examples. The configured target is 90%. This is a checkpoint, not a reason to stop collecting test cases or to claim perfect intent understanding.
+
+Next, use naturally phrased messages from physical-device testing as candidate evaluation examples, review ambiguous or low-confidence predictions, and add them without contaminating the held-out evaluation set. Prioritize useful language variation and intent-boundary examples over adding near-duplicate sentences merely to increase dataset size. Do not change the confidence threshold solely because this run achieved 100% accuracy.

@@ -64,3 +64,6 @@ If a new intent is introduced, update all relevant parts together:
 5. any classifier-to-runtime mapping and tests.
 
 Do not add a new class only to one CSV. The current training script requires all five configured classes in both datasets.
+## Runtime label alignment (8 December 2026)
+
+The runtime `Intent` enum was expanded to include `AI_REQUIRED` and `OUT_OF_CONTEXT` after response tests exposed a missing enum-label mismatch. The five classifier labels must remain identical across the training CSV, evaluation CSV, model output, runtime enum, and coordinator mapping. A successful evaluation run does not by itself prove that every runtime path is correctly mapped; retain integration tests for each label.

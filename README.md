@@ -82,3 +82,6 @@ See the component-specific guides for environment configuration, API URLs, migra
 ## Modular prompt configuration
 
 The Django Gemma responder now assembles its final system prompt from nine Markdown modules using `apps.chat.prompt_builder.PromptBuilder`. See [Conversation Coordination and NLU](docs/backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026) for the runtime flow and verification notes.
+## Latest development checkpoint (8 December 2026)
+
+The current NLU development iteration includes a five-class scikit-learn intent classifier, runtime enum alignment for `AI_REQUIRED` and `OUT_OF_CONTEXT`, a recorded 50/50 (100.00%) evaluation result on the fixed 50-example evaluation set, and successful physical-phone chat testing against the Django development backend. The evaluation result is dataset-specific and should not be interpreted as perfect generalization. Development console logs now distinguish incoming questions, NLU replies, AI/Gemma replies, and errors with color-coded output. See `docs/backends/django_chat/nlu/ml/README.md` and `docs/platform/ERROR_HANDLING_AND_OBSERVABILITY_SPECIFICATION.md`.

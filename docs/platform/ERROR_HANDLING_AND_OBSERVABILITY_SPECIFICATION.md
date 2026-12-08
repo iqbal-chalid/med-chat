@@ -27,3 +27,18 @@ Provide service health checks and monitoring for error rates, latency, provider 
 
 ## Future technical design
 Exact error codes, response schemas, log fields, tracing infrastructure, alert thresholds, retention, and monitoring stack will be defined during implementation.
+## Development console logging update (8 December 2026)
+
+The Django chat development console uses a compact, color-coded presentation to make the NLU-versus-AI path visible during manual mobile testing:
+
+| Event | Preferred presentation |
+|---|---|
+| Incoming user question | Light cyan/blue question line: `[CHAT] ------- Question : ...` |
+| NLU-generated reply | Green `[CHAT] [NLU]` label and elapsed reply time |
+| AI/Gemma-generated reply | Yellow `[CHAT] [AI]` label and elapsed reply time |
+| Error | Red |
+| Other diagnostics | Default terminal color |
+
+The concise completion format is `[CHAT] [NLU] Reply in ... secs` or `[CHAT] [AI] Reply in ... secs`. The incoming question line replaces the previous request-received log. The verbose history-prepared, coordinated-response-generated, and message-exchange-completed lines were removed from the preferred console view to reduce noise. A request-finished duration may remain useful for separating total HTTP request time from response-generation time.
+
+These conventions are intended for local development diagnostics. Production observability should use structured, access-controlled logs and appropriate retention. Do not log authentication credentials, access/refresh tokens, or unnecessary sensitive healthcare data. If raw question text is logged during development, protect the terminal output and captured log files accordingly.

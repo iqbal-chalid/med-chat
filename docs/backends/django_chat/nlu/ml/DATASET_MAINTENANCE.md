@@ -122,3 +122,8 @@ The training classes do not have to be perfectly balanced. The latest counts are
 - `OUT_OF_CONTEXT`: 91
 
 The evaluation set currently has 10 examples per class. Maintain a useful spread of examples per intent, but prioritize meaningful coverage and correct labels over equal counts for their own sake.
+## 8 December 2026 dataset snapshot
+
+The recorded training distribution is 293 examples across five labels: `AI_REQUIRED` (74), `DATE_TIME` (41), `FIND_AVAILABLE_DOCTORS` (47), `GREETING` (40), and `OUT_OF_CONTEXT` (91). The evaluation set contains 50 examples, with 10 per label. These are the latest reported counts for this development iteration; update this snapshot whenever the CSV datasets change.
+
+Continue to add new evaluation utterances rather than reusing training examples. When an evaluation example is moved into the training dataset after a failure, replace it with a new independently written evaluation case so the evaluation set remains unseen.

@@ -214,3 +214,22 @@ The module split improves maintainability and makes category-specific refinement
 ### Verification snapshot
 
 On 4 December 2026, the modular integration was exercised through the AI response test suite. All 26 tests passed and `python manage.py check` reported no issues. This confirms the exercised application paths remain functional; it does not establish complete semantic equivalence with the original monolithic prompt or prove that every instruction is preserved. Those checks remain follow-up work.
+## 11. Five-class ML intent model and runtime alignment (8 December 2026)
+
+The supervised ML dataset and training script currently use five labels:
+
+- `GREETING`
+- `DATE_TIME`
+- `FIND_AVAILABLE_DOCTORS`
+- `AI_REQUIRED`
+- `OUT_OF_CONTEXT`
+
+The runtime `Intent` enum was updated to include `AI_REQUIRED` and `OUT_OF_CONTEXT` after a classification-to-enum mismatch caused response tests to fail. Following that correction, the user's AI response test run completed without the classification exception. Keep the label strings, enum values, dataset labels, and coordinator routing behavior aligned whenever the intent taxonomy changes.
+
+The latest recorded classifier evaluation is 50 correct predictions from 50 held-out examples (100.00%), with 293 training examples and 10 evaluation examples per intent. The training script's expected accuracy threshold is 90%. This is a result on the current fixed evaluation set only. Continue validating on novel real-world utterances; do not infer generalization or production readiness from this score alone.
+
+The coordinator should preserve the NLU-first design: deterministic intents and healthcare service operations should return without loading/calling the AI responder; only messages requiring generated content should invoke the responder factory. The mobile app was successfully tested from a physical phone against the development backend, with the user reporting very responsive interactions. This is qualitative feedback, not a benchmark measurement.
+
+### Console diagnostics
+
+The preferred development console output identifies the incoming question and the response source. Incoming question lines use light cyan/blue; `[NLU]` reply labels use green; `[AI]` reply labels use yellow; errors use red. The concise response timing format is `[CHAT] [NLU] Reply in 0.03 secs` or `[CHAT] [AI] Reply in ... secs` (the numeric value is illustrative, not a performance target). The previous request-received line is replaced by a question line, and the verbose history-prepared, coordinated-response-generated, and message-exchange-completed lines are removed from the preferred display.

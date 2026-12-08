@@ -157,3 +157,12 @@ Use the [Documentation Index](README.md) to navigate the project guides and spec
 - The AI intent-detection and availability-parameter extraction prompts remain separate from Prompt Builder.
 
 The next prompt-related work is to review the assembled module content against the original monolithic prompt, correct any omissions or wording drift, and only then consider task-specific prompt selection. Prompt tuning is deliberately deferred while functionality continues to develop.
+## 8 December 2026 — NLU classifier and device verification
+
+The supervised scikit-learn classifier has a recorded five-class evaluation result of 50/50 (100.00%) on the current fixed evaluation set, using 293 training examples and 50 evaluation examples. The configured development threshold is 90%. This is a dataset-specific result, not a guarantee for unseen messages. The next step is to evaluate fresh utterances collected from realistic usage, inspect misclassifications, and expand coverage without training/evaluation leakage.
+
+The runtime `Intent` enum was extended with `AI_REQUIRED` and `OUT_OF_CONTEXT` after tests exposed a missing-label mismatch. The AI-required path remains the fallback for messages not handled by deterministic NLU/domain logic. Keep the rule-based and ML classification responsibilities explicit, and verify that classifier labels map consistently to runtime intents.
+
+A physical mobile-device chat test against the Django development server succeeded, and the user reported that response performance felt very good. Record this as qualitative verification only; do not treat it as a measured latency benchmark. Continue to keep Gemma/LiteRT-LM behind the Django backend rather than exposing the local inference server to the mobile device.
+
+The development logging view was simplified: incoming questions are displayed in light cyan/blue, NLU replies in green, AI/Gemma replies in yellow, and errors in red. The concise reply line includes the response source and elapsed time. The verbose history-preparation and intermediate coordinator timing messages were removed from the preferred console output.

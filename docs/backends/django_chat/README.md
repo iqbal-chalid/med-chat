@@ -398,3 +398,16 @@ All nine modules are currently included for each final AI response. This is a ma
 ### 4 December 2026 verification
 
 After connecting the modular prompt to `GemmaResponder`, the developer ran the chat test suite: 26 tests passed. `python manage.py check` reported no issues. The test results verify the exercised test cases and Django configuration; they do not prove that every original prompt instruction is semantically preserved. See the [Conversation Coordination and NLU guide](CONVERSATION_COORDINATION.md) for the runtime flow and the [Local LLM Performance Baseline](../../performance/medchat_local_llm_performance_baseline.md) for the latest measurements.
+## 8 December 2026 development update
+
+### NLU classifier status
+
+The current supervised classifier uses five labels: `GREETING`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `AI_REQUIRED`, and `OUT_OF_CONTEXT`. The runtime `Intent` enum was extended with `AI_REQUIRED` and `OUT_OF_CONTEXT` after a label mismatch surfaced in response tests. The latest recorded training run used 293 training examples and 50 evaluation examples, achieving 50/50 (100.00%) on that fixed evaluation set against a 90% development threshold. This result must not be treated as guaranteed accuracy on unseen user messages. See the [ML NLU guide](nlu/ml/README.md).
+
+### Physical-device verification
+
+The Flutter client successfully exchanged chat messages from a physical mobile phone with the Django development backend. The user reported very responsive behavior after the NLU improvements. This is qualitative verification rather than a measured latency benchmark. In the local development arrangement, the phone connects to Django over the local network while the LiteRT-LM/Gemma inference service stays on the development machine behind the backend.
+
+### Development logging
+
+The preferred chat console output displays incoming questions in light cyan/blue, NLU reply labels in green, AI/Gemma reply labels in yellow, and errors in red. Reply timing includes the selected source (`[NLU]` or `[AI]`). The old request-received message is replaced by the question line, while verbose history-preparation and intermediate coordinator timing messages are removed from the preferred display. Avoid capturing credentials, tokens, or unnecessary patient information in logs.

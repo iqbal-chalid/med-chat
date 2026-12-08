@@ -429,3 +429,32 @@ The summary's `AVG AI(s)` of 26.85 seconds averages across all 11 cases, includi
 The 4 December run is a point-in-time application evaluation, not a controlled comparison of prompt versions or runtime configurations. The current modular builder loads all nine prompt modules for each final AI response, so modularization should not be interpreted as a token-reduction optimization. Case-level token counts vary substantially, and comparisons with earlier runs require identical test cases, conversation history, model/runtime settings, and prompt content. The current run's 17,869 input tokens should not be compared directly with earlier totals without confirming those conditions.
 
 The result demonstrates that the exercised modular integration paths completed successfully, but the 26 passing tests do not prove full semantic equivalence between the modular prompt and the original `gemma_system_prompt.md`. Content-equivalence review and controlled repeated measurements remain outstanding. Prompt tuning and selective module loading are deferred while functionality development continues.
+## 8.3 Physical mobile-device verification and NLU-first responsiveness (8 December 2026)
+
+The user successfully tested MedChat chat from a physical mobile phone against the Django development backend. The user reported that response performance was very good after the NLU classifier and deterministic routing improvements. This is qualitative end-to-end feedback; no new per-case timing dataset or controlled before/after benchmark was recorded in this session.
+
+The intended local development topology is:
+
+```text
+Physical mobile phone
+        |
+        | HTTP API over the same local network
+        v
+Django / DRF development server (0.0.0.0:8000)
+        |
+        +--> Rule-based NLU
+        |
+        +--> scikit-learn intent classifier (fallback after rules)
+        |
+        +--> Deterministic healthcare/date-time handling
+        |
+        +--> Gemma responder only when generated AI content is required
+                    |
+                    v
+             LiteRT-LM on development machine
+             (127.0.0.1:9379)
+```
+
+The phone should connect to the Django API using the development machine's LAN address. The local LiteRT-LM endpoint remains on the development machine and is accessed by Django; it should not be exposed directly to the phone or public network. The development server should be bound to `0.0.0.0` for LAN testing and protected by the local network/firewall configuration.
+
+The latest classifier evaluation checkpoint is 293 training examples and 50 held-out evaluation examples across five intents, with 50/50 correct predictions (100.00%) on that fixed set. This is not an inference latency result and must not be interpreted as perfect generalization. The most useful next performance measurement is to collect per-request route and elapsed-time data on the physical device, separating deterministic NLU handling from AI/Gemma fallback calls.

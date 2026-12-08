@@ -165,3 +165,25 @@ The Gemma responder now uses a Prompt Builder to assemble its final system instr
 The runtime path is conditional: deterministic NLU responses can return directly. When final AI generation is required, Prompt Builder assembles the core prompt, then the responder adds dynamic date/time context, optional task context, and conversation history before calling Gemma. The AI intent-detection and availability-extraction prompts remain separate at this stage.
 
 This makes prompt maintenance and category-specific refinement easier. It does not yet reduce input tokens because all nine modules are loaded for every final AI response. The original monolithic prompt remains available as a reference/fallback until content equivalence is reviewed. See the [Django Chat Backend Guide](backends/django_chat/README.md#modular-system-prompt-and-prompt-builder).
+## 13. NLU classifier and mobile verification (8 December 2026)
+
+The NLU work now includes a supervised intent classifier built with scikit-learn. The training pipeline uses TF-IDF features and Logistic Regression, with separate training and evaluation CSV files. The latest recorded training run contained 293 training examples and 50 held-out evaluation examples across five labels (`AI_REQUIRED`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `GREETING`, and `OUT_OF_CONTEXT`). It achieved 50/50 correct predictions (100.00%) against the current evaluation set, above the configured 90% development threshold.
+
+This score describes only the fixed evaluation set. It does not establish 100% accuracy on new user messages. Confidence values are model scores, not calibrated probabilities of correctness. Continue evaluating fresh, independently written utterances before changing confidence thresholds or declaring the classifier production-ready.
+
+The `Intent` enum was expanded to include `AI_REQUIRED` and `OUT_OF_CONTEXT`, resolving the classification-to-enum mismatch encountered during response testing. The AI-required path remains the fallback for requests that need a generated natural-language response; deterministic paths should continue handling supported simple requests without invoking Gemma.
+
+The application was also exercised from a physical mobile phone against the Django backend on the development machine. The user reported that the interaction felt very responsive after the NLU work. This is a qualitative end-to-end verification, not a measured latency benchmark. In the current local setup, the mobile client reaches Django over the local network; the LiteRT-LM/Gemma service remains local to the development machine and should not be exposed directly to the phone or public network.
+
+### Development-console logging
+
+The chat request logs were simplified to make the processing path easier to inspect. The desired console presentation is:
+
+- Light cyan/blue for the incoming question line (`[CHAT] ------- Question : ...`).
+- Green for an NLU-generated reply label (`[CHAT] [NLU]`).
+- Yellow for an AI/Gemma-generated reply label (`[CHAT] [AI]`).
+- Red for errors; other diagnostic lines retain the terminal's default color.
+
+The concise reply timing line is `[CHAT] [NLU] Reply in ... secs` or `[CHAT] [AI] Reply in ... secs`. The question log replaces the previous request-received line. The verbose history-prepared, coordinated-response-generated, and message-exchange-completed lines were removed from the preferred console view; the overall request-finished duration can remain as a separate request diagnostic.
+
+These are developer-console diagnostics, not a substitute for structured production observability. Avoid logging credentials, tokens, or sensitive patient information. If question text is logged during development, treat the console output as potentially sensitive.

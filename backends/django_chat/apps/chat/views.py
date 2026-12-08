@@ -37,7 +37,6 @@ class ConversationListCreateView(ListCreateAPIView):
         account_model = type(self.request.user)
 
         with transaction.atomic():
-            # Serialize conversation creation for this account.
             account = account_model.objects.select_for_update().get(
                 pk=self.request.user.pk
             )
@@ -75,11 +74,6 @@ class MessageListCreateView(ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         request_start = time.perf_counter()
 
-        logger.info(
-            "[CHAT] Request received | conversation=%s",
-            self.kwargs["conversation_id"],
-        )
-
         try:
             response = super().create(request, *args, **kwargs)
             return response
@@ -107,8 +101,6 @@ class MessageListCreateView(ListCreateAPIView):
             raise ValidationError({"role": "Only USER messages can be submitted."})
 
         # 1. Save user message and generate title if this is the first one.
-        stage_start = time.perf_counter()
-
         with transaction.atomic():
             conversation = get_object_or_404(
                 Conversation.objects.select_for_update(),
@@ -133,14 +125,13 @@ class MessageListCreateView(ListCreateAPIView):
                 update_fields=["title", "updated_at"],
             )
 
+        # Log the user's actual question.
         logger.info(
-            "[CHAT] User message saved | duration=%.3fs",
-            time.perf_counter() - stage_start,
+            "[CHAT] ------- Question : %s",
+            user_message.content,
         )
 
         # 2. Retrieve conversation history.
-        stage_start = time.perf_counter()
-
         history = list(
             Message.objects.filter(
                 conversation=conversation,
@@ -161,18 +152,17 @@ class MessageListCreateView(ListCreateAPIView):
             for message in history
         ]
 
-        logger.info(
-            "[CHAT] History prepared | messages=%d | duration=%.3fs",
-            len(messages),
-            time.perf_counter() - stage_start,
-        )
+        # 3. Coordinate the response.
+        # The responder factory is called only when AI processing is needed.
+        response_source = {"value": "NLU"}
 
-        # 3. Coordinate the response outside the database transaction.
-        stage_start = time.perf_counter()
+        def tracked_responder_factory():
+            response_source["value"] = "AI"
+            return get_responder()
 
         try:
             coordinator = ConversationCoordinator(
-                responder_factory=get_responder,
+                responder_factory=tracked_responder_factory,
             )
 
             response_content = coordinator.process(messages)
@@ -184,14 +174,7 @@ class MessageListCreateView(ListCreateAPIView):
                 detail=f"AI response generation failed: {exc}"
             ) from exc
 
-        logger.info(
-            "[CHAT] Coordinated response generated | duration=%.2fs",
-            time.perf_counter() - stage_start,
-        )
-
         # 4. Save assistant response and update conversation activity.
-        stage_start = time.perf_counter()
-
         with transaction.atomic():
             Message.objects.create(
                 conversation=conversation,
@@ -203,8 +186,10 @@ class MessageListCreateView(ListCreateAPIView):
 
             conversation.save(update_fields=["updated_at"])
 
+        # Log the final response source and total processing time.
         logger.info(
-            "[CHAT] Message exchange completed | duration=%.2fs",
+            "[CHAT] [%s] Reply in %.2f secs",
+            response_source["value"],
             time.perf_counter() - total_start,
         )
 
@@ -219,7 +204,6 @@ class MessageDetailView(RetrieveUpdateDestroyAPIView):
     def perform_update(self, serializer):
         message = serializer.instance
 
-        # Assistant and system messages are backend-owned records.
         if message.role != Message.Role.USER:
             raise ValidationError({"detail": "Only USER messages can be edited."})
 
