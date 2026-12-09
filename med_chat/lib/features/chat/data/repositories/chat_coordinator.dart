@@ -5,18 +5,47 @@ import 'remote_chat_repository.dart';
 
 class ChatCoordinator implements ChatRepository {
   ChatCoordinator({
-    required this._localRepository,
-    required this._remoteRepository,
-    required this._userId,
+    required this.localRepository,
+    required this.remoteRepository,
+    required this.userId,
   });
 
-  final DriftChatRepository _localRepository;
-  final RemoteChatRepository _remoteRepository;
-  final String _userId;
+  final DriftChatRepository localRepository;
+  final RemoteChatRepository remoteRepository;
+  final String userId;
 
   @override
-  Future<List<ConversationSummary>> getConversations(String userId) {
-    return _localRepository.getConversations(userId);
+  Future<List<ConversationSummary>> getConversations(
+    String requestedUserId,
+  ) async {
+    // Django is the source of truth for account conversations.
+    // Import its records into Drift so the UI continues to use stable local IDs.
+    try {
+      final remoteConversations = await remoteRepository.getConversations(
+        requestedUserId,
+      );
+
+      for (final remoteConversation in remoteConversations) {
+        await localRepository.upsertRemoteConversation(
+          userId: requestedUserId,
+          remoteConversation: remoteConversation,
+        );
+      }
+    } catch (_) {
+      // Offline-first fallback: use the cache when it contains data.
+      // If there is no cache, rethrow so the caller does not mistake
+      // a network failure for a genuinely new account.
+      final cachedConversations = await localRepository.getConversations(
+        requestedUserId,
+      );
+
+      if (cachedConversations.isEmpty) rethrow;
+
+      return cachedConversations;
+    }
+
+    // Include locally-created conversations that have not reached Django yet.
+    return await localRepository.getConversations(requestedUserId);
   }
 
   @override
@@ -24,22 +53,61 @@ class ChatCoordinator implements ChatRepository {
     required String userId,
     String title = 'New conversation',
   }) {
-    return _localRepository.createConversation(userId: userId, title: title);
+    // Create locally first.
+    // The remote conversation is created when the first message is submitted.
+    return localRepository.createConversation(userId: userId, title: title);
   }
 
   @override
-  Future<void> deleteConversation(String conversationId) {
-    return _localRepository.deleteConversation(conversationId);
+  Future<void> deleteConversation(String conversationId) async {
+    final remoteId = await localRepository.getRemoteConversationId(
+      conversationId,
+    );
+
+    if (remoteId != null) {
+      await remoteRepository.deleteConversation(remoteId);
+    }
+
+    await localRepository.deleteConversation(conversationId);
   }
 
   @override
-  Future<void> deleteAllConversations(String userId) {
-    return _localRepository.deleteAllConversations(userId);
+  Future<void> deleteAllConversations(String userId) async {
+    final conversations = await localRepository.getConversations(userId);
+
+    for (final conversation in conversations) {
+      await deleteConversation(conversation.id);
+    }
   }
 
   @override
-  Future<List<ChatMessage>> getMessages(String conversationId) {
-    return _localRepository.getMessages(conversationId);
+  Future<List<ChatMessage>> getMessages(String conversationId) async {
+    final cachedMessages = await localRepository.getMessages(conversationId);
+
+    final remoteConversationId = await localRepository.getRemoteConversationId(
+      conversationId,
+    );
+
+    // A conversation created offline has no remote counterpart yet.
+    if (remoteConversationId == null) return cachedMessages;
+
+    try {
+      final remoteMessages = await remoteRepository.getMessages(
+        remoteConversationId,
+      );
+
+      await localRepository.upsertRemoteMessages(
+        conversationId: conversationId,
+        remoteMessages: remoteMessages,
+      );
+
+      return await localRepository.getMessages(conversationId);
+    } catch (_) {
+      // Keep the cached conversation usable when Django is unavailable.
+      if (cachedMessages.isNotEmpty) return cachedMessages;
+
+      rethrow;
+    }
   }
 
   @override
@@ -48,7 +116,7 @@ class ChatCoordinator implements ChatRepository {
     required ChatMessage message,
   }) async {
     // Persist locally before attempting network communication.
-    await _localRepository.addMessage(
+    await localRepository.addMessage(
       conversationId: conversationId,
       message: message,
     );
@@ -71,19 +139,19 @@ class ChatCoordinator implements ChatRepository {
     );
 
     // Submit the user message to Django.
-    await _remoteRepository.addMessage(
+    // Django creates the assistant reply as part of the same request.
+    await remoteRepository.addMessage(
       conversationId: remoteConversationId,
       message: message,
     );
 
-    // Fetch the messages again to retrieve the assistant response.
-    final remoteMessages = await _remoteRepository.getMessages(
+    final remoteMessages = await remoteRepository.getMessages(
       remoteConversationId,
     );
 
     // Locate the latest remote user message with matching content.
-    // This is temporary until client-generated IDs and backend
-    // idempotency support are implemented.
+    // This is temporary until client-generated message IDs/idempotency
+    // are supported.
     var matchingUserIndex = -1;
 
     for (var i = remoteMessages.length - 1; i >= 0; i--) {
@@ -104,45 +172,31 @@ class ChatCoordinator implements ChatRepository {
 
     final remoteUserMessage = remoteMessages[matchingUserIndex];
 
-    await _localRepository.markUserMessageSynced(
+    await localRepository.markUserMessageSynced(
       conversationId: conversationId,
       content: message.content,
       createdAt: message.createdAt,
       remoteMessageId: remoteUserMessage.id,
     );
 
-    // Save assistant responses following this user message.
-    // Stop when the next user message is encountered.
-    for (var i = matchingUserIndex + 1; i < remoteMessages.length; i++) {
-      final remoteMessage = remoteMessages[i];
-
-      if (remoteMessage.sender == MessageSender.user) {
-        break;
-      }
-
-      if (remoteMessage.sender == MessageSender.assistant) {
-        await _localRepository.addSyncedAssistantMessage(
-          conversationId: conversationId,
-          remoteMessageId: remoteMessage.id,
-          content: remoteMessage.content,
-          createdAt: remoteMessage.createdAt,
-        );
-      }
-    }
+    // Import the full remote transcript.
+    // The submitted local user message now carries its remote ID.
+    await localRepository.upsertRemoteMessages(
+      conversationId: conversationId,
+      remoteMessages: remoteMessages,
+    );
   }
 
   Future<String> _getOrCreateRemoteConversation(
     String localConversationId,
   ) async {
-    final existingRemoteId = await _localRepository.getRemoteConversationId(
+    final existingRemoteId = await localRepository.getRemoteConversationId(
       localConversationId,
     );
 
-    if (existingRemoteId != null) {
-      return existingRemoteId;
-    }
+    if (existingRemoteId != null) return existingRemoteId;
 
-    final conversations = await _localRepository.getConversations(_userId);
+    final conversations = await localRepository.getConversations(userId);
 
     ConversationSummary? localConversation;
 
@@ -159,12 +213,12 @@ class ChatCoordinator implements ChatRepository {
       );
     }
 
-    final remoteId = await _remoteRepository.createConversation(
-      userId: _userId,
+    final remoteId = await remoteRepository.createConversation(
+      userId: userId,
       title: localConversation.title,
     );
 
-    await _localRepository.setRemoteConversationId(
+    await localRepository.setRemoteConversationId(
       conversationId: localConversationId,
       remoteId: remoteId,
     );

@@ -34,8 +34,6 @@ class DriftChatRepository implements ChatRepository {
 
       var title = row.title;
 
-      // Repair default titles using the first user message.
-      // This also fixes conversations created before this update.
       if (title == _defaultTitle) {
         final firstUserMessageQuery = _database.select(_database.messages)
           ..where(
@@ -150,6 +148,143 @@ class DriftChatRepository implements ChatRepository {
     final conversation = await query.getSingleOrNull();
 
     return conversation?.remoteId;
+  }
+
+  /// Imports a Django conversation into the local database.
+  ///
+  /// The local auto-increment ID is retained for UI navigation.
+  /// The Django UUID is stored separately as remoteId.
+  Future<String> upsertRemoteConversation({
+    required String userId,
+    required ConversationSummary remoteConversation,
+  }) async {
+    return _database.transaction(() async {
+      final existingQuery = _database.select(_database.conversations)
+        ..where(
+          (table) =>
+              table.userId.equals(userId) &
+              table.remoteId.equals(remoteConversation.id),
+        );
+
+      final existing = await existingQuery.getSingleOrNull();
+
+      if (existing != null) {
+        await (_database.update(
+          _database.conversations,
+        )..where((table) => table.id.equals(existing.id))).write(
+          ConversationsCompanion(
+            sessionNumber: Value(remoteConversation.sessionNumber),
+            title: Value(remoteConversation.title),
+            createdAt: Value(remoteConversation.createdAt),
+            updatedAt: Value(remoteConversation.updatedAt),
+            syncStatus: const Value(_syncSynced),
+          ),
+        );
+
+        await _advanceConversationSequence(
+          userId: userId,
+          sessionNumber: remoteConversation.sessionNumber,
+        );
+
+        return existing.id.toString();
+      }
+
+      final localId = await _database
+          .into(_database.conversations)
+          .insert(
+            ConversationsCompanion.insert(
+              userId: Value(userId),
+              remoteId: Value(remoteConversation.id),
+              sessionNumber: Value(remoteConversation.sessionNumber),
+              title: Value(remoteConversation.title),
+              syncStatus: const Value(_syncSynced),
+              createdAt: Value(remoteConversation.createdAt),
+              updatedAt: Value(remoteConversation.updatedAt),
+            ),
+          );
+
+      await _advanceConversationSequence(
+        userId: userId,
+        sessionNumber: remoteConversation.sessionNumber,
+      );
+
+      return localId.toString();
+    });
+  }
+
+  Future<void> _advanceConversationSequence({
+    required String userId,
+    required int sessionNumber,
+  }) async {
+    final sequenceQuery = _database.select(_database.conversationSequences)
+      ..where((table) => table.userId.equals(userId));
+
+    final sequence = await sequenceQuery.getSingleOrNull();
+    final requiredNextNumber = sessionNumber + 1;
+
+    if (sequence == null) {
+      await _database
+          .into(_database.conversationSequences)
+          .insert(
+            ConversationSequencesCompanion.insert(
+              userId: userId,
+              nextSessionNumber: requiredNextNumber,
+            ),
+          );
+
+      return;
+    }
+
+    if (sequence.nextSessionNumber < requiredNextNumber) {
+      await (_database.update(
+        _database.conversationSequences,
+      )..where((table) => table.userId.equals(userId))).write(
+        ConversationSequencesCompanion(
+          nextSessionNumber: Value(requiredNextNumber),
+        ),
+      );
+    }
+  }
+
+  // --------------------------------------------------
+  // Message synchronization
+  // --------------------------------------------------
+
+  /// Imports remote messages without creating duplicates.
+  ///
+  /// The caller must synchronize any optimistic local user message
+  /// before importing its remote counterpart.
+  Future<void> upsertRemoteMessages({
+    required String conversationId,
+    required List<ChatMessage> remoteMessages,
+  }) async {
+    final localId = int.parse(conversationId);
+
+    await _database.transaction(() async {
+      for (final message in remoteMessages) {
+        final existingQuery = _database.select(_database.messages)
+          ..where((table) => table.remoteId.equals(message.id));
+
+        final existing = await existingQuery.getSingleOrNull();
+
+        if (existing != null) continue;
+
+        await _database
+            .into(_database.messages)
+            .insert(
+              MessagesCompanion.insert(
+                conversationId: localId,
+                role: message.sender == MessageSender.user
+                    ? 'user'
+                    : 'assistant',
+                content: message.content,
+                remoteId: Value(message.id),
+                syncStatus: const Value(_syncSynced),
+                createdAt: Value(message.createdAt),
+              ),
+            );
+      }
+    });
   }
 
   Future<void> setRemoteConversationId({
