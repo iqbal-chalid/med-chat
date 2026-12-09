@@ -1,5 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.utils.formats import date_format
+from django.utils.html import format_html
 
 from .models import Account, AuthIdentity
 
@@ -10,10 +12,8 @@ class AccountAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "account_label",
-        "username",
+        "user_details",
         "email",
-        "created_at",
-        "updated_at",
     )
 
     list_display_links = ("id", "account_label")
@@ -78,14 +78,26 @@ class AccountAdmin(admin.ModelAdmin):
 
         return "Account"
 
-    @admin.display(description="Username")
-    def username(self, obj):
+    @admin.display(description="User")
+    def user_details(self, obj):
         user = self.get_linked_user(obj)
 
-        if user:
-            return user.get_username()
+        username = user.get_username() if user else "Unlinked account"
 
-        return "-"
+        return format_html(
+            '<div style="font-size: inherit; '
+            'font-weight: normal; margin-bottom: 8px;">'
+            "{}</div>"
+            '<div style="font-size: 12px; line-height: 1.8;">'
+            '<div><span style="color: #6b7280;">Created:</span> '
+            "{}</div>"
+            '<div><span style="color: #6b7280;">Updated:</span> '
+            "{}</div>"
+            "</div>",
+            username,
+            date_format(obj.created_at, "DATETIME_FORMAT"),
+            date_format(obj.updated_at, "DATETIME_FORMAT"),
+        )
 
     @admin.display(description="Email")
     def email(self, obj):
