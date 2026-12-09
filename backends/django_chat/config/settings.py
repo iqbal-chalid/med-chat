@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.chat",
     "apps.healthcare",
+    "apps.configuration",
 ]
 
 MIDDLEWARE = [

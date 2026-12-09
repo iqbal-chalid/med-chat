@@ -1,6 +1,6 @@
 # MedChat
 
-MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes authenticated chat, Drift-backed local persistence, a local-first chat coordinator that connects to Django REST APIs, deterministic NLU handling with AI fallback, modular prompt assembly for Gemma, local Gemma inference through LiteRT-LM, and a healthcare domain foundation for doctor and schedule availability.
+MedChat is an offline-first conversational application platform built around a Flutter client and replaceable backend/AI-provider boundaries. The current implementation includes authenticated chat, Drift-backed local persistence, a local-first chat coordinator that connects to Django REST APIs, deterministic NLU handling with AI fallback, modular prompt assembly for Gemma, local Gemma inference through LiteRT-LM, a healthcare domain foundation for doctor and schedule availability, and a Django-backed application configuration endpoint for localized welcome content.
 
 This repository-level README is the main entry point. It describes the repository and points to the implementation guides and architecture specifications.
 
@@ -98,3 +98,12 @@ The user confirmed that login and a basic message exchange returned a response. 
 This is the initial online-chat integration, not a completed synchronization system. Automatic retries, connectivity-triggered synchronization, robust request idempotency, remote deletion synchronization, and full reconciliation of remote history are not implemented. Message matching currently relies on content and timestamps as a temporary correlation mechanism; do not treat it as safe for concurrent identical messages or automatic retries.
 
 See [Flutter Client](docs/med_chat/README.md), [Project Overview](docs/PROJECT_OVERVIEW.md), [Conversation Coordination](docs/CONVERSATION_COORDINATION.md), and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
+
+
+## 9 December 2026 — Application configuration and localized welcome
+
+The Django `apps.configuration` app now provides a public, read-only configuration endpoint at `GET /api/configuration/?language={id|en}`. It returns application settings and localized content. `AppSetting` stores global application settings, while `LocalizedContent` stores language-specific text. The seeded `welcome_message` content is available in Indonesian (`id`) and English (`en`).
+
+The Flutter client reads the saved language code from `PreferencesService` and requests the matching welcome message through `RemoteConfigurationDataSource`. `ChatCubit` displays the welcome as a temporary assistant-side UI message for a new/empty chat; it is not submitted to Django as a chat message, persisted in Drift, or sent to the AI responder. Existing conversations with messages do not receive the welcome again. If configuration retrieval fails or times out, chat continues without the welcome message.
+
+This is a first configuration capability, not the complete server-driven configuration system. Theme/branding delivery, versioning, caching, administration UI, and a general configuration synchronization policy remain future work. See the [Application Configuration Specification](docs/platform/APPLICATION_CONFIGURATION_SPECIFICATION.md), [Flutter Client](docs/med_chat/README.md), and [Django Backend](docs/backends/django_chat/README.md).

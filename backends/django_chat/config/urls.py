@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
+
 from .views import hello_api
 
 urlpatterns = [
@@ -7,4 +8,5 @@ urlpatterns = [
     path("api/hello/", hello_api),
     path("api/", include("apps.chat.urls")),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/configuration/", include("apps.configuration.urls")),
 ]

@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/storage/preferences_service.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.onAccountLogin});
+  const LoginPage({
+    required this.preferencesService,
+    super.key,
+    this.onAccountLogin,
+  });
 
+  final PreferencesService preferencesService;
   final Future<void> Function(String email, String password)? onAccountLogin;
 
   @override
@@ -17,8 +23,19 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  late String _languageCode;
+
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _isSavingLanguage = false;
+
+  bool get _isIndonesian => _languageCode == 'id';
+
+  @override
+  void initState() {
+    super.initState();
+    _languageCode = widget.preferencesService.languageCode;
+  }
 
   @override
   void dispose() {
@@ -27,11 +44,43 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  Future<void> _changeLanguage(String? languageCode) async {
+    if (languageCode == null || languageCode == _languageCode) return;
+
+    setState(() => _isSavingLanguage = true);
+
+    try {
+      await widget.preferencesService.setLanguageCode(languageCode);
+
+      if (!mounted) return;
+
+      setState(() {
+        _languageCode = languageCode;
+      });
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          _isIndonesian
+              ? 'Gagal menyimpan pilihan bahasa.'
+              : 'Failed to save language preference.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSavingLanguage = false);
+      }
+    }
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
     if (widget.onAccountLogin == null) {
-      _showMessage('Remote authentication is not connected yet.');
+      _showMessage(
+        _isIndonesian
+            ? 'Autentikasi belum terhubung.'
+            : 'Remote authentication is not connected yet.',
+      );
       return;
     }
 
@@ -44,7 +93,11 @@ class _LoginPageState extends State<LoginPage> {
       );
     } catch (e) {
       if (mounted) {
-        _showMessage('Login failed. Please try again.');
+        _showMessage(
+          _isIndonesian
+              ? 'Login gagal. Silakan coba lagi.'
+              : 'Login failed. Please try again.',
+        );
       }
     } finally {
       if (mounted) {
@@ -76,6 +129,8 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 24),
                   _buildLoginButton(),
                   const SizedBox(height: 24),
+                  _buildLanguageSelector(),
+                  const SizedBox(height: 20),
                   _buildFooter(),
                 ],
               ),
@@ -112,10 +167,12 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Your healthcare conversation companion',
+        Text(
+          _isIndonesian
+              ? 'Asisten percakapan layanan kesehatan Anda'
+              : 'Your healthcare conversation companion',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
         ),
       ],
     );
@@ -127,44 +184,45 @@ class _LoginPageState extends State<LoginPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Welcome to MedChat',
-            style: TextStyle(
+          Text(
+            _isIndonesian ? 'Selamat datang di MedChat' : 'Welcome to MedChat',
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Sign in to continue.',
-            style: TextStyle(color: AppColors.textSecondary),
+          Text(
+            _isIndonesian ? 'Masuk untuk melanjutkan.' : 'Sign in to continue.',
+            style: const TextStyle(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 28),
-
           _buildTextField(
             controller: _emailController,
-            label: 'Email address',
+            label: _isIndonesian ? 'Alamat email' : 'Email address',
             icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
-                return 'Please enter your email';
+                return _isIndonesian
+                    ? 'Masukkan alamat email Anda'
+                    : 'Please enter your email';
               }
 
               if (!value.contains('@')) {
-                return 'Please enter a valid email';
+                return _isIndonesian
+                    ? 'Masukkan alamat email yang valid'
+                    : 'Please enter a valid email';
               }
 
               return null;
             },
           ),
-
           const SizedBox(height: 16),
-
           _buildTextField(
             controller: _passwordController,
-            label: 'Password',
+            label: _isIndonesian ? 'Kata sandi' : 'Password',
             icon: Icons.lock_outline,
             obscureText: _obscurePassword,
             suffixIcon: IconButton(
@@ -182,7 +240,9 @@ class _LoginPageState extends State<LoginPage> {
             ),
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return 'Please enter your password';
+                return _isIndonesian
+                    ? 'Masukkan kata sandi Anda'
+                    : 'Please enter your password';
               }
 
               return null;
@@ -229,27 +289,59 @@ class _LoginPageState extends State<LoginPage> {
                   color: Colors.white,
                 ),
               )
-            : const Row(
+            : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'Sign In',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    _isIndonesian ? 'Masuk' : 'Sign In',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  SizedBox(width: 8),
-                  Icon(Icons.arrow_forward_rounded, size: 18),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward_rounded, size: 18),
                 ],
               ),
       ),
     );
   }
 
+  Widget _buildLanguageSelector() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.language_rounded, size: 20, color: AppColors.textSecondary),
+        const SizedBox(width: 8),
+        Text(
+          _isIndonesian ? 'Bahasa' : 'Language',
+          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        ),
+        const SizedBox(width: 12),
+        DropdownButton<String>(
+          value: _languageCode,
+          underline: const SizedBox.shrink(),
+          borderRadius: BorderRadius.circular(12),
+          onChanged: _isSavingLanguage ? null : _changeLanguage,
+          items: const [
+            DropdownMenuItem(value: 'id', child: Text('🇮🇩 Indonesia')),
+            DropdownMenuItem(value: 'en', child: Text('🇬🇧 English')),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _buildFooter() {
-    return const Text(
-      'MedChat helps you explore healthcare information '
-      'and services. It does not replace professional medical advice.',
+    return Text(
+      _isIndonesian
+          ? 'MedChat membantu Anda mendapatkan informasi dan layanan '
+                'kesehatan. Aplikasi ini tidak menggantikan saran medis '
+                'dari tenaga profesional.'
+          : 'MedChat helps you explore healthcare information '
+                'and services. It does not replace professional medical advice.',
       textAlign: TextAlign.center,
-      style: TextStyle(
+      style: const TextStyle(
         fontSize: 12,
         height: 1.5,
         color: AppColors.textSecondary,

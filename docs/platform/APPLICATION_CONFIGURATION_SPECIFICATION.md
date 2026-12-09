@@ -19,3 +19,18 @@ Administrators manage branding assets and published configuration. Native launch
 
 ## Lifecycle and delivery
 Configuration supports draft and published states, preview, and versioning. Flutter retrieves published configuration, caches it locally, and refreshes when online. Cached configuration supports offline continuity but is not authoritative. Django remains the source of published configuration. Configuration is separate from runtime workflow state.
+
+
+## Current implementation checkpoint (9 December 2026)
+
+The first backend configuration slice is implemented in Django `apps.configuration`:
+
+- `AppSetting` stores global application settings.
+- `LocalizedContent` stores language-specific content.
+- `GET /api/configuration/?language={languageCode}` returns the selected language, a `settings` collection, and a `content` collection.
+- The initial `welcome_message` content is seeded for Indonesian (`id`) and English (`en`).
+- The endpoint is public and read-only. Sensitive values must not be stored in either model.
+
+The Flutter client reads the locally persisted language preference and requests the matching welcome content. The welcome is displayed as a transient assistant message in a new/empty chat; it is not a persisted conversation message and is not sent to the AI responder. Existing conversations with messages do not receive it again. A configuration request failure is non-fatal and the chat continues without the welcome.
+
+This implementation covers localized welcome content only. The broader lifecycle described above—draft/published configuration, preview, versioning, theme and branding delivery, offline cache, and refresh/synchronization policy—remains a target design, not an implemented feature.

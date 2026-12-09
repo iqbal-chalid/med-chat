@@ -198,3 +198,24 @@ Hard questions that should reach the AI/Gemma fallback are still being tested by
 ### Scope boundary
 
 The current implementation is the first local-first online chat integration, not a finished offline synchronization engine. A locally persisted message may remain pending when a network request fails; automatic retry and duplicate-safe replay are not yet available. The content-based matching used to associate the posted user message with the fetched remote record is temporary and must not be treated as an idempotency guarantee.
+
+
+## 9 December 2026 — Localized application welcome configuration
+
+### Completed in this iteration
+
+- Added the Django `apps.configuration` app with `AppSetting` and `LocalizedContent` models.
+- Added the public read-only `GET /api/configuration/` endpoint with a language query parameter and a `seed_configuration` management command.
+- Seeded Indonesian (`id`) and English (`en`) `welcome_message` content.
+- Added Flutter `RemoteConfigurationDataSource` and connected it to the saved language preference.
+- Passed the localized welcome text to `ChatCubit` and displayed it as a temporary assistant UI message for new/empty chats.
+- Kept the welcome out of chat persistence and AI inference; existing conversations with messages are not modified.
+- Made configuration retrieval failure non-fatal so the user can continue into chat without the welcome.
+- `flutter analyze` completed with no issues after the Flutter changes.
+
+### Remaining configuration work
+
+- Load the chat immediately and retrieve configuration in the background rather than waiting for the bounded configuration request.
+- Define configuration versioning, publication lifecycle, caching, and refresh behavior.
+- Add server-driven theme/branding delivery and an appropriate administration workflow.
+- Add focused automated tests for language selection, missing localized content, request failure, and welcome-message display rules.

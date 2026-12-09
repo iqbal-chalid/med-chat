@@ -28,3 +28,8 @@ These specifications are conceptual contracts. Concrete API schemas, database mo
 - [Development Roadmap](../DEVELOPMENT_ROADMAP.md)
 - [Backend Application Architecture](../ARCHITECTURE.md)
 - [UI and GENUI Guidelines](../UI_GUIDELINES.md)
+
+
+## Implementation status note (9 December 2026)
+
+A limited application-configuration endpoint is now implemented for global settings and localized text, including the Indonesian/English chat welcome message. The [Application Configuration Specification](APPLICATION_CONFIGURATION_SPECIFICATION.md) records this implemented slice separately from the broader target design for theme, branding, publication, versioning, and offline caching. Other platform specifications remain architectural guidance unless their implementation is explicitly recorded in the project overview or relevant implementation guide.

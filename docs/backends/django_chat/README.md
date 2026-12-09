@@ -420,3 +420,17 @@ The Flutter client now uses a `ChatCoordinator` that composes local Drift persis
 No new inference endpoint was introduced. The existing `MessageListCreateView` / message creation flow remains responsible for persisting the USER message, running NLU-first routing, invoking the configured AI responder when required, and persisting the ASSISTANT response. The Flutter app continues to communicate with Django only; it does not access the local LiteRT-LM server directly.
 
 The user confirmed that authenticated login and a basic message exchange worked from Flutter. AI-required hard-question coverage is still being verified. Client-side automatic retry, request idempotency, remote delete propagation, and full synchronization remain outside the completed scope.
+
+
+## 9 December 2026 — Application configuration API
+
+A new `apps.configuration` Django app provides the first backend-managed application configuration capability. It contains:
+
+- `AppSetting` for global key/value application settings.
+- `LocalizedContent` for language-specific text identified by a key and language code.
+- Serializers and a public read-only API view.
+- A `seed_configuration` management command for initial settings and localized content.
+
+The endpoint is `GET /api/configuration/`. Pass `language=id` or `language=en` to retrieve localized content for that language. The response includes a `language` value, a `settings` collection, and a `content` collection. The initial localized entry is `welcome_message`. The Flutter client uses this content for its post-login chat welcome experience. The endpoint is read-only and public; do not store secrets in `AppSetting` or `LocalizedContent`.
+
+This endpoint does not yet provide a full configuration lifecycle: draft/published states, versioning, caching policy, theme/branding assets, and an administration workflow beyond Django admin are not part of the current scope.

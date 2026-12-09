@@ -3,12 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/storage/preferences_service.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 
 import '../../data/datasources/remote_chat_data_source.dart';
 import '../../data/repositories/chat_coordinator.dart';
 import '../../data/repositories/drift_chat_repository.dart';
 import '../../data/repositories/remote_chat_repository.dart';
+
+import '../../../../core/config/remote_configuration_data_source.dart';
 
 import '../cubit/chat_cubit.dart';
 import '../cubit/chat_state.dart';
@@ -27,12 +30,15 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final ScrollController _scrollController = ScrollController();
 
-  late final ChatCubit _chatCubit;
+  ChatCubit? _chatCubit;
 
   @override
   void initState() {
     super.initState();
+    _initializeChat();
+  }
 
+  Future<void> _initializeChat() async {
     final authState = context.read<AuthCubit>().state;
     final user = authState.user!;
 
@@ -52,12 +58,41 @@ class _ChatPageState extends State<ChatPage> {
       userId: user.id,
     );
 
-    _chatCubit = ChatCubit(repository: repository, userId: user.id);
+    // Read the user's saved language preference.
+    final preferencesService = context.read<PreferencesService>();
+    final languageCode = preferencesService.languageCode;
 
-    _chatCubit.initialize();
+    // Retrieve the localized welcome message.
+    String? welcomeMessage;
+
+    try {
+      final configurationDataSource = RemoteConfigurationDataSource(
+        apiClient.dio,
+      );
+
+      welcomeMessage = await configurationDataSource
+          .getWelcomeMessage(languageCode: languageCode)
+          .timeout(const Duration(seconds: 3));
+    } catch (error) {
+      debugPrint('Unable to load welcome message: $error');
+    }
+
+    if (!mounted) return;
+
+    final chatCubit = ChatCubit(
+      repository: repository,
+      userId: user.id,
+      welcomeMessage: welcomeMessage,
+    );
+
+    _chatCubit = chatCubit;
+
+    chatCubit.initialize();
+
+    setState(() {});
   }
 
-  void _showConversationHistory() {
+  void _showConversationHistory(ChatCubit chatCubit) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -68,14 +103,14 @@ class _ChatPageState extends State<ChatPage> {
       ),
       builder: (sheetContext) {
         return BlocProvider.value(
-          value: _chatCubit,
+          value: chatCubit,
           child: ConversationHistorySheet(
             onSelectConversation: (conversationId) {
               Navigator.pop(sheetContext);
-              _chatCubit.switchConversation(conversationId);
+              chatCubit.switchConversation(conversationId);
             },
             onNewChat: () {
-              _chatCubit.newChat();
+              chatCubit.newChat();
             },
           ),
         );
@@ -98,14 +133,21 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _chatCubit.close();
+    _chatCubit?.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final chatCubit = _chatCubit;
+
+    // Show a loading indicator while configuration is being retrieved.
+    if (chatCubit == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
     return BlocProvider.value(
-      value: _chatCubit,
+      value: chatCubit,
       child: BlocConsumer<ChatCubit, ChatState>(
         listener: (context, state) {
           _scrollToBottom();
@@ -129,14 +171,14 @@ class _ChatPageState extends State<ChatPage> {
               ),
               actions: [
                 IconButton(
-                  onPressed: state.isLoading ? null : _showConversationHistory,
+                  onPressed: state.isLoading
+                      ? null
+                      : () => _showConversationHistory(chatCubit),
                   icon: const Icon(Icons.history),
                   tooltip: 'Chat history',
                 ),
                 IconButton(
-                  onPressed: state.isLoading
-                      ? null
-                      : () => _chatCubit.newChat(),
+                  onPressed: state.isLoading ? null : () => chatCubit.newChat(),
                   icon: const Icon(Icons.add_comment_outlined),
                   tooltip: 'New chat',
                 ),
@@ -171,7 +213,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
 
                 MessageInput(
-                  onSend: _chatCubit.addUserMessage,
+                  onSend: chatCubit.addUserMessage,
                   isSending: state.isSending,
                 ),
               ],

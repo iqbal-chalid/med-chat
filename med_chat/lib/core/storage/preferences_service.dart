@@ -21,7 +21,12 @@ class PreferencesService {
   }
 
   // Language preference
-  String get languageCode => _preferences.getString('language_code') ?? 'en';
+  static const defaultLanguageCode = 'id';
+
+  String get languageCode =>
+      _preferences.getString('language_code') ?? defaultLanguageCode;
+
+  bool get hasLanguagePreference => _preferences.containsKey('language_code');
 
   Future<bool> setLanguageCode(String value) {
     return _preferences.setString('language_code', value);

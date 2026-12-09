@@ -5,15 +5,36 @@ import '../../models/chat_message.dart';
 import 'chat_state.dart';
 
 class ChatCubit extends Cubit<ChatState> {
-  ChatCubit({required this.repository, required this.userId})
-    : super(const ChatState());
+  ChatCubit({
+    required this.repository,
+    required this.userId,
+    this.welcomeMessage,
+  }) : super(const ChatState());
 
   final ChatRepository repository;
   final String userId;
+  final String? welcomeMessage;
 
   // Identifies the latest conversation selection operation.
   // Prevents older asynchronous operations from overriding newer selections.
   int _selectionRequestId = 0;
+
+  List<ChatMessage> _withWelcomeMessage(List<ChatMessage> messages) {
+    final content = welcomeMessage?.trim();
+
+    if (messages.isNotEmpty || content == null || content.isEmpty) {
+      return messages;
+    }
+
+    return [
+      ChatMessage(
+        id: 'welcome',
+        sender: MessageSender.assistant,
+        content: content,
+        createdAt: DateTime.now(),
+      ),
+    ];
+  }
 
   // --------------------------------------------------
   // Initialization
@@ -45,7 +66,7 @@ class ChatCubit extends Cubit<ChatState> {
           state.copyWith(
             conversations: updatedConversations,
             activeConversationId: id,
-            messages: messages,
+            messages: _withWelcomeMessage(messages),
             clearError: true,
           ),
         );
@@ -273,7 +294,7 @@ class ChatCubit extends Cubit<ChatState> {
         state.copyWith(
           conversations: conversations,
           activeConversationId: id,
-          messages: const [],
+          messages: _withWelcomeMessage(const []),
           clearError: true,
         ),
       );
@@ -342,7 +363,7 @@ class ChatCubit extends Cubit<ChatState> {
           state.copyWith(
             conversations: updatedConversations,
             activeConversationId: id,
-            messages: const [],
+            messages: _withWelcomeMessage(const []),
             sendingConversationIds: updatedSendingIds,
             messageErrors: updatedErrors,
             clearError: true,

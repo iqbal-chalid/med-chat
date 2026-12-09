@@ -133,7 +133,7 @@ This is still a basic text response exchange. The backend now has an NLU-first c
 
 ## Current limitations and follow-ups
 
-- No completed server-driven theme/configuration API.
+- A limited application-configuration API is implemented for global settings and localized content. Server-driven theme/branding, versioning, caching, and administration are not yet implemented.
 - No complete dynamic server-driven GENUI workflow rendering in live chat.
 - No workflow/action protocol implementation yet.
 - Token refresh and expired-session recovery require further work.
@@ -153,3 +153,12 @@ This is still a basic text response exchange. The backend now has an NLU-first c
 - [Backend Services](../backends/README.md)
 - [Django Backend](../backends/django_chat/README.md)
 - [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md)
+
+
+## Application configuration and localized welcome (9 December 2026)
+
+The Flutter client uses `PreferencesService` (`lib/core/storage/preferences_service.dart`) to retain the selected language code (`id` or `en`) locally. After entering the chat page, `RemoteConfigurationDataSource` (`lib/core/config/remote_configuration_data_source.dart`) requests `GET /api/configuration/?language={languageCode}` through the shared `ApiClient`. It reads the `welcome_message` item from the response's `content` list.
+
+`ChatPage` passes the retrieved text to `ChatCubit`. For a new/empty chat, the cubit adds a temporary `ChatMessage` with assistant sender so the normal message list can render it. This item is presentation-only: it is not stored in Drift, posted to the Django message endpoint, or sent to Gemma. Existing conversations with messages are not given another welcome message. Starting a new chat displays the localized welcome again.
+
+The configuration request is bounded by a short timeout and errors are handled as non-fatal. If the endpoint cannot be reached, the chat remains usable and simply omits the welcome. The current implementation waits for this bounded request before constructing the chat cubit; a future improvement may load chat immediately and retrieve configuration in the background.

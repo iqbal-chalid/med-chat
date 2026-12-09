@@ -163,3 +163,8 @@ ChatPage
 The Django message-create endpoint accepts the user message and performs the NLU-first/AI-fallback response generation in the existing backend flow. The Flutter client does not call LiteRT-LM or Gemma directly. The POST response represents the submitted user message, so the client performs a subsequent GET to obtain the assistant message.
 
 This integration currently proves the basic online exchange. It does not yet implement a durable synchronization manager, automatic retry, connectivity monitoring, idempotent client request IDs, safe replay after ambiguous network failures, remote deletion propagation, or complete remote-history reconciliation. The current content-based message correlation is a temporary first-pass mechanism and must be replaced before automatic retries or concurrent identical sends are supported.
+
+
+## 12. Application configuration implementation (9 December 2026)
+
+The current Django backend includes `apps.configuration`, which provides global settings and language-specific content through a public read-only endpoint. Flutter currently uses the localized `welcome_message` returned for the saved language preference. This is a limited implemented slice of the target UI/configuration service; server-driven theme/branding, versioning, caching, and general declarative UI configuration remain unimplemented.

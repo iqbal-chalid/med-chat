@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/database/app_database.dart';
 import '../core/network/api_client.dart';
+import '../core/storage/preferences_service.dart';
 import '../core/theme/app_theme.dart';
 
 import '../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../features/auth/data/datasources/auth_session_storage.dart';
 import '../features/auth/data/datasources/auth_token_storage.dart';
-
 import '../features/auth/data/repositories/remote_auth_repository.dart';
 
 import '../features/auth/presentation/cubit/auth_cubit.dart';
@@ -30,13 +31,21 @@ class MedChatApp extends StatefulWidget {
 class _MedChatAppState extends State<MedChatApp> {
   late final AuthCubit _authCubit;
   late final ApiClient _apiClient;
+  late final PreferencesService _preferencesService;
+  late final GoRouter _appRouter;
 
   @override
   void initState() {
     super.initState();
 
     // --------------------------------------------------
-    // Storage
+    // Preferences
+    // --------------------------------------------------
+
+    _preferencesService = PreferencesService(widget.sharedPreferences);
+
+    // --------------------------------------------------
+    // Authentication storage
     // --------------------------------------------------
 
     final sessionStorage = AuthSessionStorage(widget.sharedPreferences);
@@ -72,6 +81,12 @@ class _MedChatAppState extends State<MedChatApp> {
     _authCubit = AuthCubit(accountRepository: accountRepository);
 
     // --------------------------------------------------
+    // Application router
+    // --------------------------------------------------
+
+    _appRouter = createAppRouter(preferencesService: _preferencesService);
+
+    // --------------------------------------------------
     // Restore previous session
     // --------------------------------------------------
 
@@ -84,6 +99,8 @@ class _MedChatAppState extends State<MedChatApp> {
   void dispose() {
     _authCubit.close();
     _apiClient.dio.close();
+    _appRouter.dispose();
+
     super.dispose();
   }
 
@@ -92,23 +109,26 @@ class _MedChatAppState extends State<MedChatApp> {
     return RepositoryProvider<AppDatabase>(
       create: (_) => AppDatabase(),
       dispose: (database) => database.close(),
-      child: RepositoryProvider<ApiClient>.value(
-        value: _apiClient,
-        child: BlocProvider.value(
-          value: _authCubit,
-          child: BlocListener<AuthCubit, AuthState>(
-            listener: (context, state) {
-              if (state.status == AuthStatus.authenticated) {
-                appRouter.goNamed('chat');
-              } else if (state.status == AuthStatus.unauthenticated) {
-                appRouter.goNamed('login');
-              }
-            },
-            child: MaterialApp.router(
-              title: 'MedChat',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light,
-              routerConfig: appRouter,
+      child: RepositoryProvider<PreferencesService>.value(
+        value: _preferencesService,
+        child: RepositoryProvider<ApiClient>.value(
+          value: _apiClient,
+          child: BlocProvider<AuthCubit>.value(
+            value: _authCubit,
+            child: BlocListener<AuthCubit, AuthState>(
+              listener: (context, state) {
+                if (state.status == AuthStatus.authenticated) {
+                  _appRouter.goNamed('chat');
+                } else if (state.status == AuthStatus.unauthenticated) {
+                  _appRouter.goNamed('login');
+                }
+              },
+              child: MaterialApp.router(
+                title: 'MedChat',
+                debugShowCheckedModeBanner: false,
+                theme: AppTheme.light,
+                routerConfig: _appRouter,
+              ),
             ),
           ),
         ),

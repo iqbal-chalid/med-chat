@@ -22,30 +22,93 @@ class MessageList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
+    final children = <Widget>[];
+    DateTime? previousDate;
+
+    for (final message in messages) {
+      final localDate = message.createdAt.toLocal();
+
+      if (previousDate == null ||
+          !DateUtils.isSameDay(previousDate, localDate)) {
+        children.add(_DateSeparator(date: localDate));
+        children.add(const SizedBox(height: 12));
+      }
+
+      children.add(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MessageBubble(message: message),
+            if (messageError != null &&
+                message.id == messageError!.messageId) ...[
+              const SizedBox(height: 8),
+              _MessageErrorPanel(error: messageError!),
+            ],
+          ],
+        ),
+      );
+
+      children.add(const SizedBox(height: 16));
+
+      previousDate = localDate;
+    }
+
+    if (isSending) {
+      children.add(const _TypingIndicator());
+    }
+
+    return ListView(
       controller: scrollController,
       padding: const EdgeInsets.all(16),
-      itemCount: messages.length + (isSending ? 1 : 0),
-      separatorBuilder: (_, _) => const SizedBox(height: 16),
-      itemBuilder: (context, index) {
-        if (index < messages.length) {
-          final message = messages[index];
+      children: children,
+    );
+  }
+}
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              MessageBubble(message: message),
-              if (messageError != null &&
-                  message.id == messageError!.messageId) ...[
-                const SizedBox(height: 8),
-                _MessageErrorPanel(error: messageError!),
-              ],
-            ],
-          );
-        }
+// --------------------------------------------------
+// Date separator
+// --------------------------------------------------
 
-        return const _TypingIndicator();
-      },
+class _DateSeparator extends StatelessWidget {
+  const _DateSeparator({required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    final formattedDate = MaterialLocalizations.of(context)
+        .formatMediumDate(date);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Divider(
+              color: theme.colorScheme.outlineVariant,
+              thickness: 1,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              formattedDate,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Divider(
+              color: theme.colorScheme.outlineVariant,
+              thickness: 1,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

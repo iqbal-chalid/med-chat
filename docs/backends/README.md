@@ -10,7 +10,7 @@ Account chat now follows an NLU-first route: a rule-based engine and conversatio
 
 ## Current service
 
-- `django_chat/`: Django project with `apps.accounts`, `apps.chat`, and `apps.healthcare`; chat includes `nlu/` and `coordination/` packages.
+- `django_chat/`: Django project with `apps.accounts`, `apps.chat`, `apps.healthcare`, and `apps.configuration`; chat includes `nlu/` and `coordination/` packages.
 - Authentication: Django built-in User credentials mapped to application Account/AuthIdentity records; JWT via SimpleJWT.
 - Chat: account-scoped Conversation and Message APIs.
 - Deterministic conversation handling: `NLUEngine` plus `ConversationCoordinator` for greetings, selected date/time requests, and a subset of doctor-availability requests.
@@ -26,7 +26,7 @@ These remain architectural goals or incomplete capabilities:
 - Workflow definitions, instances, and state transitions.
 - Provider-neutral structured AI response contract and orchestration.
 - Live server-driven UI descriptions and GENUI protocol.
-- App branding/theme/configuration endpoints.
+- Complete server-driven branding/theme configuration, versioning, caching, and publication lifecycle (a limited settings/localized-content endpoint is now implemented).
 - Complete appointment booking/list/cancellation APIs and concurrency-safe booking rules.
 
 ## Directory convention
@@ -39,3 +39,8 @@ See [Backend Architecture](ARCHITECTURE.md), [Django Chat Guide](django_chat/REA
 ## Flutter chat integration checkpoint (8 December 2026)
 
 The Flutter client now preserves local-first Drift persistence while using the existing Django Chat API for authenticated online exchanges. See the [Flutter Client Guide](../med_chat/README.md#local-first-online-chat-flow-8-december-2026) for the client repository composition and [Django Chat Backend Guide](django_chat/README.md#8-december-2026--flutter-local-first-client-integration) for the unchanged backend request lifecycle.
+
+
+## Application configuration checkpoint (9 December 2026)
+
+The current Django service includes a limited configuration endpoint at `GET /api/configuration/`. It returns global `AppSetting` values and language-specific `LocalizedContent`, including the localized chat welcome message. This endpoint is used by Flutter after login to obtain the welcome text matching the saved language preference. It should not be confused with the broader planned configuration service for published themes, branding, versioning, and client-side caching.

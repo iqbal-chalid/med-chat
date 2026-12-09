@@ -19,7 +19,7 @@ This is the documentation index for the MedChat repository. The repository-level
 
 - [Backend Services Overview](backends/README.md) — service responsibilities and current/future capabilities.
 - [Backend Repository Architecture](backends/ARCHITECTURE.md) — repository organization, modular-monolith approach, identity, and API boundaries.
-- [Django Chat Backend Guide](backends/django_chat/README.md) — setup, authentication, chat APIs, AI integration, and verification.
+- [Django Chat Backend Guide](backends/django_chat/README.md) — setup, authentication, chat APIs, AI integration, application configuration, and verification.
 - [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) — implemented healthcare models, specialty normalization, schedules, availability service, seed data, and booking limitations.
 - [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md) — the current deterministic NLU-first routing, entity extraction, AI fallback, known coverage gaps, and benchmark source indicators.
 
@@ -46,3 +46,8 @@ The Django backend's modular system prompt is implemented under `backends/django
 Recent work includes supervised NLU classification, runtime intent-label alignment, physical-device verification, and clearer Django console diagnostics. The latest recorded classifier evaluation was 50/50 (100.00%) on a fixed 50-example set, using 293 training examples; this is not a guarantee of accuracy on unseen messages.
 
 The latest Flutter chat integration uses `ChatCoordinator` to preserve local-first Drift persistence while sending authenticated Account chat messages to Django. Basic login and message-response testing succeeded. AI/Gemma fallback testing for harder questions remains in progress. Automatic retry, idempotent request handling, connectivity-driven sync, and remote deletion synchronization remain planned rather than implemented. See the [Flutter Client Guide](med_chat/README.md), [Project Overview](PROJECT_OVERVIEW.md), [Development Roadmap](DEVELOPMENT_ROADMAP.md), [NLU ML guide](backends/django_chat/nlu/ml/README.md), and [Conversation Coordination](backends/django_chat/CONVERSATION_COORDINATION.md).
+
+
+## 9 December 2026 documentation update
+
+The current implementation includes a first Django application-configuration endpoint for global settings and localized content. Flutter uses the saved language preference to display a transient Indonesian or English welcome message in a new chat. See the [Application Configuration Specification](platform/APPLICATION_CONFIGURATION_SPECIFICATION.md), [Flutter Client Guide](med_chat/README.md), and [Django Chat Backend Guide](backends/django_chat/README.md). The complete platform configuration lifecycle remains future work.

@@ -12,6 +12,12 @@ class MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUser = message.isUser;
     final theme = Theme.of(context);
+    final localDateTime = message.createdAt.toLocal();
+
+    final formattedDate = MaterialLocalizations.of(context)
+        .formatMediumDate(localDateTime);
+
+    final formattedTime = TimeOfDay.fromDateTime(localDateTime).format(context);
 
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -44,7 +50,7 @@ class MessageBubble extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                TimeOfDay.fromDateTime(message.createdAt).format(context),
+                '$formattedDate · $formattedTime',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: isUser ? Colors.white70 : AppColors.textSecondary,
                   fontSize: 10,

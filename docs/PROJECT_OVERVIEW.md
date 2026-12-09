@@ -203,3 +203,12 @@ The chat request logs were simplified to make the processing path easier to insp
 The concise reply timing line is `[CHAT] [NLU] Reply in ... secs` or `[CHAT] [AI] Reply in ... secs`. The question log replaces the previous request-received line. The verbose history-prepared, coordinated-response-generated, and message-exchange-completed lines were removed from the preferred console view; the overall request-finished duration can remain as a separate request diagnostic.
 
 These are developer-console diagnostics, not a substitute for structured production observability. Avoid logging credentials, tokens, or sensitive patient information. If question text is logged during development, treat the console output as potentially sensitive.
+
+
+## 14. Application configuration and localized welcome (9 December 2026)
+
+The Django backend now includes an `apps.configuration` application with `AppSetting` and `LocalizedContent` models, serializers, a public read-only view, URL routing, and a `seed_configuration` management command. The endpoint is `GET /api/configuration/` and accepts a `language` query parameter. Its response separates global `settings` from language-specific `content`; the initial localized content includes `welcome_message` for `id` and `en`.
+
+The Flutter client uses its locally saved language preference to request the matching welcome content. `RemoteConfigurationDataSource` parses the localized content, and `ChatPage` passes it to `ChatCubit`. The welcome is a transient assistant UI message only: it is not persisted as a chat message and is not sent to the AI responder. Existing conversations containing messages remain unchanged. Configuration retrieval has a short timeout and failure is non-fatal, allowing chat to continue without a welcome message.
+
+The implementation is intentionally narrower than the target configuration platform. Server-driven theme/branding, configuration versioning, local configuration caching, and a configuration administration interface are not part of this checkpoint.

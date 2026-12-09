@@ -16,7 +16,8 @@ void main() {
     test('should return default values when preferences are empty', () {
       expect(service.themeMode, 'system');
       expect(service.onboardingCompleted, false);
-      expect(service.languageCode, 'en');
+      expect(service.languageCode, 'id');
+      expect(service.hasLanguagePreference, false);
     });
 
     test('should save and retrieve theme mode', () async {
@@ -32,9 +33,17 @@ void main() {
     });
 
     test('should save and retrieve language code', () async {
+      await service.setLanguageCode('en');
+
+      expect(service.languageCode, 'en');
+      expect(service.hasLanguagePreference, true);
+    });
+
+    test('should save Indonesian as an explicit language preference', () async {
       await service.setLanguageCode('id');
 
       expect(service.languageCode, 'id');
+      expect(service.hasLanguagePreference, true);
     });
   });
 }
