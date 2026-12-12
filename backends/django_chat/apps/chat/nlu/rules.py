@@ -38,8 +38,22 @@ class RuleBasedIntentDetector:
         r"\bspesialis\b",
     )
 
+    CLINIC_HOURS_PATTERNS = (
+        r"\b(?:clinic|hospital|facility)\s+(?:opening|operating)\s+hours?\b",
+        r"\bwhat time (?:does|do) (?:the )?(?:clinic|hospital)\s+(?:open|close)\b",
+        r"\bwhen (?:does|do) (?:the )?(?:clinic|hospital)\s+(?:open|close)\b",
+        r"\bjam operasional\b",
+        r"\bjam buka\b",
+        r"\bbuka sampai jam berapa\b",
+        r"\bklinik\s+(?:buka|tutup)\b",
+        r"\brumah sakit\s+(?:buka|tutup)\b",
+        r"\b(?:klinik|rumah sakit)\s+(?:beroperasi|operasional)\b",
+    )
+
     AVAILABILITY_PATTERNS = (
         r"\bavailable\b",
+        r"\bketemu\b",
+        r"\bbertemu\b",
         r"\bavailability\b",
         r"\btersedia\b",
         r"\bjadwal\b",
@@ -57,6 +71,9 @@ class RuleBasedIntentDetector:
         )
         self._availability_patterns = tuple(
             re.compile(pattern) for pattern in self.AVAILABILITY_PATTERNS
+        )
+        self._clinic_hours_patterns = tuple(
+            re.compile(pattern) for pattern in self.CLINIC_HOURS_PATTERNS
         )
 
     @staticmethod
@@ -90,6 +107,9 @@ class RuleBasedIntentDetector:
 
         return has_doctor and has_availability
 
+    def _is_clinic_hours_question(self, message: str) -> bool:
+        return self._matches_any(self._clinic_hours_patterns, message)
+
     def detect(self, message: str) -> NLUResult:
         """Classify a message using deterministic rules.
 
@@ -113,12 +133,20 @@ class RuleBasedIntentDetector:
                 requires_ai=False,
             )
 
-        # 2. Doctor availability: handled by Django healthcare services.
+        # 2. Detect healthcare service requests independently. A single
+        # message may ask for both doctor availability and clinic hours.
+        matched_intents = []
         if self._is_doctor_availability_question(normalized):
+            matched_intents.append(Intent.FIND_AVAILABLE_DOCTORS)
+        if self._is_clinic_hours_question(normalized):
+            matched_intents.append(Intent.FIND_CLINIC_HOURS)
+
+        if matched_intents:
             return NLUResult(
-                intent=Intent.FIND_AVAILABLE_DOCTORS,
+                intent=matched_intents[0],
                 confidence=0.95,
                 requires_ai=False,
+                intents=tuple(matched_intents),
             )
 
         # 3. Current date and time: handled directly without AI.

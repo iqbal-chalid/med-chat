@@ -33,8 +33,10 @@ Offline storage, tokens, account separation, logout behavior, and cleanup requir
 **Local-first for availability. Backend-authoritative for business state. Reliable synchronization for continuity.**
 
 
-## Current implementation status (8 December 2026)
+## Current implementation status (12 December 2026)
 
-The specification above describes the target synchronization behavior, not the current delivered capability. The Flutter client currently has Drift-backed local chat persistence and an initial `ChatCoordinator` that writes a user message locally before attempting the Django request. On a successful request, it fetches the remote conversation messages and persists the assistant response locally.
+The specification above describes the target synchronization behavior, not the complete delivered capability. The Flutter client has Drift-backed local chat persistence and a `ChatCoordinator` that writes a USER message locally before attempting the Django request. Each new USER message receives a client-generated UUID v4 persisted as `client_message_id`. Django enforces per-conversation uniqueness and handles duplicate, processing, failed, and conflicting submissions. Flutter reconciles the remote USER message by this UUID, and the manual Retry action reuses the original key. When the server reports active processing, Flutter polls the transcript.
 
-The following specification items are **not yet implemented** in the current chat path: durable retry scheduling, connectivity monitoring/triggered synchronization, stable operation IDs and backend idempotency, safe retry after an ambiguous response, remote deletion propagation, and complete incremental remote-history reconciliation. A pending local message is not automatically replayed after reconnect. The existing message-content matching is a temporary correlation technique, not an idempotency mechanism.
+The following specification items are **not yet implemented** in the current chat path: durable automatic retry scheduling, connectivity monitoring/triggered synchronization, a general-purpose operation queue for non-chat operations, remote deletion propagation, and complete incremental remote-history reconciliation. A pending local message is not automatically replayed after reconnect or app restart. Per-message idempotency is implemented, but it does not by itself constitute a complete synchronization manager.
+
+The simultaneous first-submission scenario with the same idempotency key currently fails in the SQLite test environment with `database table is locked`. This concurrency case is deferred until PostgreSQL migration. See [Chat Message Idempotency](../CHAT_MESSAGE_IDEMPOTENCY.md) for the server contract, verification status, and follow-up work.

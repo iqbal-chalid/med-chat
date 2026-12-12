@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -99,6 +99,10 @@ class AppDatabase extends _$AppDatabase {
               UPDATE messages
               SET sync_status = 'local'
             ''');
+      }
+
+      if (from < 5) {
+        await m.addColumn(messages, messages.clientMessageId);
       }
     },
     beforeOpen: (details) async {

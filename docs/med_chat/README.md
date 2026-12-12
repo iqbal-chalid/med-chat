@@ -90,7 +90,7 @@ The Chat page remains the primary conversational experience. This navigation cha
 - Selection-operation guards prevent stale asynchronous loads from replacing a newer conversation selection.
 - Current Dio settings: connect timeout 15 seconds, send timeout 30 seconds, receive timeout 120 seconds.
 
-### Local-first online chat flow (8 December 2026)
+### Local-first chat and idempotent message submission (12 December 2026)
 
 `ChatPage` reads the shared `AppDatabase` and shared `ApiClient` from the widget tree. It constructs:
 
@@ -98,11 +98,11 @@ The Chat page remains the primary conversational experience. This navigation cha
 - `RemoteChatDataSource(apiClient.dio)` and `RemoteChatRepository` for Django communication.
 - `ChatCoordinator(localRepository, remoteRepository, userId)` as the repository passed to `ChatCubit`.
 
-When a user sends a message, the coordinator persists it in Drift first. It then resolves the remote conversation ID or creates a remote conversation, posts the message to Django, fetches the remote messages after backend processing, marks the local user message as synchronized, and inserts the assistant response into Drift. The UI continues to reload messages from the local repository via the coordinator.
+For each new USER message, `ChatCubit` generates an RFC 4122 UUID v4 and uses it as the local message identity and `client_message_id`. The message and UUID are persisted in Drift before the network request. The coordinator then resolves the remote conversation ID or creates a remote conversation, posts the message and UUID to Django, fetches the remote transcript, matches the USER message by `client_message_id`, marks the local message as synchronized, and inserts the ASSISTANT response into Drift.
 
-The backend endpoint is responsible for the NLU-first and AI-fallback flow. Flutter does not call Gemma or LiteRT-LM directly. Since the Django POST response represents the submitted USER message rather than the generated ASSISTANT message, the client performs a GET after the POST to retrieve the assistant response.
+The backend endpoint remains responsible for NLU-first and AI-fallback processing. Flutter does not call Gemma or LiteRT-LM directly. Since the Django POST response represents the submitted USER message rather than the generated ASSISTANT message, the client fetches the transcript after the POST to retrieve the assistant response. If the server reports that the original request is still processing (HTTP 202), `RemoteChatRepository` polls the transcript. A manual retry resubmits the original `ChatMessage` with its original UUID; it does not generate a new key.
 
-The user confirmed successful login and a basic message-response exchange. Hard questions expected to invoke AI/Gemma are still under test.
+The user confirmed successful login and a basic message-response exchange. Message idempotency has separate backend and Flutter regression coverage; this does not imply that every AI/Gemma prompt is semantically validated.
 
 ### UI exploration
 
@@ -137,7 +137,8 @@ This is still a basic text response exchange. The backend now has an NLU-first c
 - No complete dynamic server-driven GENUI workflow rendering in live chat.
 - No workflow/action protocol implementation yet.
 - Token refresh and expired-session recovery require further work.
-- Automatic retry and durable offline synchronization are not implemented. A robust request-id/idempotency contract is required before retrying requests after ambiguous network failures. Current client reconciliation matches remote user-message content and is not safe for concurrent identical messages or automatic replay.
+- Per-message idempotency and manual retry with the original UUID are implemented. Durable automatic retry scheduling, connectivity-triggered synchronization, and full offline synchronization are not implemented.
+- Simultaneous first-time message creation with the same idempotency key currently encounters `database table is locked` in the SQLite test environment. This concurrency scenario is deferred until PostgreSQL migration and validation; see [Chat Message Idempotency](../CHAT_MESSAGE_IDEMPOTENCY.md).
 - Android device/emulator verification should complement Chrome testing.
 - Registration/password reset and complete healthcare booking workflows are not complete. The backend now contains a healthcare domain and doctor-availability foundation; see the [Healthcare Domain Guide](../backends/django_chat/HEALTHCARE.md).
 

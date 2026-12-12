@@ -9,6 +9,7 @@ from apps.healthcare.models import (
     Doctor,
     DoctorAssignment,
     DoctorSchedule,
+    FacilityOperatingHours,
     HealthcareFacility,
     MedicalSpecialty,
 )
@@ -23,6 +24,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         with transaction.atomic():
             facilities = self.create_facilities()
+            self.create_facility_operating_hours(facilities)
             departments = self.create_departments(facilities)
             self.create_doctors(facilities, departments)
 
@@ -113,6 +115,64 @@ class Command(BaseCommand):
             "harmoni": clinic,
             "pelita": clinic_ia,
         }
+
+    def create_facility_operating_hours(self, facilities):
+        """Create realistic demo opening hours for each seeded facility.
+
+        These are fictional defaults for local development and can be
+        customized per facility in Django Admin.
+        """
+        self.stdout.write("Creating facility operating hours...")
+
+        # Weekday values: Monday=0 through Sunday=6.
+        # The hospital is seeded as a 24-hour facility. The two clinics
+        # have regular daytime/evening schedules and are closed Sundays.
+        schedules = {
+            "hospital": {
+                weekday: (time(0), time(23, 59), False)
+                for weekday in range(7)
+            },
+            "harmoni": {
+                0: (time(8), time(21), False),
+                1: (time(8), time(21), False),
+                2: (time(8), time(21), False),
+                3: (time(8), time(21), False),
+                4: (time(8), time(21), False),
+                5: (time(8), time(17), False),
+                6: (None, None, True),
+            },
+            "pelita": {
+                0: (time(8), time(17), False),
+                1: (time(8), time(17), False),
+                2: (time(8), time(17), False),
+                3: (time(8), time(17), False),
+                4: (time(8), time(17), False),
+                5: (time(8), time(13), False),
+                6: (None, None, True),
+            },
+        }
+
+        created_or_updated = 0
+        for facility_key, weekday_hours in schedules.items():
+            facility = facilities[facility_key]
+            for weekday, (opens_at, closes_at, is_closed) in weekday_hours.items():
+                FacilityOperatingHours.objects.update_or_create(
+                    facility=facility,
+                    weekday=weekday,
+                    defaults={
+                        "opens_at": opens_at,
+                        "closes_at": closes_at,
+                        "is_closed": is_closed,
+                        "notes": "Fictional demo hours; customize in Django Admin.",
+                    },
+                )
+                created_or_updated += 1
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"  Created or updated {created_or_updated} weekly operating-hour records."
+            )
+        )
 
     def create_departments(self, facilities):
         self.stdout.write("Creating departments...")

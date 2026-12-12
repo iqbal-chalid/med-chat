@@ -44,21 +44,24 @@ Backend service directories follow `{technology}_{service}` naming. Django is th
 - Long-running request state, typing indicator, responsive message list, and transient per-conversation AI error display.
 - A2UI/GENUI exploration, a native DoctorCard component, UI Playground, and a separate Widgetbook application.
 
-### Flutter chat integration (8 December 2026)
+### Flutter chat integration and idempotent submission (12 December 2026)
 
 The authenticated Chat page constructs a `DriftChatRepository`, a `RemoteChatDataSource` using the shared `ApiClient.dio`, a `RemoteChatRepository`, and a `ChatCoordinator`. The coordinator implements `ChatRepository` and is injected into `ChatCubit`.
 
-For a user message, the coordinator:
+For a user message, the client:
 
-1. Persists the message in Drift first.
-2. Looks up the local conversation's remote ID, creating a Django conversation if no mapping exists.
-3. Posts the user message to the Django conversation endpoint.
-4. Fetches the remote conversation messages after Django has processed the request.
-5. Marks the matching local user message as synchronized and stores the assistant response in Drift.
+1. Generates a cryptographically secure RFC 4122 UUID v4 in `ChatCubit`.
+2. Persists the message and its `client_message_id` in Drift before the network request.
+3. Resolves the local conversation's remote ID, creating a Django conversation if no mapping exists.
+4. Posts the USER message and its client UUID to Django.
+5. Fetches the remote transcript after processing and matches the USER message by `client_message_id`, not by message text.
+6. Marks the local USER message as synchronized and stores the ASSISTANT response in Drift.
 
-Conversation and message reads remain local through the coordinator, so the existing chat UI does not need to read directly from Django. This is an initial local-first online exchange, not yet a complete offline synchronization engine. Retry safety, durable retry scheduling, request idempotency, remote delete propagation, and full remote-history reconciliation remain open work. The current message correlation by matching content is temporary and has limitations for repeated identical or concurrent messages.
+Django enforces uniqueness for `(conversation, client_message_id)`. A repeated completed request returns the original USER message, an active request returns HTTP 202, and a payload mismatch returns HTTP 409. Failed messages can be retried using the original UUID. If a duplicate is still processing, Flutter polls the transcript rather than starting another inference request.
 
-The user confirmed a successful login and basic message-response exchange. Questions requiring the AI/Gemma fallback are still being tested; do not record that path as fully verified until those tests are complete.
+Conversation and message reads remain local through the coordinator. Per-message idempotency and manual retry correlation are implemented, but this is not yet a complete offline synchronization engine. Durable automatic retry scheduling, connectivity-triggered synchronization, remote delete propagation, and full remote-history reconciliation remain open work.
+
+The user confirmed a successful login and basic message-response exchange. The deterministic and AI/Gemma paths have separate test coverage; this documentation does not claim that every possible AI-required prompt is semantically validated.
 
 ### Django backend
 
@@ -88,7 +91,7 @@ Django supplies Gemma with current date/time and calendar context in the configu
 | Concern | Owner | Notes |
 |---|---|---|
 | Presentation and local interaction state | Flutter | Renders chat and supported UI; owns transient UI state. |
-| Local chat persistence | Flutter/Drift | User messages are stored locally before the remote request; automatic offline retry and full synchronization are not implemented. |
+| Local chat persistence | Flutter/Drift | User messages and their client-generated idempotency UUIDs are stored locally before the remote request; manual retry reuses the same UUID. Durable automatic retry and full synchronization are not implemented. |
 | Authentication validation and account ownership | Backend | JWT identifies the application account. |
 | Healthcare data and availability rules | Backend | Django models/services are authoritative. |
 | Intent routing | NLU engine + conversation coordinator | Deterministic rules handle supported patterns first; unknown or unsupported requests fall back to AI. |
@@ -151,9 +154,13 @@ These are development verification results, not production certification. Rerun 
 - Live server-driven GENUI rendering and structured component events.
 - Complete appointment booking, listing, and cancellation APIs.
 - Booking concurrency/overlap protection and a finalized appointment-slot policy.
-- Robust client request ID/idempotency and retry correlation.
+- Durable automatic retry scheduling, connectivity-triggered synchronization, and full remote-history reconciliation.
 - Automatic token refresh and expired-session recovery.
 - Production deployment, privacy, security, and clinical-safety hardening.
+
+### Known SQLite concurrency limitation
+
+The simultaneous first-submission scenario using the same `client_message_id` currently fails in the SQLite test environment with `database table is locked`. Sequential replay, payload-conflict, failed-message retry, and duplicate-during-processing scenarios have passed. Do not treat simultaneous initial creation as verified; revisit row locking, unique-constraint conflict handling, and concurrent integration tests after migration to PostgreSQL.
 
 ## 10. Non-goals for the current stage
 

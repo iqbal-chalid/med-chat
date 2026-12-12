@@ -58,11 +58,32 @@ class RemoteChatRepository implements ChatRepository {
   }) async {
     final role = message.sender == MessageSender.user ? 'USER' : 'ASSISTANT';
 
-    await _remoteDataSource.createMessage(
+    final clientMessageId = message.clientMessageId ?? message.id;
+    final accepted = await _remoteDataSource.createMessage(
       conversationId: conversationId,
       role: role,
       content: message.content,
+      clientMessageId: clientMessageId,
     );
+
+    // A duplicate request may find the original request still processing.
+    // Poll the transcript; never submit a new UUID or trigger new inference.
+    if (_readOptionalString(accepted, 'processing_status') == 'PROCESSING') {
+      for (var attempt = 0; attempt < 150; attempt++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        final messages = await _remoteDataSource.getMessages(conversationId);
+        final matching = messages.where(
+          (item) => _readOptionalString(item, 'client_message_id') == clientMessageId,
+        );
+        if (matching.isEmpty) continue;
+        final status = _readOptionalString(matching.first, 'processing_status');
+        if (status == 'COMPLETED') return;
+        if (status == 'FAILED') {
+          throw StateError('The server could not process this message.');
+        }
+      }
+      throw StateError('Timed out while waiting for the original message response.');
+    }
   }
 
   ConversationSummary _mapConversation(Map<String, dynamic> data) {
@@ -84,12 +105,20 @@ class RemoteChatRepository implements ChatRepository {
       _ => throw FormatException('Unsupported message role: $role'),
     };
 
+    final clientMessageId = _readOptionalString(data, 'client_message_id');
     return ChatMessage(
       id: _readString(data, 'id'),
+      clientMessageId: clientMessageId,
       sender: sender,
       content: _readString(data, 'content'),
       createdAt: _readDateTime(data, 'created_at'),
+      processingStatus: _readOptionalString(data, 'processing_status') ?? 'COMPLETED',
     );
+  }
+
+  String? _readOptionalString(Map<String, dynamic> data, String field) {
+    final value = data[field];
+    return value is String ? value : null;
   }
 
   String _readString(Map<String, dynamic> data, String field) {

@@ -11,10 +11,11 @@ from .models import (
     Doctor,
     DoctorAssignment,
     DoctorSchedule,
+    FacilityOperatingHours,
     HealthcareFacility,
     MedicalSpecialty,
 )
-from .services import get_available_doctors
+from .services import get_available_doctors, get_facility_operating_hours
 
 
 class DoctorAvailabilityTests(TestCase):
@@ -226,3 +227,64 @@ class DoctorAvailabilityTests(TestCase):
                 scheduled_date=self.test_date,
                 specialty="",
             )
+
+
+class FacilityOperatingHoursTests(TestCase):
+    def setUp(self):
+        self.facility = HealthcareFacility.objects.create(
+            name="Klinik Sehat",
+            facility_type=HealthcareFacility.FacilityType.CLINIC,
+            is_active=True,
+        )
+
+    def test_returns_facility_weekly_operating_hours(self):
+        FacilityOperatingHours.objects.create(
+            facility=self.facility,
+            weekday=FacilityOperatingHours.Weekday.MONDAY,
+            opens_at=time(8, 0),
+            closes_at=time(17, 0),
+        )
+
+        result = get_facility_operating_hours()
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["facility_name"], "Klinik Sehat")
+        self.assertEqual(result[0]["opens_at"], time(8, 0))
+        self.assertEqual(result[0]["closes_at"], time(17, 0))
+        self.assertFalse(result[0]["is_closed"])
+
+    def test_returns_explicit_closed_day(self):
+        FacilityOperatingHours.objects.create(
+            facility=self.facility,
+            weekday=FacilityOperatingHours.Weekday.SUNDAY,
+            is_closed=True,
+        )
+
+        result = get_facility_operating_hours(facility_id=self.facility.pk)
+
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[0]["is_closed"])
+
+    def test_filters_by_facility(self):
+        another_facility = HealthcareFacility.objects.create(
+            name="Klinik Lain",
+            facility_type=HealthcareFacility.FacilityType.CLINIC,
+            is_active=True,
+        )
+        FacilityOperatingHours.objects.create(
+            facility=self.facility,
+            weekday=FacilityOperatingHours.Weekday.MONDAY,
+            opens_at=time(8, 0),
+            closes_at=time(17, 0),
+        )
+        FacilityOperatingHours.objects.create(
+            facility=another_facility,
+            weekday=FacilityOperatingHours.Weekday.MONDAY,
+            opens_at=time(9, 0),
+            closes_at=time(18, 0),
+        )
+
+        result = get_facility_operating_hours(facility_id=self.facility.pk)
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["facility_name"], "Klinik Sehat")

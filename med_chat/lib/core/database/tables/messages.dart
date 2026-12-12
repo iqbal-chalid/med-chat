@@ -17,6 +17,9 @@ class Messages extends Table {
   // Null until the message has been synchronized.
   TextColumn get remoteId => text().nullable()();
 
+  // Client-generated UUID. Persisted locally so retries reuse the same key.
+  TextColumn get clientMessageId => text().nullable()();
+
   // pending: waiting to be synchronized.
   // synced: successfully synchronized with Django.
   TextColumn get syncStatus => text().withDefault(const Constant('pending'))();

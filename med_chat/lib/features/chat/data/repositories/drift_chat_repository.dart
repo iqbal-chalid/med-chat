@@ -262,12 +262,34 @@ class DriftChatRepository implements ChatRepository {
 
     await _database.transaction(() async {
       for (final message in remoteMessages) {
-        final existingQuery = _database.select(_database.messages)
-          ..where((table) => table.remoteId.equals(message.id));
+        Message? existing;
 
-        final existing = await existingQuery.getSingleOrNull();
+        if (message.clientMessageId != null) {
+          final byClientId = _database.select(_database.messages)
+            ..where((table) =>
+                table.conversationId.equals(localId) &
+                table.clientMessageId.equals(message.clientMessageId!));
+          existing = await byClientId.getSingleOrNull();
+        }
 
-        if (existing != null) continue;
+        if (existing == null) {
+          final byRemoteId = _database.select(_database.messages)
+            ..where((table) => table.remoteId.equals(message.id));
+          existing = await byRemoteId.getSingleOrNull();
+        }
+
+        if (existing != null) {
+          await (_database.update(_database.messages)
+                ..where((table) => table.id.equals(existing!.id)))
+              .write(
+                MessagesCompanion(
+                  remoteId: Value(message.id),
+                  syncStatus: const Value(_syncSynced),
+                  clientMessageId: Value(message.clientMessageId),
+                ),
+              );
+          continue;
+        }
 
         await _database
             .into(_database.messages)
@@ -279,6 +301,7 @@ class DriftChatRepository implements ChatRepository {
                     : 'assistant',
                 content: message.content,
                 remoteId: Value(message.id),
+                clientMessageId: Value(message.clientMessageId),
                 syncStatus: const Value(_syncSynced),
                 createdAt: Value(message.createdAt),
               ),
@@ -319,7 +342,8 @@ class DriftChatRepository implements ChatRepository {
 
     return rows.map((row) {
       return ChatMessage(
-        id: row.id.toString(),
+        id: row.clientMessageId ?? row.remoteId ?? row.id.toString(),
+        clientMessageId: row.clientMessageId,
         sender: row.role == 'user'
             ? MessageSender.user
             : MessageSender.assistant,
@@ -337,17 +361,38 @@ class DriftChatRepository implements ChatRepository {
     final localId = int.parse(conversationId);
 
     await _database.transaction(() async {
-      await _database
-          .into(_database.messages)
-          .insert(
-            MessagesCompanion.insert(
-              conversationId: localId,
-              role: message.sender == MessageSender.user ? 'user' : 'assistant',
-              content: message.content,
-              createdAt: Value(message.createdAt),
-              syncStatus: const Value(_syncPending),
-            ),
-          );
+      Message? existing;
+      if (message.clientMessageId != null) {
+        final query = _database.select(_database.messages)
+          ..where((table) =>
+              table.conversationId.equals(localId) &
+              table.clientMessageId.equals(message.clientMessageId!));
+        existing = await query.getSingleOrNull();
+      }
+
+      if (existing == null) {
+        await _database
+            .into(_database.messages)
+            .insert(
+              MessagesCompanion.insert(
+                conversationId: localId,
+                role: message.sender == MessageSender.user ? 'user' : 'assistant',
+                content: message.content,
+                clientMessageId: Value(message.clientMessageId),
+                createdAt: Value(message.createdAt),
+                syncStatus: const Value(_syncPending),
+              ),
+            );
+      } else {
+        await (_database.update(_database.messages)
+              ..where((table) => table.id.equals(existing!.id)))
+            .write(
+              MessagesCompanion(
+                syncStatus: const Value(_syncPending),
+                content: Value(message.content),
+              ),
+            );
+      }
 
       await (_database.update(_database.conversations)
             ..where((table) => table.id.equals(localId)))
@@ -357,8 +402,7 @@ class DriftChatRepository implements ChatRepository {
 
   Future<void> markUserMessageSynced({
     required String conversationId,
-    required String content,
-    required DateTime createdAt,
+    required String clientMessageId,
     required String remoteMessageId,
   }) async {
     final localId = int.parse(conversationId);
@@ -366,10 +410,8 @@ class DriftChatRepository implements ChatRepository {
     await (_database.update(_database.messages)..where(
           (table) =>
               table.conversationId.equals(localId) &
-              table.role.equals('user') &
-              table.content.equals(content) &
-              table.createdAt.equals(createdAt) &
-              table.syncStatus.equals(_syncPending),
+              table.clientMessageId.equals(clientMessageId) &
+              table.role.equals('user'),
         ))
         .write(
           MessagesCompanion(

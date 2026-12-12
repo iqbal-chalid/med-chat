@@ -90,9 +90,14 @@ class NLUEngine:
             result = self._classify_with_ml(message)
 
         # 3. Extract entities only when relevant.
-        if result.intent in (
-            Intent.FIND_AVAILABLE_DOCTORS,
-            Intent.DATE_TIME,
+        detected_intents = result.detected_intents
+        if any(
+            intent in detected_intents
+            for intent in (
+                Intent.FIND_AVAILABLE_DOCTORS,
+                Intent.FIND_CLINIC_HOURS,
+                Intent.DATE_TIME,
+            )
         ):
             entities = self.entity_extractor.extract(message)
         else:
@@ -103,4 +108,5 @@ class NLUEngine:
             confidence=result.confidence,
             entities=entities,
             requires_ai=result.requires_ai,
+            intents=result.intents,
         )

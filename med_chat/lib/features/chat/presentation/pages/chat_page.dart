@@ -209,6 +209,7 @@ class _ChatPageState extends State<ChatPage> {
                     scrollController: _scrollController,
                     isSending: state.isSending,
                     messageError: state.activeMessageError,
+                    onRetry: chatCubit.retryMessage,
                   ),
                 ),
 

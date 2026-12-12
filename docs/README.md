@@ -22,6 +22,7 @@ This is the documentation index for the MedChat repository. The repository-level
 - [Django Chat Backend Guide](backends/django_chat/README.md) — setup, authentication, chat APIs, AI integration, application configuration, and verification.
 - [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) — implemented healthcare models, specialty normalization, schedules, availability service, seed data, and booking limitations.
 - [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md) — the current deterministic NLU-first routing, entity extraction, AI fallback, known coverage gaps, and benchmark source indicators.
+- [Chat Message Idempotency](CHAT_MESSAGE_IDEMPOTENCY.md) — the client-generated UUID contract, Django duplicate handling, retry lifecycle, SQLite limitation, and PostgreSQL follow-up.
 
 ## Platform architecture specifications
 
@@ -41,11 +42,11 @@ These documents describe intended platform contracts. They do not imply that eve
 ## Modular prompt configuration
 
 The Django backend's modular system prompt is implemented under `backends/django_chat/config/prompts/`. The nine modules are loaded by `apps.chat.prompt_builder.PromptBuilder` and assembled for final Gemma response generation. See the [Django Chat Backend Guide](backends/django_chat/README.md#modular-system-prompt-and-prompt-builder) and [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026) for the module order, runtime boundaries, and verification status.
-## Latest development checkpoint (8 December 2026)
+## Latest development checkpoint (12 December 2026)
 
-Recent work includes supervised NLU classification, runtime intent-label alignment, physical-device verification, and clearer Django console diagnostics. The latest recorded classifier evaluation was 50/50 (100.00%) on a fixed 50-example set, using 293 training examples; this is not a guarantee of accuracy on unseen messages.
+Recent work includes supervised NLU classification, runtime intent-label alignment, physical-device verification, and client-generated message UUIDs with server-side idempotency. The latest recorded classifier evaluation was 50/50 (100.00%) on a fixed 50-example set, using 293 training examples; this is not a guarantee of accuracy on unseen messages.
 
-The latest Flutter chat integration uses `ChatCoordinator` to preserve local-first Drift persistence while sending authenticated Account chat messages to Django. Basic login and message-response testing succeeded. AI/Gemma fallback testing for harder questions remains in progress. Automatic retry, idempotent request handling, connectivity-driven sync, and remote deletion synchronization remain planned rather than implemented. See the [Flutter Client Guide](med_chat/README.md), [Project Overview](PROJECT_OVERVIEW.md), [Development Roadmap](DEVELOPMENT_ROADMAP.md), [NLU ML guide](backends/django_chat/nlu/ml/README.md), and [Conversation Coordination](backends/django_chat/CONVERSATION_COORDINATION.md).
+Flutter persists a UUID v4 as `client_message_id` before submitting a message. Django enforces uniqueness per conversation, returns the existing message for duplicate completed requests, reports active processing with HTTP 202, rejects payload conflicts with HTTP 409, and permits retries of failed messages using the original key. Simultaneous first-time creation remains a known SQLite concurrency limitation and is deferred until PostgreSQL validation. Durable automatic retry, connectivity-driven synchronization, remote deletion propagation, and full remote-history reconciliation remain future work. See the [Chat Message Idempotency guide](CHAT_MESSAGE_IDEMPOTENCY.md), [Flutter Client Guide](med_chat/README.md), [Project Overview](PROJECT_OVERVIEW.md), [Development Roadmap](DEVELOPMENT_ROADMAP.md), and [Conversation Coordination](backends/django_chat/CONVERSATION_COORDINATION.md).
 
 
 ## 9 December 2026 documentation update

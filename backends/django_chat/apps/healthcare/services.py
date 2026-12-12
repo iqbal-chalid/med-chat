@@ -2,7 +2,13 @@ from datetime import date, time
 
 from django.db.models import Q
 
-from .models import Appointment, DoctorAssignment, DoctorSchedule
+from .models import (
+    Appointment,
+    DoctorAssignment,
+    DoctorSchedule,
+    FacilityOperatingHours,
+    HealthcareFacility,
+)
 
 SPECIALTY_ALIASES = {
     "gp": ("General Practice", "General Practitioner"),
@@ -193,3 +199,32 @@ def get_available_doctors(
             )
 
     return results
+
+
+
+def get_facility_operating_hours(facility_id: int | None = None) -> list[dict]:
+    """Return configured weekly opening hours for active facilities."""
+
+    facilities = HealthcareFacility.objects.filter(is_active=True)
+    if facility_id is not None:
+        facilities = facilities.filter(pk=facility_id)
+
+    hours = (
+        FacilityOperatingHours.objects.select_related("facility")
+        .filter(facility__in=facilities)
+        .order_by("facility__name", "weekday")
+    )
+
+    return [
+        {
+            "facility_id": item.facility_id,
+            "facility_name": item.facility.name,
+            "weekday": item.get_weekday_display(),
+            "weekday_number": item.weekday,
+            "is_closed": item.is_closed,
+            "opens_at": item.opens_at,
+            "closes_at": item.closes_at,
+            "notes": item.notes,
+        }
+        for item in hours
+    ]

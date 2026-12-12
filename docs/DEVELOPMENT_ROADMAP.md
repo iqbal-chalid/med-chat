@@ -122,9 +122,10 @@ Rerun the checks against the exact submission checkout. The results above are no
 
 ### 5. Stabilize chat request lifecycle
 
-- Define a shared client request ID/idempotency contract.
-- Improve failed inference retry behavior after the USER message has already been persisted.
+- Client-generated UUID v4 and server-side per-conversation message idempotency are implemented.
+- Continue improving failed-inference UX and durable recovery after process termination.
 - Evaluate token refresh and expired-session recovery.
+- Revisit simultaneous first submissions, row locking, and unique-constraint conflict handling after migration to PostgreSQL.
 
 ### 6. Continue platform implementation incrementally
 
@@ -188,16 +189,18 @@ Hard questions that should reach the AI/Gemma fallback are still being tested by
 ### Next priorities
 
 1. Complete device tests for AI-required questions and verify that NLU-handled and AI-handled messages both display correctly.
-2. Add a stable client-generated message/request ID and backend idempotency support before implementing retries.
-3. Implement durable pending-operation synchronization and retry policy for transient failures.
-4. Add explicit sync triggers and reconciliation for messages/conversations after reconnect or app restart.
-5. Propagate conversation deletion to Django and define behavior for local pending-delete records.
-6. Reconcile remote conversation metadata (including server session numbering) with local records.
-7. Add tests for network failure after server-side persistence, duplicate sends, repeated identical content, and assistant-response persistence.
+2. Implement durable pending-operation synchronization and an automatic retry policy for transient failures.
+3. Add explicit sync triggers and reconciliation for messages/conversations after reconnect or app restart.
+4. Propagate conversation deletion to Django and define behavior for local pending-delete records.
+5. Reconcile remote conversation metadata (including server session numbering) with local records.
+6. Expand failure/recovery tests and retain the existing idempotency regression tests.
+7. Revisit simultaneous first-submission concurrency on PostgreSQL; the SQLite test-environment case is deferred.
 
 ### Scope boundary
 
-The current implementation is the first local-first online chat integration, not a finished offline synchronization engine. A locally persisted message may remain pending when a network request fails; automatic retry and duplicate-safe replay are not yet available. The content-based matching used to associate the posted user message with the fetched remote record is temporary and must not be treated as an idempotency guarantee.
+The current implementation is the first local-first online chat integration, not a finished offline synchronization engine. Per-message duplicate-safe replay is implemented using a client-generated UUID persisted in Drift and enforced by Django. The user can manually retry the original message with the same UUID. Durable automatic retry scheduling, connectivity-triggered synchronization, remote deletion propagation, and full remote-history reconciliation are not yet implemented. Remote reconciliation now uses `client_message_id`, not message content.
+
+The simultaneous first-submission concurrency test currently fails in the SQLite test environment with `database table is locked`. This is a known limitation and is deferred until PostgreSQL migration; do not claim that this concurrency scenario has passed.
 
 
 ## 9 December 2026 — Localized application welcome configuration
@@ -219,3 +222,33 @@ The current implementation is the first local-first online chat integration, not
 - Define configuration versioning, publication lifecycle, caching, and refresh behavior.
 - Add server-driven theme/branding delivery and an appropriate administration workflow.
 - Add focused automated tests for language selection, missing localized content, request failure, and welcome-message display rules.
+
+
+## 12 December 2026 — Client-generated UUID and server-side idempotency
+
+### Completed
+
+- Added client-generated RFC 4122 UUID v4 generation for each new USER message.
+- Persisted `client_message_id` in Drift before the remote request; retries retain the original key.
+- Added nullable `client_message_id`, `processing_status`, and `processing_started_at` to the Django Message model.
+- Added a conditional unique constraint on `(conversation, client_message_id)` for non-null client IDs.
+- Implemented server handling for completed duplicates (HTTP 200), active processing duplicates (HTTP 202), payload conflicts (HTTP 409), and retries of FAILED or expired PROCESSING messages.
+- Updated Flutter reconciliation to match the remote USER message by `client_message_id`; when a duplicate is still processing, the client polls the transcript rather than generating a new key.
+- Verified sequential replay, payload conflict, failed-message retry, and duplicate-during-processing behavior.
+- Verified the SQLite partial unique index exists with the intended `client_message_id IS NOT NULL` condition.
+
+### Verification record and deferred concurrency
+
+- The chat API module passed 20 tests before the simultaneous first-submission test was added.
+- The duplicate-during-processing concurrency test passed using separate database connections.
+- Manual API checks confirmed completed duplicate replay returns the original message and payload mismatch returns HTTP 409 without creating another record.
+- The full Django suite previously passed 54 tests; Flutter analysis reported no issues and all 30 Flutter tests passed in that verification session.
+- The simultaneous first-submission test using the same idempotency key currently fails in the SQLite test environment with `database table is locked`. It is not a passing test and is intentionally deferred.
+- Do not change the current SQLite implementation solely to work around this test-environment limitation. Revisit PostgreSQL row locking, unique-constraint conflict handling, concurrent integration tests, and processing-lease/duplicate-AI-execution risks after migration.
+
+### Remaining chat synchronization work
+
+- Durable automatic retry scheduling and recovery after app/process termination.
+- Connectivity-triggered synchronization and incremental remote-history reconciliation.
+- Remote deletion propagation and pending-delete recovery.
+- PostgreSQL concurrency validation and processing-lease hardening.

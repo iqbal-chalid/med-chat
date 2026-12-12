@@ -149,33 +149,25 @@ class ChatCoordinator implements ChatRepository {
       remoteConversationId,
     );
 
-    // Locate the latest remote user message with matching content.
-    // This is temporary until client-generated message IDs/idempotency
-    // are supported.
-    var matchingUserIndex = -1;
-
-    for (var i = remoteMessages.length - 1; i >= 0; i--) {
-      final remoteMessage = remoteMessages[i];
-
+    // Match by the client-generated UUID, never by message content.
+    ChatMessage? remoteUserMessage;
+    for (final remoteMessage in remoteMessages) {
       if (remoteMessage.sender == MessageSender.user &&
-          remoteMessage.content == message.content) {
-        matchingUserIndex = i;
+          remoteMessage.clientMessageId == (message.clientMessageId ?? message.id)) {
+        remoteUserMessage = remoteMessage;
         break;
       }
     }
 
-    if (matchingUserIndex == -1) {
+    if (remoteUserMessage == null) {
       throw StateError(
-        'Submitted user message was not found in the remote conversation.',
+        'Submitted user message was not found by client_message_id in the remote conversation.',
       );
     }
 
-    final remoteUserMessage = remoteMessages[matchingUserIndex];
-
     await localRepository.markUserMessageSynced(
       conversationId: conversationId,
-      content: message.content,
-      createdAt: message.createdAt,
+      clientMessageId: message.clientMessageId ?? message.id,
       remoteMessageId: remoteUserMessage.id,
     );
 

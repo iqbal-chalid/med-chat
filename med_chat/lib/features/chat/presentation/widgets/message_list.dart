@@ -12,6 +12,7 @@ class MessageList extends StatelessWidget {
     required this.scrollController,
     this.isSending = false,
     this.messageError,
+    this.onRetry,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class MessageList extends StatelessWidget {
   final ScrollController scrollController;
   final bool isSending;
   final ChatMessageError? messageError;
+  final ValueChanged<String>? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +44,10 @@ class MessageList extends StatelessWidget {
             if (messageError != null &&
                 message.id == messageError!.messageId) ...[
               const SizedBox(height: 8),
-              _MessageErrorPanel(error: messageError!),
+              _MessageErrorPanel(
+                error: messageError!,
+                onRetry: onRetry,
+              ),
             ],
           ],
         ),
@@ -118,9 +123,10 @@ class _DateSeparator extends StatelessWidget {
 // --------------------------------------------------
 
 class _MessageErrorPanel extends StatefulWidget {
-  const _MessageErrorPanel({required this.error});
+  const _MessageErrorPanel({required this.error, this.onRetry});
 
   final ChatMessageError error;
+  final ValueChanged<String>? onRetry;
 
   @override
   State<_MessageErrorPanel> createState() => _MessageErrorPanelState();
@@ -166,6 +172,18 @@ class _MessageErrorPanelState extends State<_MessageErrorPanel> {
                 ],
               ),
               const SizedBox(height: 8),
+              if (widget.onRetry != null)
+                TextButton.icon(
+                  onPressed: () => widget.onRetry!(widget.error.messageId),
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Retry'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: errorColor,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
               InkWell(
                 onTap: () {
                   setState(() {

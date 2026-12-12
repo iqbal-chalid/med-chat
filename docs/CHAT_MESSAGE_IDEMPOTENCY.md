@@ -1,0 +1,99 @@
+# Chat Message Idempotency
+
+**Status:** Implemented for the current SQLite development scope. Simultaneous first-time creation is a known SQLite concurrency limitation and is deferred until PostgreSQL migration.
+
+**Last updated:** 12 December 2026
+
+## 1. Contract
+
+Flutter generates an RFC 4122 UUID v4 when a new USER message is created. The UUID is stored in Drift as `client_message_id` before the network request and must be reused for every retry of that logical message. Django retains its own `Message.id` as the server primary key.
+
+The uniqueness scope is `(conversation, client_message_id)`. The field is nullable for historical messages and older API clients; current Flutter submissions send it. A client cannot change the key after the message has been created.
+
+## 2. Flutter behavior
+
+- `ChatCubit` creates the UUID using the secure UUID v4 helper.
+- The UUID is also used as the stable local message identity.
+- Drift persists `client_message_id` with the local USER message before the request is sent.
+- `RemoteChatDataSource` includes `client_message_id` in the message POST body.
+- Remote reconciliation matches the server USER message by `client_message_id`, not by message text.
+- The Retry action resubmits the original `ChatMessage` and its original UUID; it does not generate a new key.
+- If Django returns HTTP 202 with `PROCESSING`, `RemoteChatRepository` polls the transcript rather than submitting a new request.
+
+This is manual retry support, not a durable automatic retry queue. A locally pending message is not automatically replayed after app restart or network reconnection.
+
+## 3. Server behavior
+
+The message-create endpoint accepts USER messages only and performs idempotency checks inside a database transaction.
+
+| Condition | Response | Behavior |
+|---|---:|---|
+| New key | `201 Created` | Create USER message as `PROCESSING`, run the coordinator, save ASSISTANT response, mark USER message `COMPLETED`. |
+| Existing key, same payload, completed | `200 OK` | Return the existing USER message; do not run NLU/AI again. |
+| Existing key, same payload, active processing lease | `202 Accepted` | Return the existing USER message with `PROCESSING` status. |
+| Existing key, different role/content/payload | `409 Conflict` | Reject reuse of the idempotency key. |
+| Existing key marked `FAILED` | Retry processing | Reuse the same USER message and UUID. |
+| Existing `PROCESSING` key with expired lease | Retry processing | Reclaim the existing USER message and reuse the same UUID. |
+| AI provider failure | `503 Service Unavailable` | Keep the USER message and mark it `FAILED`, so a later retry can reuse the same key. |
+
+The `processing_status` values are `PROCESSING`, `COMPLETED`, and `FAILED`. `processing_started_at` is used to evaluate a five-minute processing lease. Historical messages default to `COMPLETED`.
+
+## 4. Database constraint and migration
+
+Django declares a conditional unique constraint named `unique_client_message_per_conversation` on `(conversation, client_message_id)` where `client_message_id IS NOT NULL`. This permits historical rows with a null client ID while preventing duplicate non-null keys within one conversation.
+
+The idempotency migration is `chat.0006_message_idempotency`, dependent on the original chat migration `0005_conversationsequence_alter_conversation_options_and_more`. The migration adds:
+
+- `client_message_id` (nullable UUID field);
+- `processing_status` (choices and default `COMPLETED`);
+- `processing_started_at` (nullable timestamp);
+- the conditional unique constraint.
+
+The original chat migration chain is retained; do not replace the initial migration with a reconstructed schema. For a normal development database, apply the repository migrations from the Django backend directory:
+
+```bash
+cd backends/django_chat
+python manage.py migrate
+```
+
+The development database used for the current verification had chat migrations `0001` through `0006` applied.
+
+Flutter's Drift schema version is 5. The version-5 upgrade adds the nullable `client_message_id` column to existing local message records. After pulling the source, regenerate Drift output when required:
+
+```bash
+cd med_chat
+dart run build_runner build --delete-conflicting-outputs
+```
+
+## 5. SQLite limitation and PostgreSQL follow-up
+
+The current development database remains SQLite. SQLite does not provide effective row-level behavior for Django's `select_for_update()`. The sequential duplicate cases and a duplicate arriving while the original message is already processing have passed. However, the simultaneous first-submission test—two requests arriving together with the same new idempotency key—currently fails in the SQLite test environment with:
+
+`django.db.utils.OperationalError: database table is locked: chat_message`
+
+This is a known limitation, not a passing concurrency test. The current SQLite implementation is intentionally left unchanged; do not add SQLite-specific concurrency workarounds solely to make this test pass.
+
+After migration to PostgreSQL, revisit:
+
+1. Conversation row locking and transaction boundaries.
+2. Unique-constraint conflict recovery and payload verification.
+3. Simultaneous initial-submission integration tests using separate connections.
+4. The processing lease and prevention of duplicate AI execution.
+5. Lease renewal/heartbeat if AI processing can exceed the five-minute lease.
+
+The five-minute lease currently has no heartbeat/renewal mechanism. If an original request is still running after its lease expires, another request may reclaim the message and start a second AI execution. This risk remains open for the PostgreSQL hardening phase.
+
+## 6. Verification record
+
+The following behaviors have been verified:
+
+- Flutter generates and sends a client UUID; a live message was confirmed in Django with the same UUID.
+- Sequential duplicate replay returns the original USER message and does not create another USER/ASSISTANT pair.
+- Reusing the same UUID with different content returns HTTP 409 and creates no duplicate record.
+- A duplicate arriving while the original is processing returns HTTP 202; the original request completes and the coordinator is called once.
+- A FAILED message can be retried using the same UUID without creating a second USER message.
+- SQLite introspection confirmed the partial unique index and its `client_message_id IS NOT NULL` predicate.
+- The chat API module passed 20 tests before the simultaneous first-submission test was added.
+- The full Django suite previously passed 54 tests; Flutter analysis reported no issues and all 30 Flutter tests passed in that verification session.
+
+The simultaneous first-submission test is present as a deferred scenario and currently fails under the SQLite test environment. It must not be counted as passed. The earlier full-suite result predates that deferred test and should not be represented as a current green run of the exact latest test file.

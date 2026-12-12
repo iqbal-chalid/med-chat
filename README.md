@@ -82,22 +82,23 @@ See the component-specific guides for environment configuration, API URLs, migra
 ## Modular prompt configuration
 
 The Django Gemma responder now assembles its final system prompt from nine Markdown modules using `apps.chat.prompt_builder.PromptBuilder`. See [Conversation Coordination and NLU](docs/backends/django_chat/CONVERSATION_COORDINATION.md#10-modular-prompt-assembly-4-december-2026) for the runtime flow and verification notes.
-## Latest development checkpoint (8 December 2026)
+## Latest development checkpoint (12 December 2026)
 
 The NLU iteration includes a five-class scikit-learn intent classifier, runtime enum alignment for `AI_REQUIRED` and `OUT_OF_CONTEXT`, and a recorded 50/50 (100.00%) result on the fixed 50-example evaluation set. This result is dataset-specific and is not a guarantee of generalization. Physical-device chat testing against the Django development backend was successful.
 
-The Flutter Account chat path has now been changed to use a local-first `ChatCoordinator`:
+The authenticated Flutter chat path uses a local-first `ChatCoordinator`:
 
 - `DriftChatRepository` persists conversations and messages locally.
 - `RemoteChatRepository` communicates with Django through the shared `ApiClient` / Dio instance.
-- `ChatCoordinator` writes the user message locally first, creates/maps the remote conversation when needed, submits the message to Django, fetches the resulting conversation messages, and stores the assistant response in Drift.
-- `ChatPage` injects this coordinator into `ChatCubit`; the UI continues to read from the local repository through the coordinator.
+- `ChatCoordinator` writes the user message locally first, creates/maps the remote conversation when needed, submits it to Django, fetches the resulting conversation messages, and stores the assistant response in Drift.
+- `ChatCubit` generates an RFC 4122 UUID v4 for each new user message. The UUID is persisted as `client_message_id` and reused for retries.
+- Django enforces per-conversation idempotency, tracks `PROCESSING` / `COMPLETED` / `FAILED`, and prevents a repeated request from generating another assistant response when the original request is already complete.
 
-The user confirmed that login and a basic message exchange returned a response. Further testing of questions that require the AI/Gemma fallback is still in progress. Flutter analysis passed with no issues after the integration changes, and the ChatCubit test suite previously passed all 17 tests.
+The message-idempotency implementation has passed sequential replay, payload-conflict, failed-message retry, and duplicate-during-processing checks. The simultaneous first-submission case is deferred because the current SQLite test environment reports `database table is locked`; it will be revisited with PostgreSQL. See [Chat Message Idempotency](docs/CHAT_MESSAGE_IDEMPOTENCY.md) for the contract and verification record.
 
-This is the initial online-chat integration, not a completed synchronization system. Automatic retries, connectivity-triggered synchronization, robust request idempotency, remote deletion synchronization, and full reconciliation of remote history are not implemented. Message matching currently relies on content and timestamps as a temporary correlation mechanism; do not treat it as safe for concurrent identical messages or automatic retries.
+This is still not a complete synchronization system. Manual retry reuses the original UUID, but durable automatic retry scheduling, connectivity-triggered synchronization, remote deletion propagation, and complete remote-history reconciliation remain future work.
 
-See [Flutter Client](docs/med_chat/README.md), [Project Overview](docs/PROJECT_OVERVIEW.md), [Conversation Coordination](docs/CONVERSATION_COORDINATION.md), and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
+See [Flutter Client](docs/med_chat/README.md), [Project Overview](docs/PROJECT_OVERVIEW.md), [Chat Message Idempotency](docs/CHAT_MESSAGE_IDEMPOTENCY.md), [Conversation Coordination](docs/CONVERSATION_COORDINATION.md), and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
 
 
 ## 9 December 2026 — Application configuration and localized welcome

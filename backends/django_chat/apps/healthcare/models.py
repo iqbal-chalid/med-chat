@@ -97,6 +97,80 @@ class HealthcareFacility(models.Model):
         return self.name
 
 
+class FacilityOperatingHours(models.Model):
+    """Regular weekly opening hours for one healthcare facility.
+
+    Each facility has at most one record per weekday. A closed day is
+    represented explicitly with ``is_closed=True``; opening and closing
+    times are left empty for that record.
+    """
+
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0, "Monday"
+        TUESDAY = 1, "Tuesday"
+        WEDNESDAY = 2, "Wednesday"
+        THURSDAY = 3, "Thursday"
+        FRIDAY = 4, "Friday"
+        SATURDAY = 5, "Saturday"
+        SUNDAY = 6, "Sunday"
+
+    facility = models.ForeignKey(
+        HealthcareFacility,
+        on_delete=models.CASCADE,
+        related_name="operating_hours",
+    )
+    weekday = models.PositiveSmallIntegerField(choices=Weekday.choices)
+    opens_at = models.TimeField(null=True, blank=True)
+    closes_at = models.TimeField(null=True, blank=True)
+    is_closed = models.BooleanField(default=False)
+    notes = models.CharField(max_length=255, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["weekday"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["facility", "weekday"],
+                name="uniq_facility_operating_weekday",
+            ),
+            models.CheckConstraint(
+                condition=Q(weekday__gte=0, weekday__lte=6),
+                name="facility_hours_valid_weekday",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.is_closed:
+            if self.opens_at or self.closes_at:
+                raise ValidationError(
+                    "Opening and closing times must be empty when the facility is closed."
+                )
+            return
+
+        errors = {}
+        if not self.opens_at:
+            errors["opens_at"] = "Opening time is required for an open day."
+        if not self.closes_at:
+            errors["closes_at"] = "Closing time is required for an open day."
+        if self.opens_at and self.closes_at and self.closes_at <= self.opens_at:
+            errors["closes_at"] = "Closing time must be later than opening time."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        if self.is_closed:
+            hours = "Closed"
+        elif self.opens_at and self.closes_at:
+            hours = f"{self.opens_at:%H:%M}-{self.closes_at:%H:%M}"
+        else:
+            hours = "Hours not configured"
+        return f"{self.facility.name} - {self.get_weekday_display()} ({hours})"
+
+
 class Department(models.Model):
     """
     A department or service unit within a healthcare facility.

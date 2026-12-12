@@ -6,7 +6,7 @@ This directory contains MedChat's Django REST Framework backend. The service is 
 - `apps.chat`: Conversation and Message models/APIs, rule-based NLU, conversation coordination, and AI responders.
 - `apps.healthcare`: facilities, departments, doctors, specialties, schedules, appointments, and availability services.
 
-**Last updated:** 3 December 2026
+**Last updated:** 12 December 2026
 
 ## Current Status
 
@@ -19,8 +19,10 @@ Implemented:
 - JWT login and refresh endpoints using SimpleJWT.
 - Account-scoped Conversation and Message API operations.
 - Conversation and Message UUID primary keys.
+- Client-generated `client_message_id` with per-conversation conditional uniqueness and server-side idempotent message submission.
+- USER message processing lifecycle with `PROCESSING`, `COMPLETED`, and `FAILED` states, plus a five-minute processing lease.
 - Django Admin registration for account/chat data as configured in the service.
-- Automated chat, account, and healthcare tests; an earlier full-suite run passed 35 tests, and the latest session passed 26 tests in `apps.chat`.
+- Automated chat, account, and healthcare tests. The latest recorded full Django suite passed 54 tests before the deferred simultaneous-first-submission test was added; see [Chat Message Idempotency](../../CHAT_MESSAGE_IDEMPOTENCY.md) for the exact verification boundary.
 - Flutter integration for login and the basic conversation/message API flow, manually verified from Flutter Web.
 - Rule-based NLU engine and conversation coordinator run before the AI responder.
 - Deterministic handling of recognized greetings, selected date/time phrases, and a subset of doctor-availability requests.
@@ -39,6 +41,8 @@ Not yet implemented or incomplete:
 - Production deployment hardening.
 
 The local development setup intentionally retains SQLite and `DEBUG=True`. Do not expose this development service publicly or use it with real patient data.
+
+For the complete client/server key contract, response behavior, SQLite limitation, and PostgreSQL follow-up, see the repository's [Chat Message Idempotency guide](../../CHAT_MESSAGE_IDEMPOTENCY.md).
 
 ## Project Structure
 
@@ -233,6 +237,9 @@ Token counts come from provider usage metadata, not estimates. NLU cases natural
 | `role`         | `USER`, `ASSISTANT`, or `SYSTEM`                                       |
 | `content`      | Message text                                                           |
 | `payload`      | Nullable JSON field for structured content                             |
+| `client_message_id` | Nullable client-generated UUID; unique per conversation when present |
+| `processing_status` | `PROCESSING`, `COMPLETED`, or `FAILED`; historical messages default to `COMPLETED` |
+| `processing_started_at` | Timestamp used to evaluate the five-minute processing lease |
 | `created_at`   | Automatically set on creation                                          |
 
 The roles identify the message speaker/type. The message creation endpoint accepts only `USER` messages from the client. After saving a user message, the backend builds recent USER/ASSISTANT conversation history and calls the responder selected by `AI_PROVIDER`. The default setting is `gemma`, which uses `GemmaResponder` and the configured LiteRT-LM endpoint; setting `AI_PROVIDER=simple` selects the fixed `SimpleResponder` response for development/testing. The returned assistant text is stored as an `ASSISTANT` message. `SYSTEM` remains reserved for backend/AI instructions and context, and is filtered from the normal Flutter chat UI. This is basic text generation, not yet structured intent/action/workflow orchestration.
@@ -278,15 +285,26 @@ Example request body:
 {
   "role": "USER",
   "content": "I have a headache.",
+  "client_message_id": "a1c4d9e2-7f83-4c6b-9a10-123456789abc",
   "payload": null
 }
 ```
 
-The parent conversation is taken from the URL and assigned by the view. The client does not send a writable `conversation` field in the JSON body.
+The parent conversation is taken from the URL and assigned by the view. The client does not send a writable `conversation` field in the JSON body. Flutter supplies `client_message_id`; it is optional for backward compatibility with older clients, but current Flutter submissions include it and reuse the same UUID for retries. The key is immutable after message creation and is unique within its conversation.
 
 ### Assistant response generation
 
-Submit a `USER` message through `POST /api/conversations/{conversation_id}/messages/`. The backend stores the user message, assembles recent conversation history, runs `ConversationCoordinator` (NLU first, AI fallback), and stores the returned text as an `ASSISTANT` message. The API response body remains the created user message; retrieve the message list to see both records.
+Submit a `USER` message through `POST /api/conversations/{conversation_id}/messages/`. The backend stores the user message, assembles recent conversation history, runs `ConversationCoordinator` (NLU first, AI fallback), and stores the returned text as an `ASSISTANT` message. The API response body remains the USER message; retrieve the message list to see both records.
+
+Idempotency responses for a request with `client_message_id` are:
+
+- `201 Created`: a new USER message was created and processed.
+- `200 OK`: the same key and payload already completed; the existing USER message is returned without running NLU/AI again.
+- `202 Accepted`: the same key and payload is already being processed; the response includes the existing message and `PROCESSING` status.
+- `409 Conflict`: the key was previously used with a different role, content, or payload.
+- `503 Service Unavailable`: AI provider processing failed; the USER message remains stored with `FAILED` status and can be retried using the same key.
+
+A FAILED message or a PROCESSING message whose five-minute lease has expired can be claimed for retry with the same UUID. The lease currently has no heartbeat/renewal mechanism; if a request runs longer than the lease, duplicate AI execution remains a risk to revisit during concurrency hardening.
 
 If responder generation fails, the API returns an AI service error (the current view implementation maps normalized AI-provider failures to HTTP 503). The USER message has already been saved and remains in the conversation; clients must not assume the failed request rolled it back. Flutter reloads the conversation to reconcile the persisted message and displays a transient error associated with that message and conversation. The error panel is client presentation state and is not stored as a Message record. Clients cannot create `ASSISTANT` or `SYSTEM` messages through this endpoint, nor change a user message role to impersonate the assistant. Non-user messages are backend-owned and cannot be edited by clients.
 
@@ -419,7 +437,7 @@ The Flutter client now uses a `ChatCoordinator` that composes local Drift persis
 
 No new inference endpoint was introduced. The existing `MessageListCreateView` / message creation flow remains responsible for persisting the USER message, running NLU-first routing, invoking the configured AI responder when required, and persisting the ASSISTANT response. The Flutter app continues to communicate with Django only; it does not access the local LiteRT-LM server directly.
 
-The user confirmed that authenticated login and a basic message exchange worked from Flutter. AI-required hard-question coverage is still being verified. Client-side automatic retry, request idempotency, remote delete propagation, and full synchronization remain outside the completed scope.
+The user confirmed that authenticated login and a basic message exchange worked from Flutter. Client-generated message UUIDs and server-side per-conversation idempotency are implemented. Manual retry reuses the original key; durable automatic retry, remote delete propagation, and full synchronization remain outside the completed scope. Simultaneous first-time submissions remain a known SQLite concurrency limitation deferred until PostgreSQL validation.
 
 
 ## 9 December 2026 — Application configuration API

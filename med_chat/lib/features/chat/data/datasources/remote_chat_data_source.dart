@@ -46,11 +46,17 @@ class RemoteChatDataSource {
     required String conversationId,
     required String role,
     required String content,
+    String? clientMessageId,
     Map<String, dynamic>? payload,
   }) async {
     final response = await _dio.post(
       '/api/conversations/$conversationId/messages/',
-      data: {'role': role, 'content': content, 'payload': payload},
+      data: {
+        'role': role,
+        'content': content,
+        'client_message_id': clientMessageId,
+        'payload': payload,
+      },
     );
 
     return _parseObject(response.data, 'message');

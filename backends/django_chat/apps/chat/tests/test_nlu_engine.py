@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 from apps.chat.nlu.engine import NLUEngine
 from apps.chat.nlu.models import Intent, NLUResult
+from apps.chat.nlu.rules import RuleBasedIntentDetector
 
 
 class NLUEngineTests(TestCase):
@@ -166,3 +167,32 @@ class NLUEngineTests(TestCase):
         self.intent_detector.detect.assert_not_called()
         self.ml_predictor.assert_not_called()
         self.entity_extractor.extract.assert_not_called()
+
+
+class RuleBasedMultiIntentTests(TestCase):
+    def setUp(self):
+        self.detector = RuleBasedIntentDetector()
+
+    def test_detects_doctor_availability_and_clinic_hours_together(self):
+        result = self.detector.detect(
+            "Saya mau ketemu dokter umum hari ini. "
+            "Klinik buka sampai jam berapa?"
+        )
+
+        self.assertEqual(
+            result.detected_intents,
+            (Intent.FIND_AVAILABLE_DOCTORS, Intent.FIND_CLINIC_HOURS),
+        )
+        self.assertFalse(result.requires_ai)
+
+    def test_detects_clinic_hours_without_doctor_availability(self):
+        result = self.detector.detect("Klinik buka sampai jam berapa?")
+
+        self.assertEqual(result.intent, Intent.FIND_CLINIC_HOURS)
+        self.assertEqual(result.detected_intents, (Intent.FIND_CLINIC_HOURS,))
+        self.assertFalse(result.requires_ai)
+
+    def test_detects_english_operating_hours(self):
+        result = self.detector.detect("What are the clinic operating hours?")
+
+        self.assertEqual(result.intent, Intent.FIND_CLINIC_HOURS)

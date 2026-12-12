@@ -5,7 +5,10 @@ from django.utils import timezone
 from apps.chat.nlu.engine import NLUEngine
 from apps.chat.nlu.models import Intent
 from apps.chat.responders import get_responder
-from apps.healthcare.services import get_available_doctors
+from apps.healthcare.services import (
+    get_available_doctors,
+    get_facility_operating_hours,
+)
 
 
 class ConversationCoordinator:
@@ -26,11 +29,15 @@ class ConversationCoordinator:
         nlu_engine=None,
         responder_factory=None,
         availability_service=None,
+        operating_hours_service=None,
         now_provider=None,
     ):
         self.nlu_engine = nlu_engine or NLUEngine()
         self.responder_factory = responder_factory or get_responder
         self.availability_service = availability_service or get_available_doctors
+        self.operating_hours_service = (
+            operating_hours_service or get_facility_operating_hours
+        )
         self.now_provider = now_provider or timezone.localtime
 
     @staticmethod
@@ -48,6 +55,10 @@ class ConversationCoordinator:
             "hai",
             "selamat",
             "dokter",
+            "klinik",
+            "buka",
+            "tutup",
+            "operasional",
             "tanggal",
             "hari ini",
             "besok",
@@ -205,6 +216,44 @@ class ConversationCoordinator:
 
         return "\n".join(lines)
 
+    def _handle_clinic_hours(self, facility_id, message):
+        is_indonesian = self._is_indonesian(message)
+        hours = self.operating_hours_service(facility_id=facility_id)
+
+        if not hours:
+            if is_indonesian:
+                return (
+                    "Maaf, jam operasional klinik belum tersedia. "
+                    "Silakan hubungi fasilitas kesehatan terkait untuk informasi lebih lanjut."
+                )
+            return (
+                "Sorry, the clinic's operating hours are not configured yet. "
+                "Please contact the healthcare facility for more information."
+            )
+
+        lines = [
+            "Berikut jam operasional fasilitas kesehatan:" if is_indonesian
+            else "Here are the healthcare facility operating hours:"
+        ]
+        grouped = {}
+        for item in hours:
+            grouped.setdefault(item["facility_name"], []).append(item)
+
+        for facility_name, entries in grouped.items():
+            lines.extend(["", f"{facility_name}:"])
+            for entry in entries:
+                if entry["is_closed"]:
+                    detail = "Tutup" if is_indonesian else "Closed"
+                else:
+                    detail = (
+                        f"{entry['opens_at']:%H:%M} - {entry['closes_at']:%H:%M}"
+                    )
+                lines.append(f"- {entry['weekday']}: {detail}")
+                if entry.get("notes"):
+                    lines.append(f"  {entry['notes']}")
+
+        return "\n".join(lines)
+
     def process(self, messages):
         if not messages:
             return "Please send a message so I can help you."
@@ -215,18 +264,35 @@ class ConversationCoordinator:
             return "I couldn't find a user message to process."
 
         nlu_result = self.nlu_engine.process(latest_message)
+        detected_intents = nlu_result.detected_intents
 
-        if nlu_result.intent == Intent.GREETING:
+        if detected_intents == (Intent.GREETING,):
             return self._handle_greeting(latest_message)
 
-        if nlu_result.intent == Intent.DATE_TIME:
+        if detected_intents == (Intent.DATE_TIME,):
             return self._handle_date_time(latest_message)
 
-        if nlu_result.intent == Intent.FIND_AVAILABLE_DOCTORS:
-            return self._handle_doctor_availability(
-                nlu_result.entities,
+        handled_responses = []
+        if Intent.FIND_AVAILABLE_DOCTORS in detected_intents:
+            handled_responses.append(
+                self._handle_doctor_availability(
+                    nlu_result.entities,
+                    latest_message,
+                )
+            )
+
+        if Intent.FIND_CLINIC_HOURS in detected_intents:
+            # When doctor availability has identified facilities, use those
+            # facilities for the hours response unless the user gave an ID.
+            facility_id = nlu_result.entities.get("facility_id")
+            hours_response = self._handle_clinic_hours(
+                facility_id,
                 latest_message,
             )
+            handled_responses.append(hours_response)
+
+        if handled_responses:
+            return "\n\n".join(handled_responses)
 
         responder = self.responder_factory()
 

@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/uuid.dart';
 
 import '../../domain/repositories/chat_repository.dart';
 import '../../models/chat_message.dart';
@@ -156,11 +157,14 @@ class ChatCubit extends Cubit<ChatState> {
 
     if (conversationId == null) return;
 
+    final clientMessageId = generateUuidV4();
     final message = ChatMessage(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: clientMessageId,
+      clientMessageId: clientMessageId,
       sender: MessageSender.user,
       content: trimmedContent,
       createdAt: DateTime.now(),
+      processingStatus: 'PROCESSING',
     );
 
     // Mark only this conversation as sending.
@@ -235,19 +239,9 @@ class ChatCubit extends Cubit<ChatState> {
 
       final isActive = state.activeConversationId == conversationId;
 
-      // Find the persisted user message ID.
-      // Django generates its own ID, which may differ from the local ID.
-      String errorMessageId = message.id;
-
-      if (reconciledMessages != null) {
-        for (final reconciledMessage in reconciledMessages.reversed) {
-          if (reconciledMessage.isUser &&
-              reconciledMessage.content == message.content) {
-            errorMessageId = reconciledMessage.id;
-            break;
-          }
-        }
-      }
+      // The client UUID is stable across retries and remains the local
+      // identity even when Django assigns a separate server UUID.
+      final errorMessageId = message.id;
 
       // Keep the error associated with its original conversation.
       // This also works if the user has switched to another conversation.
@@ -267,6 +261,70 @@ class ChatCubit extends Cubit<ChatState> {
           conversations: refreshedConversations,
           sendingConversationIds: updatedSendingIds,
           messageErrors: updatedErrors,
+        ),
+      );
+    }
+  }
+
+  /// Retries the original user message with its original client UUID.
+  Future<void> retryMessage(String messageId) async {
+    final conversationId = state.activeConversationId;
+    if (conversationId == null || state.isSending) return;
+
+    ChatMessage? message;
+    for (final candidate in state.messages) {
+      if (candidate.id == messageId && candidate.isUser) {
+        message = candidate;
+        break;
+      }
+    }
+
+    if (message == null || message.clientMessageId == null) return;
+
+    final sendingIds = Set<String>.of(state.sendingConversationIds)
+      ..add(conversationId);
+    final errors = Map<String, ChatMessageError>.of(state.messageErrors)
+      ..remove(conversationId);
+    emit(
+      state.copyWith(
+        sendingConversationIds: sendingIds,
+        messageErrors: errors,
+        clearError: true,
+      ),
+    );
+
+    try {
+      await repository.addMessage(
+        conversationId: conversationId,
+        message: message,
+      );
+      final messages = await repository.getMessages(conversationId);
+      final conversations = await repository.getConversations(userId);
+      if (isClosed) return;
+      final updatedSendingIds = Set<String>.of(state.sendingConversationIds)
+        ..remove(conversationId);
+      emit(
+        state.copyWith(
+          conversations: conversations,
+          messages: state.activeConversationId == conversationId ? messages : null,
+          sendingConversationIds: updatedSendingIds,
+          clearError: state.activeConversationId == conversationId,
+        ),
+      );
+    } catch (e) {
+      if (isClosed) return;
+      final updatedSendingIds = Set<String>.of(state.sendingConversationIds)
+        ..remove(conversationId);
+      final errors = Map<String, ChatMessageError>.of(state.messageErrors)
+        ..[conversationId] = ChatMessageError(
+          messageId: message.id,
+          message: "Couldn't get a response. Please try again.",
+          details: e.toString(),
+        );
+      emit(
+        state.copyWith(
+          sendingConversationIds: updatedSendingIds,
+          messageErrors: errors,
         ),
       );
     }

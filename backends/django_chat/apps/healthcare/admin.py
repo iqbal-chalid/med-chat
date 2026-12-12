@@ -6,9 +6,17 @@ from .models import (
     Doctor,
     DoctorAssignment,
     DoctorSchedule,
+    FacilityOperatingHours,
     HealthcareFacility,
     MedicalSpecialty,
 )
+
+
+class FacilityOperatingHoursInline(admin.TabularInline):
+    model = FacilityOperatingHours
+    extra = 0
+    fields = ("weekday", "opens_at", "closes_at", "is_closed", "notes")
+    ordering = ("weekday",)
 
 
 @admin.register(HealthcareFacility)
@@ -39,11 +47,26 @@ class HealthcareFacilityAdmin(admin.ModelAdmin):
     )
 
     autocomplete_fields = ("parent",)
+    inlines = (FacilityOperatingHoursInline,)
 
     readonly_fields = (
         "created_at",
         "updated_at",
     )
+
+
+@admin.register(FacilityOperatingHours)
+class FacilityOperatingHoursAdmin(admin.ModelAdmin):
+    list_display = (
+        "facility",
+        "weekday",
+        "opens_at",
+        "closes_at",
+        "is_closed",
+    )
+    list_filter = ("weekday", "is_closed", "facility")
+    search_fields = ("facility__name", "notes")
+    autocomplete_fields = ("facility",)
 
 
 @admin.register(Department)

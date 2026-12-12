@@ -1,11 +1,14 @@
 import logging
 import time
 
-from django.db import transaction
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.response import Response
 from rest_framework.generics import (
     ListCreateAPIView,
     RetrieveUpdateDestroyAPIView,
@@ -70,21 +73,7 @@ class MessageListCreateView(ListCreateAPIView):
 
     HISTORY_LIMIT = 20
     DEFAULT_TITLE = "New conversation"
-
-    def create(self, request, *args, **kwargs):
-        request_start = time.perf_counter()
-
-        try:
-            response = super().create(request, *args, **kwargs)
-            return response
-
-        finally:
-            total_duration = time.perf_counter() - request_start
-
-            logger.info(
-                "[CHAT] Request finished | duration=%.2fs",
-                total_duration,
-            )
+    PROCESSING_LEASE = timedelta(minutes=5)
 
     def get_queryset(self):
         return Message.objects.filter(
@@ -92,110 +81,206 @@ class MessageListCreateView(ListCreateAPIView):
             conversation_id=self.kwargs["conversation_id"],
         )
 
-    def perform_create(self, serializer):
-        total_start = time.perf_counter()
+    def create(self, request, *args, **kwargs):
+        request_start = time.perf_counter()
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
         role = serializer.validated_data.get("role")
-
         if role != Message.Role.USER:
             raise ValidationError({"role": "Only USER messages can be submitted."})
 
-        # 1. Save user message and generate title if this is the first one.
-        with transaction.atomic():
-            conversation = get_object_or_404(
-                Conversation.objects.select_for_update(),
-                pk=self.kwargs["conversation_id"],
-                account=self.request.user,
+        client_message_id = serializer.validated_data.get("client_message_id")
+        content = serializer.validated_data.get("content", "")
+        is_new_message = False
+
+        try:
+            # Locking the conversation serializes submissions for the same
+            # conversation on databases that support SELECT ... FOR UPDATE.
+            with transaction.atomic():
+                conversation = get_object_or_404(
+                    Conversation.objects.select_for_update(),
+                    pk=self.kwargs["conversation_id"],
+                    account=request.user,
+                )
+
+                now = timezone.now()
+                existing = None
+                if client_message_id is not None:
+                    existing = Message.objects.filter(
+                        conversation=conversation,
+                        client_message_id=client_message_id,
+                    ).first()
+
+                if existing is not None:
+                    if (
+                        existing.content != content
+                        or existing.role != role
+                        or existing.payload != serializer.validated_data.get("payload")
+                    ):
+                        return Response(
+                            {
+                                "detail": (
+                                    "This client_message_id has already been "
+                                    "used with a different message payload."
+                                )
+                            },
+                            status=409,
+                        )
+
+                    lease_expired = (
+                        existing.processing_started_at is None
+                        or existing.processing_started_at < now - self.PROCESSING_LEASE
+                    )
+
+                    if (
+                        existing.processing_status == Message.ProcessingStatus.COMPLETED
+                    ):
+                        return Response(
+                            self.get_serializer(existing).data,
+                            status=200,
+                        )
+
+                    if (
+                        existing.processing_status == Message.ProcessingStatus.PROCESSING
+                        and not lease_expired
+                    ):
+                        return Response(
+                            self.get_serializer(existing).data,
+                            status=202,
+                        )
+
+                    # FAILED messages and abandoned PROCESSING messages can be
+                    # safely retried using the same client UUID.
+                    existing.processing_status = Message.ProcessingStatus.PROCESSING
+                    existing.processing_started_at = now
+                    existing.save(
+                        update_fields=["processing_status", "processing_started_at"]
+                    )
+                    user_message = existing
+                else:
+                    has_previous_user_message = Message.objects.filter(
+                        conversation=conversation,
+                        role=Message.Role.USER,
+                    ).exists()
+
+                    user_message = serializer.save(
+                        conversation=conversation,
+                        processing_status=Message.ProcessingStatus.PROCESSING,
+                        processing_started_at=now,
+                    )
+                    is_new_message = True
+
+                    if not has_previous_user_message:
+                        title = user_message.content.strip()[:255]
+                        conversation.title = title or self.DEFAULT_TITLE
+
+                    conversation.updated_at = now
+                    conversation.save(update_fields=["title", "updated_at"])
+
+        except IntegrityError:
+            # The unique constraint is the final concurrency guard. This path
+            # is particularly relevant on databases without row-level locks.
+            if client_message_id is None:
+                raise
+            existing = Message.objects.filter(
+                conversation_id=self.kwargs["conversation_id"],
+                conversation__account=request.user,
+                client_message_id=client_message_id,
+            ).first()
+            if existing is None:
+                raise
+            if (
+                existing.content != content
+                or existing.role != role
+                or existing.payload != serializer.validated_data.get("payload")
+            ):
+                return Response(
+                    {"detail": "Idempotency key payload mismatch."},
+                    status=409,
+                )
+            return Response(
+                self.get_serializer(existing).data,
+                status=(200 if existing.processing_status == Message.ProcessingStatus.COMPLETED else 202),
             )
 
-            has_previous_user_message = Message.objects.filter(
-                conversation=conversation,
-                role=Message.Role.USER,
-            ).exists()
-
-            user_message = serializer.save(conversation=conversation)
-
-            if not has_previous_user_message:
-                title = user_message.content.strip()[:255]
-                conversation.title = title or self.DEFAULT_TITLE
-
-            conversation.updated_at = timezone.now()
-
-            conversation.save(
-                update_fields=["title", "updated_at"],
-            )
-
-        # Log the user's actual question.
+        # Do not log healthcare message contents. Use metadata only.
         logger.info(
-            "[CHAT] ------- Question : %s",
-            user_message.content,
+            "[CHAT] Message accepted | conversation=%s | message=%s | new=%s",
+            conversation.id,
+            user_message.id,
+            is_new_message,
         )
 
-        # 2. Retrieve conversation history.
         history = list(
             Message.objects.filter(
                 conversation=conversation,
-                role__in=[
-                    Message.Role.USER,
-                    Message.Role.ASSISTANT,
-                ],
+                role__in=[Message.Role.USER, Message.Role.ASSISTANT],
             ).order_by("-created_at", "-id")[: self.HISTORY_LIMIT]
         )
-
         history.reverse()
-
         messages = [
-            {
-                "role": message.role.lower(),
-                "content": message.content,
-            }
+            {"role": message.role.lower(), "content": message.content}
             for message in history
         ]
 
-        # 3. Coordinate the response.
-        # The responder factory is called only when AI processing is needed.
         response_source = {"value": "NLU"}
 
         def tracked_responder_factory():
-            logger.info(
-                "[CHAT] [NLU] No response handler matched | " "Escalating to AI..."
-            )
-
+            logger.info("[CHAT] [NLU] No response handler matched | Escalating to AI...")
             response_source["value"] = "AI"
-
             return get_responder()
 
         try:
             coordinator = ConversationCoordinator(
                 responder_factory=tracked_responder_factory,
             )
-
             response_content = coordinator.process(messages)
 
-        except AIProviderError as exc:
-            logger.exception("[CHAT] AI response generation failed")
+            with transaction.atomic():
+                Message.objects.create(
+                    conversation=conversation,
+                    role=Message.Role.ASSISTANT,
+                    content=response_content,
+                )
+                user_message.processing_status = Message.ProcessingStatus.COMPLETED
+                user_message.processing_started_at = None
+                user_message.save(
+                    update_fields=["processing_status", "processing_started_at"]
+                )
+                conversation.updated_at = timezone.now()
+                conversation.save(update_fields=["updated_at"])
 
+        except AIProviderError as exc:
+            Message.objects.filter(pk=user_message.pk).update(
+                processing_status=Message.ProcessingStatus.FAILED,
+                processing_started_at=None,
+            )
+            logger.exception("[CHAT] AI response generation failed")
             raise AIServiceUnavailable(
                 detail=f"AI response generation failed: {exc}"
             ) from exc
-
-        # 4. Save assistant response and update conversation activity.
-        with transaction.atomic():
-            Message.objects.create(
-                conversation=conversation,
-                role=Message.Role.ASSISTANT,
-                content=response_content,
+        except Exception:
+            Message.objects.filter(pk=user_message.pk).update(
+                processing_status=Message.ProcessingStatus.FAILED,
+                processing_started_at=None,
+            )
+            raise
+        finally:
+            logger.info(
+                "[CHAT] Request finished | duration=%.2fs",
+                time.perf_counter() - request_start,
             )
 
-            conversation.updated_at = timezone.now()
-
-            conversation.save(update_fields=["updated_at"])
-
-        # Log the final response source and total processing time.
+        user_message.refresh_from_db()
         logger.info(
             "[CHAT] [%s] Reply in %.2f secs",
             response_source["value"],
-            time.perf_counter() - total_start,
+            time.perf_counter() - request_start,
+        )
+        return Response(
+            self.get_serializer(user_message).data,
+            status=201 if is_new_message else 200,
         )
 
 
