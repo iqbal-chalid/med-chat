@@ -73,7 +73,8 @@ class RemoteChatRepository implements ChatRepository {
         await Future<void>.delayed(const Duration(seconds: 1));
         final messages = await _remoteDataSource.getMessages(conversationId);
         final matching = messages.where(
-          (item) => _readOptionalString(item, 'client_message_id') == clientMessageId,
+          (item) =>
+              _readOptionalString(item, 'client_message_id') == clientMessageId,
         );
         if (matching.isEmpty) continue;
         final status = _readOptionalString(matching.first, 'processing_status');
@@ -82,7 +83,9 @@ class RemoteChatRepository implements ChatRepository {
           throw StateError('The server could not process this message.');
         }
       }
-      throw StateError('Timed out while waiting for the original message response.');
+      throw StateError(
+        'Timed out while waiting for the original message response.',
+      );
     }
   }
 
@@ -109,10 +112,12 @@ class RemoteChatRepository implements ChatRepository {
     return ChatMessage(
       id: _readString(data, 'id'),
       clientMessageId: clientMessageId,
+      replyTo: _readOptionalString(data, 'reply_to'),
       sender: sender,
       content: _readString(data, 'content'),
       createdAt: _readDateTime(data, 'created_at'),
-      processingStatus: _readOptionalString(data, 'processing_status') ?? 'COMPLETED',
+      processingStatus:
+          _readOptionalString(data, 'processing_status') ?? 'COMPLETED',
     );
   }
 

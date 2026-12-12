@@ -22,12 +22,77 @@ class MessageList extends StatelessWidget {
   final ChatMessageError? messageError;
   final ValueChanged<String>? onRetry;
 
+  List<ChatMessage> _messagesInConversationOrder(List<ChatMessage> source) {
+    final users = source.where((message) => message.isUser).toList();
+    final assistants = source
+        .where((message) => message.sender == MessageSender.assistant)
+        .toList();
+    final otherMessages = source
+        .where(
+          (message) =>
+              !message.isUser && message.sender != MessageSender.assistant,
+        )
+        .toList();
+
+    if (users.isEmpty) return source;
+
+    final repliesByUser = <String, List<ChatMessage>>{};
+    final unlinkedAssistants = <ChatMessage>[];
+
+    for (final assistant in assistants) {
+      final target = assistant.replyTo;
+      if (target == null || target.isEmpty) {
+        unlinkedAssistants.add(assistant);
+      } else {
+        repliesByUser.putIfAbsent(target, () => []).add(assistant);
+      }
+    }
+
+    // Keep the welcome/intro assistant message before the first user message.
+    final firstUserTime = users.first.createdAt;
+    final prelude = unlinkedAssistants
+        .where((message) => !message.createdAt.isAfter(firstUserTime))
+        .toList();
+    final legacyReplies = unlinkedAssistants
+        .where((message) => message.createdAt.isAfter(firstUserTime))
+        .toList();
+
+    final ordered = <ChatMessage>[...prelude];
+    var legacyReplyIndex = 0;
+
+    for (final user in users) {
+      ordered.add(user);
+      final stableUserId = user.clientMessageId ?? user.id;
+      final linkedReplies = repliesByUser.remove(stableUserId) ?? [];
+      ordered.addAll(linkedReplies);
+
+      // Older persisted assistant messages predate reply_to. Keep them
+      // readable until the transcript is refreshed with durable associations.
+      if (linkedReplies.isEmpty && legacyReplyIndex < legacyReplies.length) {
+        ordered.add(legacyReplies[legacyReplyIndex++]);
+      }
+    }
+
+    for (final remaining in repliesByUser.values) {
+      ordered.addAll(remaining);
+    }
+    if (legacyReplyIndex < legacyReplies.length) {
+      ordered.addAll(legacyReplies.skip(legacyReplyIndex));
+    }
+    ordered.addAll(otherMessages);
+    return ordered;
+  }
+
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];
     DateTime? previousDate;
 
-    for (final message in messages) {
+    // Prefer persisted replyTo relationships. Legacy messages without a
+    // relationship retain a FIFO fallback until their transcript is refreshed.
+    final displayMessages = _messagesInConversationOrder(messages);
+
+    for (final message in displayMessages) {
       final localDate = message.createdAt.toLocal();
 
       if (previousDate == null ||
@@ -44,10 +109,7 @@ class MessageList extends StatelessWidget {
             if (messageError != null &&
                 message.id == messageError!.messageId) ...[
               const SizedBox(height: 8),
-              _MessageErrorPanel(
-                error: messageError!,
-                onRetry: onRetry,
-              ),
+              _MessageErrorPanel(error: messageError!, onRetry: onRetry),
             ],
           ],
         ),

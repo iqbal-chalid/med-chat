@@ -47,7 +47,7 @@ backends/django_chat/
 - Conversation and Message models use UUID primary keys.
 - Message roles include USER, ASSISTANT, and SYSTEM.
 - Client message creation is restricted to USER; assistant/system records are backend-owned.
-- Message creation invokes `ConversationCoordinator` and stores its ASSISTANT response.
+- Message creation invokes `ConversationCoordinator` and stores its ASSISTANT response. Each generated ASSISTANT message stores a nullable self-reference (`reply_to`) to the USER message that triggered it; the serializer exposes this UUID as read-only API data.
 - `apps.chat.nlu` contains the rule-based intent detector, entity extractor, and NLU engine.
 - `apps.chat.coordination` applies deterministic handlers and invokes the configured responder only for unhandled messages.
 - Conversation sessions receive sequential per-account numbers.
@@ -108,3 +108,8 @@ A physical mobile client has been tested against the Django development backend 
 ## 9 December 2026 — Application configuration app
 
 The Django modular monolith now includes `apps.configuration`. It exposes a public, read-only `GET /api/configuration/` endpoint. `AppSetting` represents global application settings, and `LocalizedContent` represents language-specific content such as `welcome_message`. The endpoint accepts a language query parameter and returns settings separately from localized content. This is an initial configuration capability; it does not yet implement the complete versioned/published configuration lifecycle described by the platform specification.
+
+
+## 12 December 2026 — Persistent chat reply association
+
+Migration `0007_message_reply_to` adds a nullable self-referencing foreign key to `Message`. The message-create flow assigns the originating USER message to the generated ASSISTANT response, and the API serializer exposes the related UUID through the read-only `reply_to` field. This complements, but is distinct from, `client_message_id` idempotency. See [Persistent Reply Association](../CHAT_MESSAGE_REPLY_ASSOCIATION.md).

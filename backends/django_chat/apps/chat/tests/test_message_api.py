@@ -97,6 +97,7 @@ class MessageAPITests(APITestCase):
 
         self.assertEqual(message.conversation, self.conversation_a)
         self.assertEqual(message.role, Message.Role.USER)
+        self.assertIsNone(message.reply_to)
 
         assistant_message = Message.objects.get(
             conversation=self.conversation_a,
@@ -104,6 +105,7 @@ class MessageAPITests(APITestCase):
         )
 
         self.assertEqual(assistant_message.content, "Test AI response")
+        self.assertEqual(assistant_message.reply_to, message)
 
         mock_responder.generate_response.assert_called_once_with(
             [
@@ -135,6 +137,13 @@ class MessageAPITests(APITestCase):
         self.assertEqual(
             [item["role"] for item in list_response.data],
             ["USER", "USER", "ASSISTANT"],
+        )
+        assistant_data = next(
+            item for item in list_response.data if item["role"] == "ASSISTANT"
+        )
+        self.assertEqual(
+            str(assistant_data["reply_to"]),
+            str(message.id),
         )
 
     @patch("apps.chat.views.get_responder")

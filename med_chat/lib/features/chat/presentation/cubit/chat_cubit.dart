@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../../core/utils/uuid.dart';
 
 import '../../domain/repositories/chat_repository.dart';
@@ -141,6 +142,28 @@ class ChatCubit extends Cubit<ChatState> {
       if (!isClosed && requestId == _selectionRequestId) {
         emit(state.copyWith(isLoading: false));
       }
+    }
+  }
+
+  /// Reloads the active conversation from the repository after background
+  /// synchronization has completed. Drift remains the source of truth for
+  /// the displayed message list.
+  Future<void> refreshActiveConversation() async {
+    final conversationId = state.activeConversationId;
+    if (conversationId == null || isClosed) return;
+
+    try {
+      final messages = await repository.getMessages(conversationId);
+
+      // The user may have switched conversations while the refresh was in
+      // flight. Never replace the newly selected conversation's messages.
+      if (isClosed || state.activeConversationId != conversationId) return;
+
+      emit(state.copyWith(messages: messages));
+    } catch (error) {
+      // Keep the current local messages visible if a remote refresh fails.
+      // Repository implementations may already have returned cached Drift
+      // data when the backend is unavailable.
     }
   }
 
@@ -306,7 +329,9 @@ class ChatCubit extends Cubit<ChatState> {
       emit(
         state.copyWith(
           conversations: conversations,
-          messages: state.activeConversationId == conversationId ? messages : null,
+          messages: state.activeConversationId == conversationId
+              ? messages
+              : null,
           sendingConversationIds: updatedSendingIds,
           clearError: state.activeConversationId == conversationId,
         ),

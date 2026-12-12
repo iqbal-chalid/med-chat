@@ -11,6 +11,7 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - Authenticated Account login through Django JWT; the Demo Account path has been removed from the current chat workflow.
 - Cubit-based state management.
 - Drift-backed local chat persistence with `ChatCoordinator` composing local Drift storage and the remote Django repository.
+- Persistent USER-to-ASSISTANT reply association in Drift schema v7, including offline-sync reconciliation and stable message pairing after app restart.
 - Dio networking, JWT token storage, and account chat integration.
 - Multi-session conversation history, session selection, new-session creation, and individual session deletion.
 - Per-conversation sending state and protection against stale asynchronous selection results.
@@ -23,6 +24,7 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - Built-in Django User credentials mapped to application Account/AuthIdentity; no custom Django User model.
 - SimpleJWT login and refresh endpoints.
 - Account-scoped Conversation and Message APIs.
+- Persistent nullable `Message.reply_to` self-reference, read-only in the API serializer and assigned to generated ASSISTANT responses.
 - USER/ASSISTANT/SYSTEM message roles and backend ownership restrictions.
 - Sequential per-account conversation session numbers and initial title generation.
 - `BaseResponder`, `SimpleResponder`, and local `GemmaResponder` integration.
@@ -198,7 +200,7 @@ Hard questions that should reach the AI/Gemma fallback are still being tested by
 
 ### Scope boundary
 
-The current implementation is the first local-first online chat integration, not a finished offline synchronization engine. Per-message duplicate-safe replay is implemented using a client-generated UUID persisted in Drift and enforced by Django. The user can manually retry the original message with the same UUID. Durable automatic retry scheduling, connectivity-triggered synchronization, remote deletion propagation, and full remote-history reconciliation are not yet implemented. Remote reconciliation now uses `client_message_id`, not message content.
+The current implementation includes a chat-specific durable synchronization service, not a general application synchronization engine. Pending messages and deletion tombstones are persisted in Drift and processed sequentially on chat initialization, connectivity restoration, app resume, and relevant chat operations. Per-message duplicate-safe replay uses a client-generated UUID persisted in Drift and enforced by Django. A continuously scheduled worker while the app is terminated, a general-purpose operation queue, and complete incremental remote-history reconciliation remain future work. Remote reconciliation matches USER messages by `client_message_id`, not message content.
 
 The simultaneous first-submission concurrency test currently fails in the SQLite test environment with `database table is locked`. This is a known limitation and is deferred until PostgreSQL migration; do not claim that this concurrency scenario has passed.
 
@@ -249,6 +251,15 @@ The simultaneous first-submission concurrency test currently fails in the SQLite
 ### Remaining chat synchronization work
 
 - Durable automatic retry scheduling and recovery after app/process termination.
-- Connectivity-triggered synchronization and incremental remote-history reconciliation.
-- Remote deletion propagation and pending-delete recovery.
+- A continuously scheduled background worker while the app is terminated.
+- Complete incremental remote-history reconciliation and a general-purpose operation queue for non-chat operations.
 - PostgreSQL concurrency validation and processing-lease hardening.
+
+
+## 12 December 2026 — Persistent message reply association
+
+**Completed and verified:** Django migration `0007_message_reply_to` adds the nullable `Message.reply_to` foreign key; assistant creation assigns the originating USER message; `MessageSerializer` exposes the related UUID as read-only API output. Flutter `ChatMessage` and Drift schema v7 persist the resolved association, and `MessageList` uses it to group responses with their questions while retaining a fallback for legacy unlinked messages. The user verified online and offline-synchronized pairs, API UUID values, and persistence after a full app restart.
+
+**Recorded validation:** 50 Flutter tests passed and `flutter analyze` reported no issues. Django migration checks reported no model drift, and 19 `MessageAPITests` passed. The simultaneous initial idempotency-key concurrency case remains deferred to PostgreSQL because SQLite reports `database table is locked`; it is not counted as passing.
+
+See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md) and [Chat Message Idempotency](CHAT_MESSAGE_IDEMPOTENCY.md).

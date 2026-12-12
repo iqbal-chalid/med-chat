@@ -139,6 +139,31 @@ class DriftChatRepository implements ChatRepository {
   // Conversation synchronization
   // --------------------------------------------------
 
+  /// Returns locally persisted conversations awaiting remote deletion.
+  Future<List<Conversation>> getPendingDeleteConversations({
+    String? userId,
+  }) async {
+    final query = _database.select(_database.conversations)
+      ..where((table) {
+        final pendingDelete = table.syncStatus.equals(_syncPendingDelete);
+        return userId == null
+            ? pendingDelete
+            : pendingDelete & table.userId.equals(userId);
+      })
+      ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]);
+
+    return query.get();
+  }
+
+  /// Permanently removes a conversation after Django confirms its deletion.
+  /// Until then, its pending_delete tombstone remains durable in Drift.
+  Future<void> completeConversationDeletion(String conversationId) async {
+    final localId = int.parse(conversationId);
+    await (_database.delete(
+      _database.conversations,
+    )..where((table) => table.id.equals(localId))).go();
+  }
+
   Future<String?> getRemoteConversationId(String conversationId) async {
     final localId = int.parse(conversationId);
 
@@ -169,6 +194,12 @@ class DriftChatRepository implements ChatRepository {
       final existing = await existingQuery.getSingleOrNull();
 
       if (existing != null) {
+        // A remote refresh must never resurrect a conversation whose local
+        // deletion tombstone is waiting to be synchronized.
+        if (existing.syncStatus == _syncPendingDelete) {
+          return existing.id.toString();
+        }
+
         await (_database.update(
           _database.conversations,
         )..where((table) => table.id.equals(existing.id))).write(
@@ -261,53 +292,135 @@ class DriftChatRepository implements ChatRepository {
     final localId = int.parse(conversationId);
 
     await _database.transaction(() async {
+      // The current Django endpoint returns a chronological transcript but
+      // does not yet expose reply_to. Until it does, derive the relationship
+      // from the existing sequential request/response order and persist it.
+      // An explicit API reply_to always takes precedence.
+      String? unansweredUserMessageId;
+
       for (final message in remoteMessages) {
         Message? existing;
 
         if (message.clientMessageId != null) {
           final byClientId = _database.select(_database.messages)
-            ..where((table) =>
-                table.conversationId.equals(localId) &
-                table.clientMessageId.equals(message.clientMessageId!));
+            ..where(
+              (table) =>
+                  table.conversationId.equals(localId) &
+                  table.clientMessageId.equals(message.clientMessageId!),
+            );
           existing = await byClientId.getSingleOrNull();
         }
 
         if (existing == null) {
           final byRemoteId = _database.select(_database.messages)
-            ..where((table) => table.remoteId.equals(message.id));
+            ..where(
+              (table) =>
+                  table.conversationId.equals(localId) &
+                  table.remoteId.equals(message.id),
+            );
           existing = await byRemoteId.getSingleOrNull();
         }
 
-        if (existing != null) {
-          await (_database.update(_database.messages)
-                ..where((table) => table.id.equals(existing!.id)))
-              .write(
-                MessagesCompanion(
-                  remoteId: Value(message.id),
-                  syncStatus: const Value(_syncSynced),
-                  clientMessageId: Value(message.clientMessageId),
-                ),
-              );
+        if (message.sender == MessageSender.user) {
+          final row = await _upsertRemoteMessageRow(
+            conversationId: localId,
+            message: message,
+            existing: existing,
+            replyTo: null,
+          );
+          unansweredUserMessageId =
+              row.clientMessageId ?? row.remoteId ?? row.id.toString();
           continue;
         }
 
-        await _database
-            .into(_database.messages)
-            .insert(
-              MessagesCompanion.insert(
-                conversationId: localId,
-                role: message.sender == MessageSender.user
-                    ? 'user'
-                    : 'assistant',
-                content: message.content,
-                remoteId: Value(message.id),
-                clientMessageId: Value(message.clientMessageId),
-                syncStatus: const Value(_syncSynced),
-                createdAt: Value(message.createdAt),
-              ),
-            );
+        final explicitReplyTo = message.replyTo;
+        final resolvedReplyTo = explicitReplyTo == null
+            ? unansweredUserMessageId
+            : await _resolveLocalMessageReference(
+                    conversationId: localId,
+                    reference: explicitReplyTo,
+                  ) ??
+                  explicitReplyTo;
+
+        await _upsertRemoteMessageRow(
+          conversationId: localId,
+          message: message,
+          existing: existing,
+          replyTo: resolvedReplyTo,
+        );
+
+        if (explicitReplyTo == null) {
+          unansweredUserMessageId = null;
+        }
       }
     });
+  }
+
+  Future<String?> _resolveLocalMessageReference({
+    required int conversationId,
+    required String reference,
+  }) async {
+    final query = _database.select(_database.messages)
+      ..where(
+        (table) =>
+            table.conversationId.equals(conversationId) &
+            (table.clientMessageId.equals(reference) |
+                table.remoteId.equals(reference)),
+      );
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+    return row.clientMessageId ?? row.remoteId ?? row.id.toString();
+  }
+
+  Future<Message> _upsertRemoteMessageRow({
+    required int conversationId,
+    required ChatMessage message,
+    required Message? existing,
+    required String? replyTo,
+  }) async {
+    final role = message.sender == MessageSender.user ? 'user' : 'assistant';
+
+    if (existing != null) {
+      await (_database.update(
+        _database.messages,
+      )..where((table) => table.id.equals(existing.id))).write(
+        MessagesCompanion(
+          role: Value(role),
+          content: Value(message.content),
+          createdAt: Value(message.createdAt),
+          remoteId: Value(message.id),
+          syncStatus: const Value(_syncSynced),
+          clientMessageId: message.clientMessageId == null
+              ? const Value.absent()
+              : Value(message.clientMessageId),
+          processingStatus: Value(message.processingStatus),
+          replyTo: replyTo == null ? const Value.absent() : Value(replyTo),
+          lastSyncError: const Value(null),
+        ),
+      );
+      final refreshed = _database.select(_database.messages)
+        ..where((table) => table.id.equals(existing.id));
+      return refreshed.getSingle();
+    }
+
+    final insertedId = await _database
+        .into(_database.messages)
+        .insert(
+          MessagesCompanion.insert(
+            conversationId: conversationId,
+            role: role,
+            content: message.content,
+            remoteId: Value(message.id),
+            clientMessageId: Value(message.clientMessageId),
+            syncStatus: const Value(_syncSynced),
+            processingStatus: Value(message.processingStatus),
+            createdAt: Value(message.createdAt),
+            replyTo: Value(replyTo),
+          ),
+        );
+    final inserted = _database.select(_database.messages)
+      ..where((table) => table.id.equals(insertedId));
+    return inserted.getSingle();
   }
 
   Future<void> setRemoteConversationId({
@@ -344,11 +457,13 @@ class DriftChatRepository implements ChatRepository {
       return ChatMessage(
         id: row.clientMessageId ?? row.remoteId ?? row.id.toString(),
         clientMessageId: row.clientMessageId,
+        replyTo: row.replyTo,
         sender: row.role == 'user'
             ? MessageSender.user
             : MessageSender.assistant,
         content: row.content,
         createdAt: row.createdAt,
+        processingStatus: row.processingStatus,
       );
     }).toList();
   }
@@ -364,9 +479,11 @@ class DriftChatRepository implements ChatRepository {
       Message? existing;
       if (message.clientMessageId != null) {
         final query = _database.select(_database.messages)
-          ..where((table) =>
-              table.conversationId.equals(localId) &
-              table.clientMessageId.equals(message.clientMessageId!));
+          ..where(
+            (table) =>
+                table.conversationId.equals(localId) &
+                table.clientMessageId.equals(message.clientMessageId!),
+          );
         existing = await query.getSingleOrNull();
       }
 
@@ -376,22 +493,27 @@ class DriftChatRepository implements ChatRepository {
             .insert(
               MessagesCompanion.insert(
                 conversationId: localId,
-                role: message.sender == MessageSender.user ? 'user' : 'assistant',
+                role: message.sender == MessageSender.user
+                    ? 'user'
+                    : 'assistant',
                 content: message.content,
                 clientMessageId: Value(message.clientMessageId),
                 createdAt: Value(message.createdAt),
                 syncStatus: const Value(_syncPending),
+                processingStatus: Value(message.processingStatus),
               ),
             );
       } else {
-        await (_database.update(_database.messages)
-              ..where((table) => table.id.equals(existing!.id)))
-            .write(
-              MessagesCompanion(
-                syncStatus: const Value(_syncPending),
-                content: Value(message.content),
-              ),
-            );
+        await (_database.update(
+          _database.messages,
+        )..where((table) => table.id.equals(existing!.id))).write(
+          MessagesCompanion(
+            syncStatus: const Value(_syncPending),
+            content: Value(message.content),
+            processingStatus: Value(message.processingStatus),
+            lastSyncError: const Value(null),
+          ),
+        );
       }
 
       await (_database.update(_database.conversations)
@@ -400,10 +522,86 @@ class DriftChatRepository implements ChatRepository {
     });
   }
 
+  /// Returns user messages still awaiting remote acknowledgement.
+  /// Results are ordered so older messages are submitted first.
+  Future<List<Message>> getPendingMessages({
+    required String userId,
+    int limit = 100,
+  }) async {
+    // Scope the queue to the active account and exclude conversations already
+    // marked for deletion. This prevents deleted data from being uploaded.
+    final conversationQuery = _database.select(_database.conversations)
+      ..where(
+        (table) =>
+            table.userId.equals(userId) &
+            table.syncStatus.isNotValue(_syncPendingDelete),
+      );
+    final activeConversationIds = (await conversationQuery.get())
+        .map((conversation) => conversation.id)
+        .toList();
+
+    if (activeConversationIds.isEmpty) return const [];
+
+    final query = _database.select(_database.messages)
+      ..where(
+        (table) =>
+            table.role.equals('user') &
+            table.syncStatus.equals(_syncPending) &
+            table.conversationId.isIn(activeConversationIds),
+      )
+      ..orderBy([
+        (table) => OrderingTerm.asc(table.createdAt),
+        (table) => OrderingTerm.asc(table.id),
+      ])
+      ..limit(limit);
+
+    return query.get();
+  }
+
+  /// Persists a client-generated idempotency key for legacy pending rows.
+  Future<void> setClientMessageId({
+    required int localMessageId,
+    required String clientMessageId,
+  }) async {
+    await (_database.update(_database.messages)
+          ..where((table) => table.id.equals(localMessageId)))
+        .write(MessagesCompanion(clientMessageId: Value(clientMessageId)));
+  }
+
+  /// Records an attempt before making the corresponding network request.
+  Future<void> recordMessageSyncAttempt(int localMessageId) async {
+    final query = _database.select(_database.messages)
+      ..where((table) => table.id.equals(localMessageId));
+    final message = await query.getSingleOrNull();
+    if (message == null) return;
+
+    await (_database.update(
+      _database.messages,
+    )..where((table) => table.id.equals(localMessageId))).write(
+      MessagesCompanion(
+        syncAttempts: Value(message.syncAttempts + 1),
+        lastSyncAttemptAt: Value(DateTime.now()),
+        lastSyncError: const Value(null),
+      ),
+    );
+  }
+
+  /// Stores diagnostics without changing the pending state. A failed or
+  /// interrupted request must remain eligible for a later retry.
+  Future<void> recordMessageSyncFailure({
+    required int localMessageId,
+    required String error,
+  }) async {
+    await (_database.update(_database.messages)
+          ..where((table) => table.id.equals(localMessageId)))
+        .write(MessagesCompanion(lastSyncError: Value(error)));
+  }
+
   Future<void> markUserMessageSynced({
     required String conversationId,
     required String clientMessageId,
     required String remoteMessageId,
+    String processingStatus = 'PROCESSING',
   }) async {
     final localId = int.parse(conversationId);
 
@@ -417,6 +615,8 @@ class DriftChatRepository implements ChatRepository {
           MessagesCompanion(
             remoteId: Value(remoteMessageId),
             syncStatus: const Value(_syncSynced),
+            processingStatus: Value(processingStatus),
+            lastSyncError: const Value(null),
           ),
         );
   }
@@ -430,7 +630,11 @@ class DriftChatRepository implements ChatRepository {
     final localId = int.parse(conversationId);
 
     final existingQuery = _database.select(_database.messages)
-      ..where((table) => table.remoteId.equals(remoteMessageId));
+      ..where(
+        (table) =>
+            table.conversationId.equals(localId) &
+            table.remoteId.equals(remoteMessageId),
+      );
 
     final existingMessage = await existingQuery.getSingleOrNull();
 

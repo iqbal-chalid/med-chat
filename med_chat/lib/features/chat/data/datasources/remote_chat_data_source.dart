@@ -47,6 +47,7 @@ class RemoteChatDataSource {
     required String role,
     required String content,
     String? clientMessageId,
+    String? replyTo,
     Map<String, dynamic>? payload,
   }) async {
     final response = await _dio.post(
@@ -55,6 +56,7 @@ class RemoteChatDataSource {
         'role': role,
         'content': content,
         'client_message_id': clientMessageId,
+        'reply_to': ?replyTo,
         'payload': payload,
       },
     );

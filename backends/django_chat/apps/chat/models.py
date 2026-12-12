@@ -94,6 +94,16 @@ class Message(models.Model):
         related_name="messages",
     )
 
+    # For ASSISTANT messages, identifies the USER message being answered.
+    # SET_NULL preserves the transcript if the referenced message is deleted.
+    reply_to = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="replies",
+    )
+
     role = models.CharField(
         max_length=20,
         choices=Role.choices,

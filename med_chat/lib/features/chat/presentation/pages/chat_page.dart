@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -8,6 +11,8 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 
 import '../../data/datasources/remote_chat_data_source.dart';
 import '../../data/repositories/chat_coordinator.dart';
+import '../../data/repositories/chat_sync_service.dart';
+import '../../data/repositories/connectivity_sync_monitor.dart';
 import '../../data/repositories/drift_chat_repository.dart';
 import '../../data/repositories/remote_chat_repository.dart';
 
@@ -27,14 +32,16 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> {
+class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
 
   ChatCubit? _chatCubit;
+  ConnectivitySyncMonitor? _connectivitySyncMonitor;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initializeChat();
   }
 
@@ -51,10 +58,18 @@ class _ChatPageState extends State<ChatPage> {
     final remoteDataSource = RemoteChatDataSource(apiClient.dio);
     final remoteRepository = RemoteChatRepository(remoteDataSource);
 
+    // Synchronize durable local work with Django.
+    final syncService = ChatSyncService(
+      localRepository: localRepository,
+      remoteRepository: remoteRepository,
+      userId: user.id,
+    );
+
     // Coordinate local persistence and remote communication.
     final repository = ChatCoordinator(
       localRepository: localRepository,
       remoteRepository: remoteRepository,
+      syncService: syncService,
       userId: user.id,
     );
 
@@ -89,7 +104,38 @@ class _ChatPageState extends State<ChatPage> {
 
     chatCubit.initialize();
 
+    // Network availability is only a trigger. ChatSyncService and the
+    // remote API determine whether synchronization actually succeeds.
+    final connectivity = Connectivity();
+    final connectivitySyncMonitor = ConnectivitySyncMonitor(
+      connectivityChanges: connectivity.onConnectivityChanged,
+      checkConnectivity: connectivity.checkConnectivity,
+      onReconnect: () async {
+        await syncService.syncPendingWork();
+        if (!chatCubit.isClosed) {
+          await chatCubit.refreshActiveConversation();
+        }
+      },
+      onError: (error, stackTrace) {
+        debugPrint('Connectivity-triggered sync failed: $error');
+      },
+    );
+    _connectivitySyncMonitor = connectivitySyncMonitor;
+    unawaited(connectivitySyncMonitor.start());
+
     setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final monitor = _connectivitySyncMonitor;
+      if (monitor != null) {
+        // Re-check on resume because Android may not emit connectivity
+        // changes while the app is in the background.
+        unawaited(monitor.refresh(forceSync: true));
+      }
+    }
   }
 
   void _showConversationHistory(ChatCubit chatCubit) {
@@ -132,6 +178,9 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    final monitor = _connectivitySyncMonitor;
+    if (monitor != null) unawaited(monitor.dispose());
     _scrollController.dispose();
     _chatCubit?.close();
     super.dispose();

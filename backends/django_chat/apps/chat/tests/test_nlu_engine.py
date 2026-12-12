@@ -1,7 +1,9 @@
 from unittest import TestCase
 from unittest.mock import Mock
+from datetime import date
 
 from apps.chat.nlu.engine import NLUEngine
+from apps.chat.nlu.entity_extractors import EntityExtractor
 from apps.chat.nlu.models import Intent, NLUResult
 from apps.chat.nlu.rules import RuleBasedIntentDetector
 
@@ -196,3 +198,25 @@ class RuleBasedMultiIntentTests(TestCase):
         result = self.detector.detect("What are the clinic operating hours?")
 
         self.assertEqual(result.intent, Intent.FIND_CLINIC_HOURS)
+
+
+class EntityExtractorRelativeWeekTests(TestCase):
+    def setUp(self):
+        self.extractor = EntityExtractor(
+            today_provider=lambda: date(2026, 12, 12)
+        )
+
+    def test_bare_minggu_depan_is_not_interpreted_as_sunday(self):
+        self.assertIsNone(self.extractor.extract_date("minggu depan"))
+
+    def test_besok_still_resolves_to_tomorrow(self):
+        self.assertEqual(
+            self.extractor.extract_date("besok"),
+            "2026-12-13",
+        )
+
+    def test_plain_minggu_can_still_mean_sunday(self):
+        self.assertEqual(
+            self.extractor.extract_date("hari minggu"),
+            "2026-12-13",
+        )

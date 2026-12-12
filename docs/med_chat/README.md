@@ -98,7 +98,7 @@ The Chat page remains the primary conversational experience. This navigation cha
 - `RemoteChatDataSource(apiClient.dio)` and `RemoteChatRepository` for Django communication.
 - `ChatCoordinator(localRepository, remoteRepository, userId)` as the repository passed to `ChatCubit`.
 
-For each new USER message, `ChatCubit` generates an RFC 4122 UUID v4 and uses it as the local message identity and `client_message_id`. The message and UUID are persisted in Drift before the network request. The coordinator then resolves the remote conversation ID or creates a remote conversation, posts the message and UUID to Django, fetches the remote transcript, matches the USER message by `client_message_id`, marks the local message as synchronized, and inserts the ASSISTANT response into Drift.
+For each new USER message, `ChatCubit` generates an RFC 4122 UUID v4 and uses it as the local message identity and `client_message_id`. The message and UUID are persisted in Drift before the network request. The coordinator then resolves the remote conversation ID or creates a remote conversation, posts the message and UUID to Django, fetches the remote transcript, matches the USER message by `client_message_id`, marks the local message as synchronized, and inserts the ASSISTANT response into Drift. The assistant `reply_to` UUID is resolved to the corresponding local USER message and persisted in the `replyTo` column.
 
 The backend endpoint remains responsible for NLU-first and AI-fallback processing. Flutter does not call Gemma or LiteRT-LM directly. Since the Django POST response represents the submitted USER message rather than the generated ASSISTANT message, the client fetches the transcript after the POST to retrieve the assistant response. If the server reports that the original request is still processing (HTTP 202), `RemoteChatRepository` polls the transcript. A manual retry resubmits the original `ChatMessage` with its original UUID; it does not generate a new key.
 
@@ -111,6 +111,10 @@ The user confirmed successful login and a basic message-response exchange. Messa
 - Native DoctorCard component.
 - UI Playground.
 - Separate Widgetbook application.
+
+## Persistent USER-to-ASSISTANT pairing (12 December 2026)
+
+`ChatMessage.replyTo` is a nullable local message ID. The Drift `Messages` table stores it in schema v7, with an additive migration from v6. The remote repository reads the API `reply_to` UUID and resolves it to the stable local USER message identity before persisting the assistant message. An explicit server relationship takes precedence; the repository retains a chronological compatibility fallback for older API responses that do not include `reply_to`. `MessageList` groups assistant responses with their linked USER message. The association was verified to survive offline synchronization and a full app restart. See [Persistent Reply Association](../CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
 ## Current AI exchange and error behavior
 
@@ -137,7 +141,7 @@ This is still a basic text response exchange. The backend now has an NLU-first c
 - No complete dynamic server-driven GENUI workflow rendering in live chat.
 - No workflow/action protocol implementation yet.
 - Token refresh and expired-session recovery require further work.
-- Per-message idempotency and manual retry with the original UUID are implemented. Durable automatic retry scheduling, connectivity-triggered synchronization, and full offline synchronization are not implemented.
+- Per-message idempotency, persistent reply association, and durable local pending-work synchronization are implemented. `ChatSyncService` processes pending messages and deletion tombstones sequentially; it is triggered during chat initialization, connectivity restoration, app resume, and relevant chat operations. Drift schema v7 adds nullable `replyTo` persistence; the message list uses this relationship for response pairing and retains a compatibility fallback for legacy unlinked messages. A continuously running background worker, scheduled retries while the app is terminated, a general-purpose operation queue, and complete incremental history reconciliation remain incomplete.
 - Simultaneous first-time message creation with the same idempotency key currently encounters `database table is locked` in the SQLite test environment. This concurrency scenario is deferred until PostgreSQL migration and validation; see [Chat Message Idempotency](../CHAT_MESSAGE_IDEMPOTENCY.md).
 - Android device/emulator verification should complement Chrome testing.
 - Registration/password reset and complete healthcare booking workflows are not complete. The backend now contains a healthcare domain and doctor-availability foundation; see the [Healthcare Domain Guide](../backends/django_chat/HEALTHCARE.md).

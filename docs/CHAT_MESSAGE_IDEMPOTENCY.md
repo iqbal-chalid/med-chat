@@ -20,7 +20,7 @@ The uniqueness scope is `(conversation, client_message_id)`. The field is nullab
 - The Retry action resubmits the original `ChatMessage` and its original UUID; it does not generate a new key.
 - If Django returns HTTP 202 with `PROCESSING`, `RemoteChatRepository` polls the transcript rather than submitting a new request.
 
-This is manual retry support, not a durable automatic retry queue. A locally pending message is not automatically replayed after app restart or network reconnection.
+Pending USER messages are persisted in Drift and processed by `ChatSyncService`. The service runs sequentially and can resume pending work when chat initializes, when network connectivity returns, when the app resumes, and after relevant chat operations. It is not a continuously running background worker: work is not guaranteed to execute while the application process is terminated, and a failed earlier message blocks later messages in that queue pass.
 
 ## 3. Server behavior
 
@@ -56,9 +56,9 @@ cd backends/django_chat
 python manage.py migrate
 ```
 
-The development database used for the current verification had chat migrations `0001` through `0006` applied.
+The current chat migration chain includes `0006_message_idempotency` and `0007_message_reply_to`.
 
-Flutter's Drift schema version is 5. The version-5 upgrade adds the nullable `client_message_id` column to existing local message records. After pulling the source, regenerate Drift output when required:
+Flutter's current Drift schema version is 7. The earlier v5 upgrade added the nullable `client_message_id` column; v7 adds the nullable `reply_to` column. Existing records retain null values where no association was previously stored. After pulling the source, regenerate Drift output when required:
 
 ```bash
 cd med_chat
@@ -85,7 +85,7 @@ The five-minute lease currently has no heartbeat/renewal mechanism. If an origin
 
 ## 6. Verification record
 
-The following behaviors have been verified:
+The following idempotency behaviors have been verified:
 
 - Flutter generates and sends a client UUID; a live message was confirmed in Django with the same UUID.
 - Sequential duplicate replay returns the original USER message and does not create another USER/ASSISTANT pair.
@@ -97,3 +97,8 @@ The following behaviors have been verified:
 - The full Django suite previously passed 54 tests; Flutter analysis reported no issues and all 30 Flutter tests passed in that verification session.
 
 The simultaneous first-submission test is present as a deferred scenario and currently fails under the SQLite test environment. It must not be counted as passed. The earlier full-suite result predates that deferred test and should not be represented as a current green run of the exact latest test file.
+
+
+## 7. Related message association
+
+The idempotency key identifies a USER submission; it is separate from the persistent response relationship. Django now stores the ASSISTANT message's `reply_to` foreign key and exposes it in the API. Flutter stores the association in Drift and uses it to pair the response with its originating question. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md) for the full contract and verification record.

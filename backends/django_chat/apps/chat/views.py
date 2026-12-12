@@ -242,6 +242,7 @@ class MessageListCreateView(ListCreateAPIView):
                     conversation=conversation,
                     role=Message.Role.ASSISTANT,
                     content=response_content,
+                    reply_to=user_message,
                 )
                 user_message.processing_status = Message.ProcessingStatus.COMPLETED
                 user_message.processing_started_at = None

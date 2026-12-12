@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -103,6 +103,29 @@ class AppDatabase extends _$AppDatabase {
 
       if (from < 5) {
         await m.addColumn(messages, messages.clientMessageId);
+      }
+
+      if (from < 6) {
+        // Persist server processing state and local synchronization diagnostics
+        // so pending work can be recovered after application termination.
+        await m.addColumn(messages, messages.processingStatus);
+        await m.addColumn(messages, messages.syncAttempts);
+        await m.addColumn(messages, messages.lastSyncAttemptAt);
+        await m.addColumn(messages, messages.lastSyncError);
+
+        // Existing unsynchronized user messages are still awaiting server
+        // processing, so don't mark them completed during the upgrade.
+        await customStatement('''
+          UPDATE messages
+          SET processing_status = 'PROCESSING'
+          WHERE role = 'user' AND sync_status = 'pending'
+        ''');
+      }
+
+      if (from < 7) {
+        // Add the durable assistant-response -> user-message relationship.
+        // Existing messages remain valid with a null reply_to.
+        await m.addColumn(messages, messages.replyTo);
       }
     },
     beforeOpen: (details) async {

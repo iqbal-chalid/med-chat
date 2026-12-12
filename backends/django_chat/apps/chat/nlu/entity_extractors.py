@@ -193,6 +193,25 @@ class EntityExtractor:
             except ValueError:
                 return None
 
+        # "Minggu depan" / "pekan depan" without a named weekday refers
+        # to a week range, not to Sunday. The current availability service
+        # accepts one date, so leave the date unresolved and let the
+        # coordinator ask the user which day they mean.
+        has_next_week_phrase = re.search(
+            r"\b(?:minggu|pekan)\s+depan\b",
+            message,
+        )
+        has_explicit_weekday = any(
+            re.search(
+                r"(?<!\w)" + re.escape(weekday_name) + r"(?!\w)",
+                message,
+            )
+            for weekday_name in self.WEEKDAYS
+            if weekday_name != "minggu"
+        )
+        if has_next_week_phrase and not has_explicit_weekday:
+            return None
+
         # Weekday expressions.
         return self._extract_weekday(message, today)
 

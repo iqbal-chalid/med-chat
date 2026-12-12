@@ -39,6 +39,7 @@ Backend service directories follow `{technology}_{service}` naming. Django is th
 - Chat, Ongoing, Actions, and Profile destinations.
 - Cubit-based state management.
 - Drift local persistence for authenticated chat, with the local database remaining the UI-facing source of truth.
+- Persistent nullable `replyTo` association on local messages, allowing assistant responses to remain paired with their originating user messages after synchronization and app restart.
 - JWT-backed login and Django conversation/message integration through a local-first `ChatCoordinator`.
 - Multi-conversation history, session selection, new-session creation, and individual session deletion.
 - Long-running request state, typing indicator, responsive message list, and transient per-conversation AI error display.
@@ -55,11 +56,12 @@ For a user message, the client:
 3. Resolves the local conversation's remote ID, creating a Django conversation if no mapping exists.
 4. Posts the USER message and its client UUID to Django.
 5. Fetches the remote transcript after processing and matches the USER message by `client_message_id`, not by message text.
-6. Marks the local USER message as synchronized and stores the ASSISTANT response in Drift.
+6. Reads the ASSISTANT response and its server-provided `reply_to` UUID, resolves that UUID to the stable local USER message identity, and persists the association in Drift.
+7. Renders messages grouped by the explicit reply association; older/unlinked records retain a compatibility fallback.
 
 Django enforces uniqueness for `(conversation, client_message_id)`. A repeated completed request returns the original USER message, an active request returns HTTP 202, and a payload mismatch returns HTTP 409. Failed messages can be retried using the original UUID. If a duplicate is still processing, Flutter polls the transcript rather than starting another inference request.
 
-Conversation and message reads remain local through the coordinator. Per-message idempotency and manual retry correlation are implemented, but this is not yet a complete offline synchronization engine. Durable automatic retry scheduling, connectivity-triggered synchronization, remote delete propagation, and full remote-history reconciliation remain open work.
+Conversation and message reads remain local through the coordinator. Per-message idempotency and persistent USER-to-ASSISTANT reply correlation are implemented, but this is not yet a complete offline synchronization engine. A chat-specific `ChatSyncService` persists and retries pending messages and deletion tombstones sequentially on chat initialization, connectivity restoration, app resume, and relevant operations. A continuously scheduled worker while the app is terminated, a general-purpose operation queue, and complete incremental remote-history reconciliation remain open work.
 
 The user confirmed a successful login and basic message-response exchange. The deterministic and AI/Gemma paths have separate test coverage; this documentation does not claim that every possible AI-required prompt is semantically validated.
 
@@ -91,7 +93,7 @@ Django supplies Gemma with current date/time and calendar context in the configu
 | Concern | Owner | Notes |
 |---|---|---|
 | Presentation and local interaction state | Flutter | Renders chat and supported UI; owns transient UI state. |
-| Local chat persistence | Flutter/Drift | User messages and their client-generated idempotency UUIDs are stored locally before the remote request; manual retry reuses the same UUID. Durable automatic retry and full synchronization are not implemented. |
+| Local chat persistence | Flutter/Drift | User messages, client-generated idempotency UUIDs, and nullable reply associations are persisted locally. Manual retry reuses the same UUID; durable automatic retry and full synchronization are not implemented. |
 | Authentication validation and account ownership | Backend | JWT identifies the application account. |
 | Healthcare data and availability rules | Backend | Django models/services are authoritative. |
 | Intent routing | NLU engine + conversation coordinator | Deterministic rules handle supported patterns first; unknown or unsupported requests fall back to AI. |
@@ -154,7 +156,8 @@ These are development verification results, not production certification. Rerun 
 - Live server-driven GENUI rendering and structured component events.
 - Complete appointment booking, listing, and cancellation APIs.
 - Booking concurrency/overlap protection and a finalized appointment-slot policy.
-- Durable automatic retry scheduling, connectivity-triggered synchronization, and full remote-history reconciliation.
+- A continuously scheduled background worker while the app is terminated, a general-purpose operation queue, and complete incremental remote-history reconciliation.
+- PostgreSQL concurrency validation and processing-lease hardening for simultaneous idempotent submissions.
 - Automatic token refresh and expired-session recovery.
 - Production deployment, privacy, security, and clinical-safety hardening.
 
@@ -219,3 +222,8 @@ The Django backend now includes an `apps.configuration` application with `AppSet
 The Flutter client uses its locally saved language preference to request the matching welcome content. `RemoteConfigurationDataSource` parses the localized content, and `ChatPage` passes it to `ChatCubit`. The welcome is a transient assistant UI message only: it is not persisted as a chat message and is not sent to the AI responder. Existing conversations containing messages remain unchanged. Configuration retrieval has a short timeout and failure is non-fatal, allowing chat to continue without a welcome message.
 
 The implementation is intentionally narrower than the target configuration platform. Server-driven theme/branding, configuration versioning, local configuration caching, and a configuration administration interface are not part of this checkpoint.
+
+
+## Persistent message reply association (12 December 2026)
+
+Django `Message.reply_to` is a nullable self-referencing foreign key. When the coordinator successfully creates an ASSISTANT response, the message is linked to the USER message that initiated that response. `MessageSerializer` exposes `reply_to` as a read-only UUID. Flutter parses the field, resolves it to the stable local message ID, persists it in the nullable Drift `replyTo` column (schema v7), and uses the relationship when grouping messages. New online and offline-synchronized exchanges were verified to return the correct UUID relationship through the API and remain paired after an application restart. Older records may remain unlinked. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).

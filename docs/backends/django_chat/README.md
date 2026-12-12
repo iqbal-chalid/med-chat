@@ -452,3 +452,10 @@ A new `apps.configuration` Django app provides the first backend-managed applica
 The endpoint is `GET /api/configuration/`. Pass `language=id` or `language=en` to retrieve localized content for that language. The response includes a `language` value, a `settings` collection, and a `content` collection. The initial localized entry is `welcome_message`. The Flutter client uses this content for its post-login chat welcome experience. The endpoint is read-only and public; do not store secrets in `AppSetting` or `LocalizedContent`.
 
 This endpoint does not yet provide a full configuration lifecycle: draft/published states, versioning, caching policy, theme/branding assets, and an administration workflow beyond Django admin are not part of the current scope.
+
+
+## Persistent USER-to-ASSISTANT reply association (12 December 2026)
+
+The `Message` model includes a nullable self-referencing `reply_to` foreign key. When `MessageListCreateView` creates the ASSISTANT response for a USER submission, it assigns `reply_to=user_message`. `MessageSerializer` exposes the related USER message UUID as a read-only `reply_to` field; clients cannot choose or forge this relationship. The schema change is migration `0007_message_reply_to`. USER messages have `reply_to: null`; newly generated ASSISTANT messages reference the USER message they answer. Historical messages may remain null.
+
+Verification: `python manage.py migrate` applied `chat.0007_message_reply_to`; `python manage.py makemigrations --check --dry-run` reported no model drift; and `python manage.py test apps.chat.tests.test_message_api.MessageAPITests` passed 19 tests. The broader simultaneous-first-submission scenario remains deferred because of the known SQLite `database table is locked` limitation. See [Persistent Reply Association](../../CHAT_MESSAGE_REPLY_ASSOCIATION.md).

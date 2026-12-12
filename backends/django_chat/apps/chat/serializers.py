@@ -41,6 +41,7 @@ class MessageSerializer(serializers.ModelSerializer):
             "role",
             "content",
             "payload",
+            "reply_to",
             "client_message_id",
             "processing_status",
             "processing_started_at",
@@ -49,6 +50,7 @@ class MessageSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "conversation",
+            "reply_to",
             "processing_status",
             "processing_started_at",
             "created_at",
