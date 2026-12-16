@@ -67,3 +67,7 @@ Do not add a new class only to one CSV. The current training script requires all
 ## Runtime label alignment (8 December 2026)
 
 The runtime `Intent` enum was expanded to include `AI_REQUIRED` and `OUT_OF_CONTEXT` after response tests exposed a missing enum-label mismatch. The five classifier labels must remain identical across the training CSV, evaluation CSV, model output, runtime enum, and coordinator mapping. A successful evaluation run does not by itself prove that every runtime path is correctly mapped; retain integration tests for each label.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

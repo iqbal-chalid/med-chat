@@ -32,6 +32,8 @@ class EntityExtractor:
             "pediatrician",
             "paediatrics",
             "paediatrician",
+            "pedetrician",
+            "pedriatician",
             "anak",
             "dokter anak",
         ),
@@ -61,6 +63,31 @@ class EntityExtractor:
             "dermatologist",
             "kulit",
             "dokter kulit",
+        ),
+    }
+
+    TIME_PERIOD_ALIASES = {
+        "MORNING": (
+            "morning",
+            "in the morning",
+            "pagi",
+            "pagi hari",
+        ),
+        "AFTERNOON": (
+            "afternoon",
+            "in the afternoon",
+            "siang",
+            "siang hari",
+            "sore",
+            "sore hari",
+        ),
+        "EVENING": (
+            "evening",
+            "in the evening",
+            "malam",
+            "malam hari",
+            "night",
+            "at night",
         ),
     }
 
@@ -102,6 +129,7 @@ class EntityExtractor:
         return {
             "specialty": self.extract_specialty(normalized),
             "date": self.extract_date(normalized),
+            "time_period": self.extract_time_period(normalized),
             "facility_id": self.extract_facility_id(normalized),
         }
 
@@ -110,6 +138,7 @@ class EntityExtractor:
         return {
             "specialty": None,
             "date": None,
+            "time_period": None,
             "facility_id": None,
         }
 
@@ -129,6 +158,25 @@ class EntityExtractor:
             return None
 
         # Prefer the longest matching alias to avoid ambiguous short terms.
+        candidates.sort(reverse=True)
+
+        return candidates[0][1]
+
+    def extract_time_period(self, message: str) -> str | None:
+        """Extract a normalized time period."""
+
+        candidates = []
+
+        for period, aliases in self.TIME_PERIOD_ALIASES.items():
+            for alias in aliases:
+                pattern = r"(?<!\w)" + re.escape(alias) + r"(?!\w)"
+
+                if re.search(pattern, message):
+                    candidates.append((len(alias), period))
+
+        if not candidates:
+            return None
+
         candidates.sort(reverse=True)
 
         return candidates[0][1]
@@ -193,14 +241,13 @@ class EntityExtractor:
             except ValueError:
                 return None
 
-        # "Minggu depan" / "pekan depan" without a named weekday refers
-        # to a week range, not to Sunday. The current availability service
-        # accepts one date, so leave the date unresolved and let the
-        # coordinator ask the user which day they mean.
+        # "Minggu depan" / "pekan depan" without a named weekday
+        # refers to a week range, not a specific date.
         has_next_week_phrase = re.search(
             r"\b(?:minggu|pekan)\s+depan\b",
             message,
         )
+
         has_explicit_weekday = any(
             re.search(
                 r"(?<!\w)" + re.escape(weekday_name) + r"(?!\w)",
@@ -209,6 +256,7 @@ class EntityExtractor:
             for weekday_name in self.WEEKDAYS
             if weekday_name != "minggu"
         )
+
         if has_next_week_phrase and not has_explicit_weekday:
             return None
 

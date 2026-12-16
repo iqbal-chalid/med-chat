@@ -458,3 +458,7 @@ Django / DRF development server (0.0.0.0:8000)
 The phone should connect to the Django API using the development machine's LAN address. The local LiteRT-LM endpoint remains on the development machine and is accessed by Django; it should not be exposed directly to the phone or public network. The development server should be bound to `0.0.0.0` for LAN testing and protected by the local network/firewall configuration.
 
 The latest classifier evaluation checkpoint is 293 training examples and 50 held-out evaluation examples across five intents, with 50/50 correct predictions (100.00%) on that fixed set. This is not an inference latency result and must not be interpreted as perfect generalization. The most useful next performance measurement is to collect per-request route and elapsed-time data on the physical device, separating deterministic NLU handling from AI/Gemma fallback calls.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

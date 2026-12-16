@@ -7,13 +7,16 @@ from apps.chat.nlu.ml.classifier import predict_intent
 
 logger = logging.getLogger(__name__)
 
+LIGHT_BLUE = "\033[94m"
+YELLOW = "\033[93m"
+RESET_COLOR = "\033[0m"
+
 
 class NLUEngine:
     """Coordinate rule-based intent detection, ML classification,
     and entity extraction.
     """
 
-    # Initial threshold. We will tune this using unseen evaluation data.
     ML_CONFIDENCE_THRESHOLD = 0.30
 
     def __init__(
@@ -26,11 +29,11 @@ class NLUEngine:
         self.entity_extractor = entity_extractor or EntityExtractor()
         self.ml_predictor = ml_predictor or predict_intent
 
-    def _classify_with_ml(self, message: str) -> NLUResult:
+    def _classify_with_ml(self, message: str, context=None) -> NLUResult:
         """Classify an unrecognized message using the ML model."""
 
         try:
-            prediction = self.ml_predictor(message)
+            prediction = self.ml_predictor(message, context=context)
 
             predicted_intent = Intent(prediction["intent"])
             confidence = float(prediction["confidence"])
@@ -42,15 +45,12 @@ class NLUEngine:
                     requires_ai=True,
                 )
 
-            # These intents can be handled by deterministic logic.
             if predicted_intent in (
                 Intent.GREETING,
                 Intent.DATE_TIME,
                 Intent.FIND_AVAILABLE_DOCTORS,
             ):
                 requires_ai = False
-
-            # Medical questions still require an AI response.
             else:
                 requires_ai = True
 
@@ -62,7 +62,8 @@ class NLUEngine:
 
         except Exception:
             logger.exception(
-                "ML intent classification failed. " "Falling back to AI processing."
+                "[NLU] ML intent classification failed. "
+                "Falling back to AI processing."
             )
 
             return NLUResult(
@@ -71,10 +72,12 @@ class NLUEngine:
                 requires_ai=True,
             )
 
-    def process(self, message: str) -> NLUResult:
+    def process(self, message: str, context=None) -> NLUResult:
         """Process a user message and return structured NLU results."""
 
         if not isinstance(message, str) or not message.strip():
+            logger.warning("[NLU] Empty or invalid message received.")
+
             return NLUResult(
                 intent=Intent.UNKNOWN,
                 confidence=0.0,
@@ -82,15 +85,16 @@ class NLUEngine:
                 requires_ai=True,
             )
 
-        # 1. Try deterministic rule-based detection first.
+        # 1. Rule-based detection.
         result = self.intent_detector.detect(message)
 
-        # 2. Use ML only when rule-based detection returns UNKNOWN.
+        # 2. ML fallback.
         if result.intent == Intent.UNKNOWN:
-            result = self._classify_with_ml(message)
+            result = self._classify_with_ml(message, context=context)
 
-        # 3. Extract entities only when relevant.
+        # 3. Entity extraction.
         detected_intents = result.detected_intents
+
         if any(
             intent in detected_intents
             for intent in (
@@ -103,10 +107,33 @@ class NLUEngine:
         else:
             entities = {}
 
-        return NLUResult(
+        final_result = NLUResult(
             intent=result.intent,
             confidence=result.confidence,
             entities=entities,
             requires_ai=result.requires_ai,
             intents=result.intents,
         )
+
+        intent_name = getattr(
+            final_result.intent,
+            "value",
+            final_result.intent,
+        )
+
+        # 4. Colored classification logging.
+        logger.info(
+            "%s[NLU] Question : %s%s",
+            LIGHT_BLUE,
+            message,
+            RESET_COLOR,
+        )
+
+        logger.info(
+            "%s[NLU] Intent   : %s%s",
+            YELLOW,
+            intent_name,
+            RESET_COLOR,
+        )
+
+        return final_result

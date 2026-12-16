@@ -96,3 +96,7 @@ For more information, see:
 
 
 For the repository-wide entry point, see the [root README](../../../README.md) and the [documentation index](../../README.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

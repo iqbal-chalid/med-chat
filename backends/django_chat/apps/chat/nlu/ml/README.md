@@ -1,43 +1,52 @@
-# MedChat Conversation-Based NLU Dataset
+# MedChat Multilingual Conversation NLU
 
-This is the canonical conversation-based dataset for MedChat's NLU intent classifier.
+MedChat uses one shared conversation classifier for English, Indonesian, and code-switched messages. The model predicts the intent of the latest user message using the preceding dialogue turns as context.
 
-## Structure
+## Runtime and training alignment
 
-```text
-dataset/
-└── conversations/
-    ├── en/
-    │   ├── conversations.json
-    │   └── evaluation.json
-    └── id/
-        ├── conversations.json
-        └── evaluation.json
-```
+- Runtime loads `models/conversation_classifier_multilingual.joblib`.
+- `NLUEngine.process(message, context=...)` passes recent dialogue context to the classifier.
+- The classifier serializes context and the current message in the same format as training.
+- Deterministic rules still run first for clear greetings, date/time questions, doctor availability, and clinic hours. The ML model handles rule-unknown messages.
+- Word n-grams capture intent phrases; character n-grams improve robustness to spelling variation, loanwords, and mixed Indonesian/English wording.
 
-Each record contains `conversation_id`, `context`, `message`, and `intent`. The classifier predicts the intent of the latest user message, using the previous dialogue turns in `context` as additional features. An empty context represents a standalone message.
+## Dataset
 
-## Dataset size
+Canonical files are in `dataset/conversations/`:
 
-| Language | Training | Evaluation | Intents |
-|---|---:|---:|---:|
-| English | 120 | 30 | 5 |
-| Indonesian | 120 | 30 | 5 |
+- `multilingual_train.json`
+- `multilingual_evaluation.json`
 
-Each split contains examples for `GREETING`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `AI_REQUIRED`, and `OUT_OF_CONTEXT`.
+Each record contains `conversation_id`, `language` (`en`, `id`, or `mixed`), `context`, `message`, and `intent`. The language field is used for evaluation reporting and is not passed as a model feature. The held-out evaluation set contains English, Indonesian, and mixed-language examples.
 
-## Important
+The original `en/` and `id/` seed datasets are retained as source data. They are not loaded independently by the training script.
 
-- `conversations.json` is the training set.
-- `evaluation.json` is held out for evaluation. Do not move evaluation records into training just to improve the reported score.
-- Conversation IDs must be unique within each file and must not overlap between training and evaluation.
-- These are initial seed datasets, not proof of production-level accuracy. Add representative, real-world phrasing and multi-turn follow-ups as the product is tested.
-- Keep intent names consistent with MedChat's runtime intent handlers.
+## Train
 
-Run training from `apps/chat/nlu/ml/` after placing this folder at `apps/chat/nlu/ml/dataset/conversations/`:
+Run from this directory:
 
 ```bash
-py train.py --language en
-py train.py --language id
-py train.py --language all
+python train.py
 ```
+
+Optional paths:
+
+```bash
+python train.py --train-file path/to/train.json --evaluation-file path/to/evaluation.json --output models/conversation_classifier_multilingual.joblib
+```
+
+The script reports overall accuracy and separate accuracy for English, Indonesian, and mixed-language evaluation examples. Keep evaluation records held out and add human-reviewed examples when production errors are found.
+
+## Intent labels
+
+- `GREETING`
+- `DATE_TIME`
+- `FIND_AVAILABLE_DOCTORS`
+- `AI_REQUIRED`
+- `OUT_OF_CONTEXT`
+
+These are language-independent labels. Do not create separate intent taxonomies by language.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../../../../../docs/CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

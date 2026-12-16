@@ -158,3 +158,7 @@ The current live chat does not yet render arbitrary server-provided workflow UI 
 A failure to generate an AI response should be presented in the context of the user message and conversation that caused it, rather than as an unrelated global banner. Keep the default message concise and user-friendly. Technical details may be available through an explicit expand/collapse affordance for debugging.
 
 Use a visually distinct error treatment with sufficient spacing from the associated message bubble. A transient generation error is presentation state, not a chat message, and must not be added to persisted conversation history. When the user switches conversations, the error must remain associated with its original conversation and message.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

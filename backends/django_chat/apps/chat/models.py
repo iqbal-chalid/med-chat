@@ -52,6 +52,12 @@ class Conversation(models.Model):
         blank=True,
     )
 
+    # Stores incomplete conversational workflows, such as doctor searches.
+    pending_action = models.JSONField(
+        null=True,
+        blank=True,
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -131,6 +137,7 @@ class Message(models.Model):
         choices=ProcessingStatus.choices,
         default=ProcessingStatus.COMPLETED,
     )
+
     processing_started_at = models.DateTimeField(null=True, blank=True)
 
     payload = models.JSONField(

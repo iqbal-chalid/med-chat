@@ -113,3 +113,7 @@ The Django modular monolith now includes `apps.configuration`. It exposes a publ
 ## 12 December 2026 — Persistent chat reply association
 
 Migration `0007_message_reply_to` adds a nullable self-referencing foreign key to `Message`. The message-create flow assigns the originating USER message to the generated ASSISTANT response, and the API serializer exposes the related UUID through the read-only `reply_to` field. This complements, but is distinct from, `client_message_id` idempotency. See [Persistent Reply Association](../CHAT_MESSAGE_REPLY_ASSOCIATION.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

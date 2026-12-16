@@ -237,3 +237,7 @@ The current synchronization implementation is a durable, chat-specific queue: `C
 ## Persistent message reply association (12 December 2026)
 
 The coordinator-backed message creation path stores the originating USER message on each generated ASSISTANT record through `Message.reply_to`. This relationship is separate from the client idempotency UUID. The serializer returns the read-only UUID, and the Flutter client stores the resolved local relationship for display and restart persistence. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

@@ -22,6 +22,8 @@ from .coordination.coordinator import ConversationCoordinator
 
 logger = logging.getLogger(__name__)
 
+LOG_SEPARATOR = "-" * 58
+
 
 class AIServiceUnavailable(APIException):
     status_code = 503
@@ -106,6 +108,7 @@ class MessageListCreateView(ListCreateAPIView):
 
                 now = timezone.now()
                 existing = None
+
                 if client_message_id is not None:
                     existing = Message.objects.filter(
                         conversation=conversation,
@@ -133,16 +136,15 @@ class MessageListCreateView(ListCreateAPIView):
                         or existing.processing_started_at < now - self.PROCESSING_LEASE
                     )
 
-                    if (
-                        existing.processing_status == Message.ProcessingStatus.COMPLETED
-                    ):
+                    if existing.processing_status == Message.ProcessingStatus.COMPLETED:
                         return Response(
                             self.get_serializer(existing).data,
                             status=200,
                         )
 
                     if (
-                        existing.processing_status == Message.ProcessingStatus.PROCESSING
+                        existing.processing_status
+                        == Message.ProcessingStatus.PROCESSING
                         and not lease_expired
                     ):
                         return Response(
@@ -155,9 +157,14 @@ class MessageListCreateView(ListCreateAPIView):
                     existing.processing_status = Message.ProcessingStatus.PROCESSING
                     existing.processing_started_at = now
                     existing.save(
-                        update_fields=["processing_status", "processing_started_at"]
+                        update_fields=[
+                            "processing_status",
+                            "processing_started_at",
+                        ]
                     )
+
                     user_message = existing
+
                 else:
                     has_previous_user_message = Message.objects.filter(
                         conversation=conversation,
@@ -183,13 +190,16 @@ class MessageListCreateView(ListCreateAPIView):
             # is particularly relevant on databases without row-level locks.
             if client_message_id is None:
                 raise
+
             existing = Message.objects.filter(
                 conversation_id=self.kwargs["conversation_id"],
                 conversation__account=request.user,
                 client_message_id=client_message_id,
             ).first()
+
             if existing is None:
                 raise
+
             if (
                 existing.content != content
                 or existing.role != role
@@ -199,9 +209,14 @@ class MessageListCreateView(ListCreateAPIView):
                     {"detail": "Idempotency key payload mismatch."},
                     status=409,
                 )
+
             return Response(
                 self.get_serializer(existing).data,
-                status=(200 if existing.processing_status == Message.ProcessingStatus.COMPLETED else 202),
+                status=(
+                    200
+                    if existing.processing_status == Message.ProcessingStatus.COMPLETED
+                    else 202
+                ),
             )
 
         # Do not log healthcare message contents. Use metadata only.
@@ -215,27 +230,44 @@ class MessageListCreateView(ListCreateAPIView):
         history = list(
             Message.objects.filter(
                 conversation=conversation,
-                role__in=[Message.Role.USER, Message.Role.ASSISTANT],
+                role__in=[
+                    Message.Role.USER,
+                    Message.Role.ASSISTANT,
+                ],
             ).order_by("-created_at", "-id")[: self.HISTORY_LIMIT]
         )
         history.reverse()
+
         messages = [
-            {"role": message.role.lower(), "content": message.content}
+            {
+                "role": message.role.lower(),
+                "content": message.content,
+            }
             for message in history
         ]
 
         response_source = {"value": "NLU"}
 
         def tracked_responder_factory():
-            logger.info("[CHAT] [NLU] No response handler matched | Escalating to AI...")
+            logger.info(
+                "[CHAT] [NLU] No response handler matched | Escalating to AI..."
+            )
             response_source["value"] = "AI"
             return get_responder()
 
         try:
+            # Opening separator for this conversation request.
+            logger.info(LOG_SEPARATOR)
+
             coordinator = ConversationCoordinator(
                 responder_factory=tracked_responder_factory,
             )
-            response_content = coordinator.process(messages)
+
+            # Restore any pending conversational workflow from the database.
+            response_content = coordinator.process(
+                messages,
+                pending_action=conversation.pending_action,
+            )
 
             with transaction.atomic():
                 Message.objects.create(
@@ -244,13 +276,25 @@ class MessageListCreateView(ListCreateAPIView):
                     content=response_content,
                     reply_to=user_message,
                 )
+
                 user_message.processing_status = Message.ProcessingStatus.COMPLETED
                 user_message.processing_started_at = None
                 user_message.save(
-                    update_fields=["processing_status", "processing_started_at"]
+                    update_fields=[
+                        "processing_status",
+                        "processing_started_at",
+                    ]
                 )
+
+                # Persist the coordinator's updated conversational state.
+                conversation.pending_action = coordinator.pending_action
                 conversation.updated_at = timezone.now()
-                conversation.save(update_fields=["updated_at"])
+                conversation.save(
+                    update_fields=[
+                        "pending_action",
+                        "updated_at",
+                    ]
+                )
 
         except AIProviderError as exc:
             Message.objects.filter(pk=user_message.pk).update(
@@ -261,12 +305,14 @@ class MessageListCreateView(ListCreateAPIView):
             raise AIServiceUnavailable(
                 detail=f"AI response generation failed: {exc}"
             ) from exc
+
         except Exception:
             Message.objects.filter(pk=user_message.pk).update(
                 processing_status=Message.ProcessingStatus.FAILED,
                 processing_started_at=None,
             )
             raise
+
         finally:
             logger.info(
                 "[CHAT] Request finished | duration=%.2fs",
@@ -274,11 +320,16 @@ class MessageListCreateView(ListCreateAPIView):
             )
 
         user_message.refresh_from_db()
+
         logger.info(
             "[CHAT] [%s] Reply in %.2f secs",
             response_source["value"],
             time.perf_counter() - request_start,
         )
+
+        # Closing separator after the reply log.
+        logger.info(LOG_SEPARATOR)
+
         return Response(
             self.get_serializer(user_message).data,
             status=201 if is_new_message else 200,

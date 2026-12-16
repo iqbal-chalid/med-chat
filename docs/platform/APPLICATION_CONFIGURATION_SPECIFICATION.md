@@ -34,3 +34,7 @@ The first backend configuration slice is implemented in Django `apps.configurati
 The Flutter client reads the locally persisted language preference and requests the matching welcome content. The welcome is displayed as a transient assistant message in a new/empty chat; it is not a persisted conversation message and is not sent to the AI responder. Existing conversations with messages do not receive it again. A configuration request failure is non-fatal and the chat continues without the welcome.
 
 This implementation covers localized welcome content only. The broader lifecycle described above—draft/published configuration, preview, versioning, theme and branding delivery, offline cache, and refresh/synchronization policy—remains a target design, not an implemented feature.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

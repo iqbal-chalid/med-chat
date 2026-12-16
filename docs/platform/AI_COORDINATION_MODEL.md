@@ -52,3 +52,7 @@ This is a first implementation of the coordination principle, not the complete f
 The current NLU engine applies rule-based detection first and invokes the supervised ML classifier only when the rules return `UNKNOWN`. The ML pipeline uses TF-IDF and Logistic Regression and emits one of five labels: `GREETING`, `DATE_TIME`, `FIND_AVAILABLE_DOCTORS`, `AI_REQUIRED`, or `OUT_OF_CONTEXT`. The runtime enum and coordinator must recognize the same labels. The deterministic intents should return directly; only the AI-required/fallback path should construct the responder and invoke Gemma.
 
 The latest fixed evaluation set contains 50 examples (10 per intent) and was reported as 50/50 correct, with 293 training examples. This score is limited to that evaluation set. Continue testing new utterances and keep evaluation examples separate from training data.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

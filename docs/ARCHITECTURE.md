@@ -173,3 +173,11 @@ The current Django backend includes `apps.configuration`, which provides global 
 ## Persistent message reply association (12 December 2026)
 
 The Django `Message` model now has a nullable self-referencing `reply_to` foreign key. The message creation flow sets it on each generated ASSISTANT response, and the serializer returns the related USER message UUID as a read-only field. Flutter maps that server UUID to the stable local USER message identity and persists it in Drift schema v7. This keeps response pairing deterministic across offline synchronization and application restarts; older messages without an explicit association continue through the legacy compatibility path. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+
+## Planned conversation context management
+
+The next planned architecture increment is a backend `ConversationContextManager` between current-message NLU and domain orchestration. It will resolve continue/modify/switch/reset decisions, merge entities with explicit not-mentioned/changed/cleared semantics, and enforce task-scoped context lifecycle/expiration. It must remain domain-neutral; doctor availability and pharmacy information provide task-specific slot definitions and services. See [the phase design](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).

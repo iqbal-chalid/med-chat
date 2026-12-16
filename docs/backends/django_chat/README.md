@@ -459,3 +459,11 @@ This endpoint does not yet provide a full configuration lifecycle: draft/publish
 The `Message` model includes a nullable self-referencing `reply_to` foreign key. When `MessageListCreateView` creates the ASSISTANT response for a USER submission, it assigns `reply_to=user_message`. `MessageSerializer` exposes the related USER message UUID as a read-only `reply_to` field; clients cannot choose or forge this relationship. The schema change is migration `0007_message_reply_to`. USER messages have `reply_to: null`; newly generated ASSISTANT messages reference the USER message they answer. Historical messages may remain null.
 
 Verification: `python manage.py migrate` applied `chat.0007_message_reply_to`; `python manage.py makemigrations --check --dry-run` reported no model drift; and `python manage.py test apps.chat.tests.test_message_api.MessageAPITests` passed 19 tests. The broader simultaneous-first-submission scenario remains deferred because of the known SQLite `database table is locked` limitation. See [Persistent Reply Association](../../CHAT_MESSAGE_REPLY_ASSOCIATION.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+
+## Planned next phase: Conversation Context Manager
+
+The next planned backend improvement is a dedicated `ConversationContextManager` for multi-turn task continuity and topic switching. It should preserve unchanged entities, update changed entities, switch between domains such as doctor availability and pharmacy hours, and support reset/expiration. It is not yet implemented. See [the phase design](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).

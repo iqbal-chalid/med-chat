@@ -227,3 +227,11 @@ The implementation is intentionally narrower than the target configuration platf
 ## Persistent message reply association (12 December 2026)
 
 Django `Message.reply_to` is a nullable self-referencing foreign key. When the coordinator successfully creates an ASSISTANT response, the message is linked to the USER message that initiated that response. `MessageSerializer` exposes `reply_to` as a read-only UUID. Flutter parses the field, resolves it to the stable local message ID, persists it in the nullable Drift `replyTo` column (schema v7), and uses the relationship when grouping messages. New online and offline-synchronized exchanges were verified to return the correct UUID relationship through the API and remain paired after an application restart. Older records may remain unlinked. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+
+## Planned next phase: Conversation Context Manager
+
+The next planned backend phase is a reusable ConversationContextManager. It will resolve task continuation, partial entity updates, topic switching (including doctor-to-pharmacy transitions), explicit reset, and context expiration. This is not implemented yet; see [the phase design](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).

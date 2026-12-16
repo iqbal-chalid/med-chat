@@ -27,3 +27,7 @@ Workflow Status / My Activities aggregates active and historical instances and r
 
 ## Related systems
 The engine invokes Actions, requests GENUI interactions, receives events through the Interaction Protocol, and may use AI to interpret natural-language input. AI does not own workflow state or execute transitions independently.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

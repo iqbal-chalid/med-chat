@@ -39,3 +39,7 @@ Workflow updates communicate current state. Activity events preserve the chronol
 
 
 See also: [Flutter Client Guide](../med_chat/README.md), [Workflow Engine Specification](WORKFLOW_ENGINE_SPECIFICATION.md), and [Platform Specifications Index](README.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

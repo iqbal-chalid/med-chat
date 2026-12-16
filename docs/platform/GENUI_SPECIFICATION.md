@@ -29,3 +29,7 @@ Flutter handles local presentation state and component interactions, then submit
 
 ## Safety and compatibility
 Only registered, allowlisted component types and properties are accepted. Arbitrary scripts, Dart code, or executable expressions from the backend are prohibited. Unknown components and unsupported versions receive safe fallback behavior. Detailed schemas and data-binding formats are future design work.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

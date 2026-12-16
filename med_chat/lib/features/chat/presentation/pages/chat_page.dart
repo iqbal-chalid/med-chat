@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/database/app_database.dart';
@@ -15,6 +16,8 @@ import '../../data/repositories/chat_sync_service.dart';
 import '../../data/repositories/connectivity_sync_monitor.dart';
 import '../../data/repositories/drift_chat_repository.dart';
 import '../../data/repositories/remote_chat_repository.dart';
+
+import 'package:med_chat/features/chat/models/chat_message.dart';
 
 import '../../../../core/config/remote_configuration_data_source.dart';
 
@@ -49,23 +52,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     final authState = context.read<AuthCubit>().state;
     final user = authState.user!;
 
-    // Local database repository.
     final database = context.read<AppDatabase>();
     final localRepository = DriftChatRepository(database);
 
-    // Remote API repository using the shared API client.
     final apiClient = context.read<ApiClient>();
     final remoteDataSource = RemoteChatDataSource(apiClient.dio);
     final remoteRepository = RemoteChatRepository(remoteDataSource);
 
-    // Synchronize durable local work with Django.
     final syncService = ChatSyncService(
       localRepository: localRepository,
       remoteRepository: remoteRepository,
       userId: user.id,
     );
 
-    // Coordinate local persistence and remote communication.
     final repository = ChatCoordinator(
       localRepository: localRepository,
       remoteRepository: remoteRepository,
@@ -73,11 +72,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       userId: user.id,
     );
 
-    // Read the user's saved language preference.
     final preferencesService = context.read<PreferencesService>();
     final languageCode = preferencesService.languageCode;
 
-    // Retrieve the localized welcome message.
     String? welcomeMessage;
 
     try {
@@ -104,8 +101,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
     chatCubit.initialize();
 
-    // Network availability is only a trigger. ChatSyncService and the
-    // remote API determine whether synchronization actually succeeds.
     final connectivity = Connectivity();
     final connectivitySyncMonitor = ConnectivitySyncMonitor(
       connectivityChanges: connectivity.onConnectivityChanged,
@@ -120,10 +115,46 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         debugPrint('Connectivity-triggered sync failed: $error');
       },
     );
+
     _connectivitySyncMonitor = connectivitySyncMonitor;
     unawaited(connectivitySyncMonitor.start());
 
     setState(() {});
+  }
+
+  Future<void> _copyConversation(List<ChatMessage> messages) async {
+    final conversationText = messages
+        .where(
+          (message) =>
+              message.sender == MessageSender.user ||
+              message.sender == MessageSender.assistant,
+        )
+        .map((message) {
+          final speaker = message.sender == MessageSender.user
+              ? 'User'
+              : 'Assistant';
+
+          return '$speaker: ${message.content}';
+        })
+        .join('\n\n');
+
+    if (conversationText.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There is no conversation to copy.')),
+      );
+      return;
+    }
+
+    await Clipboard.setData(ClipboardData(text: conversationText));
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Conversation copied to clipboard!'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
@@ -131,8 +162,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       final monitor = _connectivitySyncMonitor;
       if (monitor != null) {
-        // Re-check on resume because Android may not emit connectivity
-        // changes while the app is in the background.
         unawaited(monitor.refresh(forceSync: true));
       }
     }
@@ -179,10 +208,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+
     final monitor = _connectivitySyncMonitor;
     if (monitor != null) unawaited(monitor.dispose());
+
     _scrollController.dispose();
     _chatCubit?.close();
+
     super.dispose();
   }
 
@@ -190,7 +222,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final chatCubit = _chatCubit;
 
-    // Show a loading indicator while configuration is being retrieved.
     if (chatCubit == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -219,6 +250,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 ],
               ),
               actions: [
+                IconButton(
+                  onPressed: state.isLoading
+                      ? null
+                      : () => _copyConversation(state.messages),
+                  icon: const Icon(Icons.copy_outlined),
+                  tooltip: 'Copy conversation',
+                ),
                 IconButton(
                   onPressed: state.isLoading
                       ? null

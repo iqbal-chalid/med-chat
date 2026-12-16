@@ -135,3 +135,7 @@ The separate `apps/chat/tests/test_ai_responses.py` evaluation runner exercises 
 - [Project Overview](../../PROJECT_OVERVIEW.md)
 - [Development Roadmap](../../DEVELOPMENT_ROADMAP.md)
 - [Conversation Coordination and NLU](CONVERSATION_COORDINATION.md)
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

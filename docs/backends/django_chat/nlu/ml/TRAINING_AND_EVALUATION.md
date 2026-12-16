@@ -168,3 +168,7 @@ The saved object is the fitted scikit-learn pipeline, including the vectorizer a
 The latest user-reported run used 293 training examples and 50 evaluation examples across five classes. The evaluation set was balanced at 10 examples per class and the classifier predicted all 50 correctly (100.00%), exceeding the configured 90% expected threshold.
 
 This is a fixed-set development result, not a guarantee for future or naturally occurring user input. In particular, confidence values may be low or moderate even when the current evaluation predictions are correct; do not interpret the confidence score as calibrated correctness probability. The next evaluation should include fresh utterances that were not used to train or tune the model. Preserve the script's duplicate and train/evaluation leakage checks.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

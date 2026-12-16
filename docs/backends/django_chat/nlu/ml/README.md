@@ -49,3 +49,7 @@ The script creates `models/` when saving the trained model. Keep the CSV files i
 The latest recorded training run reported 293 training examples, 50 evaluation examples, five intent classes, and 50/50 correct evaluation predictions (100.00%). The expected development threshold remains 90%. The class distribution and result are recorded in [Intent Model](INTENT_MODEL.md) and [Training and Evaluation](TRAINING_AND_EVALUATION.md).
 
 The model result is limited to the current fixed evaluation set. Add independently authored evaluation utterances from realistic mobile usage and retain the leakage checks before using the score as evidence of improved generalization. The runtime enum was also updated to recognize `AI_REQUIRED` and `OUT_OF_CONTEXT`; keep runtime mappings synchronized with the model's class labels.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

@@ -91,6 +91,12 @@ Rerun the checks against the exact submission checkout. The results above are no
 
 ## Current stage and next priorities
 
+### Next phase — Conversation Context Manager (planned)
+
+Before expanding healthcare intents, introduce a reusable backend `ConversationContextManager`. It must preserve unchanged slots for follow-ups, update only explicitly changed values, switch task context when the user changes topic (for example, from doctor availability to pharmacy opening hours), support explicit reset, and prevent stale context reuse through a defined expiration policy. Keep this as a separate component from NLU classification and domain services. The detailed design and acceptance tests are in [Conversation Context Manager — Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
+
+The current doctor-availability and next-available behavior is the baseline to protect. Commit and preserve this working state before implementing the context manager; implementation must be incremental and regression-tested.
+
 ### 1. Expand deterministic NLU coverage
 
 - Add tests and rules for current-date phrases that currently fall through to AI.
@@ -263,3 +269,7 @@ The simultaneous first-submission concurrency test currently fails in the SQLite
 **Recorded validation:** 50 Flutter tests passed and `flutter analyze` reported no issues. Django migration checks reported no model drift, and 19 `MessageAPITests` passed. The simultaneous initial idempotency-key concurrency case remains deferred to PostgreSQL because SQLite reports `database table is locked`; it is not counted as passing.
 
 See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md) and [Chat Message Idempotency](CHAT_MESSAGE_IDEMPOTENCY.md).
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

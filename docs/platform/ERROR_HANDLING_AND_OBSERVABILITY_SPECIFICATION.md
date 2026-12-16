@@ -42,3 +42,7 @@ The Django chat development console uses a compact, color-coded presentation to 
 The concise completion format is `[CHAT] [NLU] Reply in ... secs` or `[CHAT] [AI] Reply in ... secs`. The incoming question line replaces the previous request-received log. The verbose history-prepared, coordinated-response-generated, and message-exchange-completed lines were removed from the preferred console view to reduce noise. A request-finished duration may remain useful for separating total HTTP request time from response-generation time.
 
 These conventions are intended for local development diagnostics. Production observability should use structured, access-controlled logs and appropriate retention. Do not log authentication credentials, access/refresh tokens, or unnecessary sensitive healthcare data. If raw question text is logged during development, protect the terminal output and captured log files accordingly.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

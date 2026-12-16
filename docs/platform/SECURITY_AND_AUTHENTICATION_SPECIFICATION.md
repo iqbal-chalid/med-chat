@@ -27,3 +27,7 @@ Use HTTPS/TLS in production, authenticate API requests, validate all inputs, app
 Protect cached data and credentials, maintain user separation, define logout cleanup behavior, and do not treat stale offline permissions as authoritative for online operations.
 
 **Identity identifies the user. Authentication verifies the user. Authorization determines what the user may do. The backend enforces all three.**
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

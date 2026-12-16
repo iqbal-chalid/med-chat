@@ -61,7 +61,9 @@ class NLUEngineTests(TestCase):
 
         result = self.engine.process("What causes a headache?")
 
-        self.ml_predictor.assert_called_once_with("What causes a headache?")
+        self.ml_predictor.assert_called_once_with(
+            "What causes a headache?", context=None
+        )
 
         self.assertEqual(
             result.intent,
@@ -128,6 +130,22 @@ class NLUEngineTests(TestCase):
         self.entity_extractor.extract.assert_called_once_with(
             "Please find a pediatrician"
         )
+
+    def test_conversation_context_is_forwarded_to_ml_classifier(self):
+        self.ml_predictor.return_value = {
+            "intent": "FIND_AVAILABLE_DOCTORS",
+            "confidence": 0.88,
+            "probabilities": {},
+        }
+        context = [
+            {"role": "user", "content": "I need a cardiologist."},
+            {"role": "assistant", "content": "For which date?"},
+        ]
+
+        result = self.engine.process("Besok please", context=context)
+
+        self.assertEqual(result.intent, Intent.FIND_AVAILABLE_DOCTORS)
+        self.ml_predictor.assert_called_once_with("Besok please", context=context)
 
     def test_low_confidence_prediction_returns_unknown(self):
         self.ml_predictor.return_value = {
@@ -220,3 +238,31 @@ class EntityExtractorRelativeWeekTests(TestCase):
             self.extractor.extract_date("hari minggu"),
             "2026-12-13",
         )
+
+
+class MultilingualClassifierIntegrationTests(TestCase):
+    def test_runtime_serialization_includes_context_and_current_message(self):
+        from apps.chat.nlu.ml.classifier import build_conversation_text
+
+        actual = build_conversation_text(
+            "Besok please",
+            [
+                {"role": "user", "content": "I need a pediatrician."},
+                {"role": "assistant", "content": "For which date?"},
+            ],
+        )
+
+        self.assertEqual(
+            actual,
+            "USER: I need a pediatrician.\n"
+            "ASSISTANT: For which date?\n"
+            "CURRENT_USER: Besok please",
+        )
+
+    def test_runtime_multilingual_model_classifies_code_switched_request(self):
+        from apps.chat.nlu.ml.classifier import predict_intent
+
+        prediction = predict_intent("Besok ada doctor yang available?")
+
+        self.assertEqual(prediction["intent"], "FIND_AVAILABLE_DOCTORS")
+        self.assertGreaterEqual(prediction["confidence"], 0.30)

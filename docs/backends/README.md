@@ -44,3 +44,7 @@ The Flutter client now preserves local-first Drift persistence while using the e
 ## Application configuration checkpoint (9 December 2026)
 
 The current Django service includes a limited configuration endpoint at `GET /api/configuration/`. It returns global `AppSetting` values and language-specific `LocalizedContent`, including the localized chat welcome message. This endpoint is used by Flutter after login to obtain the welcome text matching the saved language preference. It should not be confused with the broader planned configuration service for published themes, branding, versioning, and client-side caching.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

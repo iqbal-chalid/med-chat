@@ -1,0 +1,662 @@
+[
+  {
+    "conversation_id": "en_out_of_context_030",
+    "context": [],
+    "message": "Create a travel itinerary for Singapore",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_ai_required_030",
+    "context": [],
+    "message": "I have a question about managing my clinic appointment",
+    "intent": "AI_REQUIRED",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_out_of_context_026",
+    "context": [],
+    "message": "Write JavaScript code for a calculator",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_out_of_context_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "Can you help me with something?"
+      },
+      {
+        "role": "assistant",
+        "content": "What do you need help with?"
+      }
+    ],
+    "message": "Recommend some science fiction books",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_ai_required_025",
+    "context": [],
+    "message": "What is usually included in an appointment reminder?",
+    "intent": "AI_REQUIRED",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_date_time_026",
+    "context": [],
+    "message": "Could you check the time for me?",
+    "intent": "DATE_TIME",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_find_available_doctors_025",
+    "context": [],
+    "message": "Find a gynecologist with an available schedule",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_find_available_doctors_030",
+    "context": [],
+    "message": "Help me find an available physician",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_greeting_027",
+    "context": [],
+    "message": "Hey there, MedChat",
+    "intent": "GREETING",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_date_time_029",
+    "context": [],
+    "message": "Is tomorrow a weekday?",
+    "intent": "DATE_TIME",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_date_time_025",
+    "context": [],
+    "message": "Which month is it now?",
+    "intent": "DATE_TIME",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_date_time_027",
+    "context": [],
+    "message": "Tell me the day and date",
+    "intent": "DATE_TIME",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_ai_required_027",
+    "context": [],
+    "message": "Please clarify this healthcare administration process",
+    "intent": "AI_REQUIRED",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_greeting_030",
+    "context": [],
+    "message": "Hello, can we start?",
+    "intent": "GREETING",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_out_of_context_029",
+    "context": [],
+    "message": "How do I make sourdough bread?",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_find_available_doctors_026",
+    "context": [],
+    "message": "Are there any dentists available this week?",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_find_available_doctors_029",
+    "context": [],
+    "message": "Can you check doctor availability?",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_greeting_025",
+    "context": [],
+    "message": "Hi assistant",
+    "intent": "GREETING",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_find_available_doctors_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "I want to arrange a consultation"
+      },
+      {
+        "role": "assistant",
+        "content": "Which type of doctor are you looking for?"
+      }
+    ],
+    "message": "I want to search for a doctor by specialty",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_ai_required_026",
+    "context": [],
+    "message": "How can I prepare for a hospital visit?",
+    "intent": "AI_REQUIRED",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_out_of_context_027",
+    "context": [],
+    "message": "What is the weather like in Tokyo?",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_greeting_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "I have a question about my appointment"
+      },
+      {
+        "role": "assistant",
+        "content": "Of course. How can I help?"
+      }
+    ],
+    "message": "Hi, are you there?",
+    "intent": "GREETING",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_ai_required_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "I need help understanding a clinic process"
+      },
+      {
+        "role": "assistant",
+        "content": "Sure. What would you like explained?"
+      }
+    ],
+    "message": "What does it mean when an appointment is pending confirmation?",
+    "intent": "AI_REQUIRED",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_date_time_030",
+    "context": [],
+    "message": "What is today's weekday and date?",
+    "intent": "DATE_TIME",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_find_available_doctors_027",
+    "context": [],
+    "message": "Please list available doctors",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_greeting_029",
+    "context": [],
+    "message": "Good morning to you",
+    "intent": "GREETING",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_out_of_context_025",
+    "context": [],
+    "message": "Help me prepare for a software engineering interview",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_ai_required_029",
+    "context": [],
+    "message": "Can you explain the steps after a doctor visit?",
+    "intent": "AI_REQUIRED",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_date_time_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "I need to check something"
+      },
+      {
+        "role": "assistant",
+        "content": "What would you like to check?"
+      }
+    ],
+    "message": "What date was yesterday?",
+    "intent": "DATE_TIME",
+    "language": "en"
+  },
+  {
+    "conversation_id": "en_greeting_026",
+    "context": [],
+    "message": "Hello, I need some help",
+    "intent": "GREETING",
+    "language": "en"
+  },
+  {
+    "conversation_id": "id_out_of_context_030",
+    "context": [],
+    "message": "Buatkan rencana perjalanan ke Singapura",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_ai_required_030",
+    "context": [],
+    "message": "Saya punya pertanyaan tentang pengelolaan janji temu klinik",
+    "intent": "AI_REQUIRED",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_out_of_context_026",
+    "context": [],
+    "message": "Buatkan kode JavaScript untuk kalkulator",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_out_of_context_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "Bisa bantu saya tentang sesuatu?"
+      },
+      {
+        "role": "assistant",
+        "content": "Tentu, apa yang Anda perlukan?"
+      }
+    ],
+    "message": "Rekomendasikan buku fiksi ilmiah",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_ai_required_025",
+    "context": [],
+    "message": "Apa saja informasi dalam pengingat janji temu?",
+    "intent": "AI_REQUIRED",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_date_time_026",
+    "context": [],
+    "message": "Sekarang sudah bulan apa?",
+    "intent": "DATE_TIME",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_find_available_doctors_025",
+    "context": [],
+    "message": "Carikan dokter kandungan dengan jadwal kosong",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_find_available_doctors_030",
+    "context": [],
+    "message": "Bantu carikan dokter yang jadwalnya tersedia",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_greeting_027",
+    "context": [],
+    "message": "Halo, bisa dengar saya?",
+    "intent": "GREETING",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_date_time_029",
+    "context": [],
+    "message": "Tanggal berapa hari Senin depan?",
+    "intent": "DATE_TIME",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_date_time_025",
+    "context": [],
+    "message": "Kalau kemarin tanggal berapa?",
+    "intent": "DATE_TIME",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_date_time_027",
+    "context": [],
+    "message": "Tolong informasikan waktu saat ini",
+    "intent": "DATE_TIME",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_ai_required_027",
+    "context": [],
+    "message": "Tolong jelaskan proses administrasi layanan kesehatan ini",
+    "intent": "AI_REQUIRED",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_greeting_030",
+    "context": [],
+    "message": "Halo, mari kita mulai",
+    "intent": "GREETING",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_out_of_context_029",
+    "context": [],
+    "message": "Bagaimana membuat roti sourdough?",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_find_available_doctors_026",
+    "context": [],
+    "message": "Apakah ada dokter gigi yang tersedia minggu ini?",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_find_available_doctors_029",
+    "context": [],
+    "message": "Bisa periksa ketersediaan dokter?",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_greeting_025",
+    "context": [],
+    "message": "Halo, saya butuh bantuan",
+    "intent": "GREETING",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_find_available_doctors_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "Saya ingin mengatur konsultasi"
+      },
+      {
+        "role": "assistant",
+        "content": "Dokter spesialis apa yang Anda cari?"
+      }
+    ],
+    "message": "Saya ingin mencari dokter berdasarkan spesialisasi",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_ai_required_026",
+    "context": [],
+    "message": "Bagaimana mempersiapkan kunjungan ke rumah sakit?",
+    "intent": "AI_REQUIRED",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_out_of_context_027",
+    "context": [],
+    "message": "Bagaimana cuaca di Tokyo?",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_greeting_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "Saya punya pertanyaan tentang janji temu"
+      },
+      {
+        "role": "assistant",
+        "content": "Tentu. Ada yang bisa saya bantu?"
+      }
+    ],
+    "message": "Selamat sore, apa kabar?",
+    "intent": "GREETING",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_ai_required_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "Saya perlu memahami proses di klinik"
+      },
+      {
+        "role": "assistant",
+        "content": "Tentu. Bagian mana yang ingin Anda pahami?"
+      }
+    ],
+    "message": "Apa artinya status janji temu menunggu konfirmasi?",
+    "intent": "AI_REQUIRED",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_date_time_030",
+    "context": [],
+    "message": "Bisa beri tahu tanggal dan jam sekarang?",
+    "intent": "DATE_TIME",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_find_available_doctors_027",
+    "context": [],
+    "message": "Tolong tampilkan daftar dokter yang tersedia",
+    "intent": "FIND_AVAILABLE_DOCTORS",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_greeting_029",
+    "context": [],
+    "message": "Permisi, ada yang bisa membantu?",
+    "intent": "GREETING",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_out_of_context_025",
+    "context": [],
+    "message": "Bantu saya persiapan wawancara software engineer",
+    "intent": "OUT_OF_CONTEXT",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_ai_required_029",
+    "context": [],
+    "message": "Apa yang perlu dilakukan setelah kunjungan ke dokter?",
+    "intent": "AI_REQUIRED",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_date_time_028",
+    "context": [
+      {
+        "role": "user",
+        "content": "Saya ingin memeriksa sesuatu"
+      },
+      {
+        "role": "assistant",
+        "content": "Apa yang ingin Anda periksa?"
+      }
+    ],
+    "message": "Hari apa setelah besok?",
+    "intent": "DATE_TIME",
+    "language": "id"
+  },
+  {
+    "conversation_id": "id_greeting_026",
+    "context": [],
+    "message": "Hai MedChat",
+    "intent": "GREETING",
+    "language": "id"
+  },
+  {
+    "conversation_id": "mix_eval_001",
+    "language": "mixed",
+    "context": [],
+    "message": "Hello, apa kabar MedChat?",
+    "intent": "GREETING"
+  },
+  {
+    "conversation_id": "mix_eval_002",
+    "language": "mixed",
+    "context": [],
+    "message": "Halo there!",
+    "intent": "GREETING"
+  },
+  {
+    "conversation_id": "mix_eval_003",
+    "language": "mixed",
+    "context": [],
+    "message": "What hari is it today?",
+    "intent": "DATE_TIME"
+  },
+  {
+    "conversation_id": "mix_eval_004",
+    "language": "mixed",
+    "context": [],
+    "message": "Jam berapa right now?",
+    "intent": "DATE_TIME"
+  },
+  {
+    "conversation_id": "mix_eval_005",
+    "language": "mixed",
+    "context": [],
+    "message": "Tolong find a dermatologist for Friday.",
+    "intent": "FIND_AVAILABLE_DOCTORS"
+  },
+  {
+    "conversation_id": "mix_eval_006",
+    "language": "mixed",
+    "context": [],
+    "message": "Is there dokter umum yang available besok?",
+    "intent": "FIND_AVAILABLE_DOCTORS"
+  },
+  {
+    "conversation_id": "mix_eval_007",
+    "language": "mixed",
+    "context": [],
+    "message": "Can you explain kenapa tekanan darah saya tinggi?",
+    "intent": "AI_REQUIRED"
+  },
+  {
+    "conversation_id": "mix_eval_008",
+    "language": "mixed",
+    "context": [],
+    "message": "Bagaimana to prepare for a blood test?",
+    "intent": "AI_REQUIRED"
+  },
+  {
+    "conversation_id": "mix_eval_009",
+    "language": "mixed",
+    "context": [],
+    "message": "Tolong suggest a good gaming laptop.",
+    "intent": "OUT_OF_CONTEXT"
+  },
+  {
+    "conversation_id": "mix_eval_010",
+    "language": "mixed",
+    "context": [],
+    "message": "Write a poem tentang the ocean.",
+    "intent": "OUT_OF_CONTEXT"
+  },
+  {
+    "conversation_id": "mix_eval_011",
+    "language": "mixed",
+    "context": [
+      {
+        "role": "user",
+        "content": "I need a doctor."
+      },
+      {
+        "role": "assistant",
+        "content": "Specialty apa?"
+      }
+    ],
+    "message": "Cardiology, please.",
+    "intent": "FIND_AVAILABLE_DOCTORS"
+  },
+  {
+    "conversation_id": "mix_eval_012",
+    "language": "mixed",
+    "context": [
+      {
+        "role": "user",
+        "content": "Saya punya pertanyaan tentang vaksin."
+      },
+      {
+        "role": "assistant",
+        "content": "Silakan, apa pertanyaannya?"
+      }
+    ],
+    "message": "Is it safe for adults?",
+    "intent": "AI_REQUIRED"
+  },
+  {
+    "conversation_id": "mix_eval_013",
+    "language": "mixed",
+    "context": [
+      {
+        "role": "user",
+        "content": "Besok tanggal berapa?"
+      },
+      {
+        "role": "assistant",
+        "content": "Besok tanggal 17."
+      }
+    ],
+    "message": "What day is that?",
+    "intent": "DATE_TIME"
+  },
+  {
+    "conversation_id": "mix_eval_014",
+    "language": "mixed",
+    "context": [
+      {
+        "role": "user",
+        "content": "Can you help me with a project?"
+      },
+      {
+        "role": "assistant",
+        "content": "What kind of project?"
+      }
+    ],
+    "message": "Build a Flutter app untuk inventory.",
+    "intent": "OUT_OF_CONTEXT"
+  },
+  {
+    "conversation_id": "mix_eval_015",
+    "language": "mixed",
+    "context": [
+      {
+        "role": "user",
+        "content": "Thanks, sampai jumpa."
+      },
+      {
+        "role": "assistant",
+        "content": "Sampai jumpa!"
+      }
+    ],
+    "message": "Good evening!",
+    "intent": "GREETING"
+  }
+]

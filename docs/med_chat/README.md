@@ -167,3 +167,7 @@ The Flutter client uses `PreferencesService` (`lib/core/storage/preferences_serv
 `ChatPage` passes the retrieved text to `ChatCubit`. For a new/empty chat, the cubit adds a temporary `ChatMessage` with assistant sender so the normal message list can render it. This item is presentation-only: it is not stored in Drift, posted to the Django message endpoint, or sent to Gemma. Existing conversations with messages are not given another welcome message. Starting a new chat displays the localized welcome again.
 
 The configuration request is bounded by a short timeout and errors are handled as non-fatal. If the endpoint cannot be reached, the chat remains usable and simply omits the welcome. The current implementation waits for this bounded request before constructing the chat cubit; a future improvement may load chat immediately and retrieve configuration in the background.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

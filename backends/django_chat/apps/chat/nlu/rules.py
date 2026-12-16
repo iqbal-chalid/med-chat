@@ -27,15 +27,43 @@ class RuleBasedIntentDetector:
     DOCTOR_PATTERNS = (
         r"\bdokter\b",
         r"\bdoctor(?:s)?\b",
-        r"\bdr\.\b",
+        r"\bdr\.",
         r"\bgp\b",
         r"\bgeneral practitioner\b",
         r"\bgeneral practice\b",
-        r"\bcardiologist\b",
-        r"\bpediatrician\b",
-        r"\bdermatologist\b",
+        r"\bcardiolog(?:y|ist)\b",
+        r"\bpediatric(?:s|ian)\b",
+        r"\bpaediatric(?:s|ian)\b",
+        r"\bdermatolog(?:y|ist)\b",
         r"\bdentist\b",
         r"\bspesialis\b",
+        r"\binternist\b",
+        r"\bneurolog(?:y|ist)\b",
+        r"\bsurgeon\b",
+        r"\bobgyn\b",
+    )
+
+    DOCTOR_SEEKING_PATTERNS = (
+        r"\bi need\b",
+        r"\bi want\b",
+        r"\bi would like\b",
+        r"\bi am looking for\b",
+        r"\bi'm looking for\b",
+        r"\bfind me\b",
+        r"\blooking for\b",
+        r"\bbook\b",
+        r"\bsee a\b",
+        r"\bconsult\b",
+        r"\bneed a\b",
+        r"\bwant a\b",
+        r"\bsaya butuh\b",
+        r"\bsaya mencari\b",
+        r"\bsaya ingin\b",
+        r"\bcari(?:kan)?\b",
+        r"\bbutuh\b",
+        r"\bingin bertemu\b",
+        r"\bmau bertemu\b",
+        r"\bmau konsultasi\b",
     )
 
     CLINIC_HOURS_PATTERNS = (
@@ -69,6 +97,9 @@ class RuleBasedIntentDetector:
         self._doctor_patterns = tuple(
             re.compile(pattern) for pattern in self.DOCTOR_PATTERNS
         )
+        self._doctor_seeking_patterns = tuple(
+            re.compile(pattern) for pattern in self.DOCTOR_SEEKING_PATTERNS
+        )
         self._availability_patterns = tuple(
             re.compile(pattern) for pattern in self.AVAILABILITY_PATTERNS
         )
@@ -100,21 +131,29 @@ class RuleBasedIntentDetector:
             message,
         )
 
+        if not has_doctor:
+            return False
+
         has_availability = self._matches_any(
             self._availability_patterns,
             message,
         )
 
-        return has_doctor and has_availability
+        has_seeking_expression = self._matches_any(
+            self._doctor_seeking_patterns,
+            message,
+        )
+
+        return has_availability or has_seeking_expression
 
     def _is_clinic_hours_question(self, message: str) -> bool:
-        return self._matches_any(self._clinic_hours_patterns, message)
+        return self._matches_any(
+            self._clinic_hours_patterns,
+            message,
+        )
 
     def detect(self, message: str) -> NLUResult:
-        """Classify a message using deterministic rules.
-
-        Unrecognized messages are deferred to the AI provider.
-        """
+        """Classify a message using deterministic rules."""
 
         if not isinstance(message, str) or not message.strip():
             return NLUResult(
@@ -125,7 +164,7 @@ class RuleBasedIntentDetector:
 
         normalized = self.normalize(message)
 
-        # 1. Greetings: handled directly without AI.
+        # 1. Greetings
         if self._is_greeting(normalized):
             return NLUResult(
                 intent=Intent.GREETING,
@@ -133,11 +172,12 @@ class RuleBasedIntentDetector:
                 requires_ai=False,
             )
 
-        # 2. Detect healthcare service requests independently. A single
-        # message may ask for both doctor availability and clinic hours.
+        # 2. Healthcare service requests
         matched_intents = []
+
         if self._is_doctor_availability_question(normalized):
             matched_intents.append(Intent.FIND_AVAILABLE_DOCTORS)
+
         if self._is_clinic_hours_question(normalized):
             matched_intents.append(Intent.FIND_CLINIC_HOURS)
 
@@ -149,7 +189,7 @@ class RuleBasedIntentDetector:
                 intents=tuple(matched_intents),
             )
 
-        # 3. Current date and time: handled directly without AI.
+        # 3. Date and time questions
         if self._is_date_time_question(normalized):
             return NLUResult(
                 intent=Intent.DATE_TIME,
@@ -157,10 +197,7 @@ class RuleBasedIntentDetector:
                 requires_ai=False,
             )
 
-        # 4. Everything else is eligible for AI processing.
-        #
-        # In particular, ordinary medical questions must reach the AI
-        # provider rather than being classified as out of scope.
+        # 4. Everything else goes through the ML/AI pipeline
         return NLUResult(
             intent=Intent.UNKNOWN,
             confidence=0.0,

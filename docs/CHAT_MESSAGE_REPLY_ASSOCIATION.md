@@ -77,3 +77,7 @@ The Django database/API inspection also showed that older messages may have `rep
 - [Django Chat Backend Guide](backends/django_chat/README.md)
 - [Project Overview](PROJECT_OVERVIEW.md)
 - [Development Roadmap](DEVELOPMENT_ROADMAP.md)
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

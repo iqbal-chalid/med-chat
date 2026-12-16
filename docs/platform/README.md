@@ -33,3 +33,7 @@ These specifications are conceptual contracts. Concrete API schemas, database mo
 ## Implementation status note (9 December 2026)
 
 A limited application-configuration endpoint is now implemented for global settings and localized text, including the Indonesian/English chat welcome message. The [Application Configuration Specification](APPLICATION_CONFIGURATION_SPECIFICATION.md) records this implemented slice separately from the broader target design for theme, branding, publication, versioning, and offline caching. Other platform specifications remain architectural guidance unless their implementation is explicitly recorded in the project overview or relevant implementation guide.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

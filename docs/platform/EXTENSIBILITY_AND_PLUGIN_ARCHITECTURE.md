@@ -30,3 +30,7 @@ Treat extension metadata and all server/model input as untrusted. Enforce author
 
 ## Future design areas
 Dynamic package installation, marketplace/discovery, extension lifecycle management, dependency resolution, signing, sandboxing, and tenant-specific extension policies are not defined. The term plugin should not imply arbitrary runtime code loading.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

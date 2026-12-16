@@ -109,3 +109,7 @@ A higher score is useful, but the primary goal is reliable intent routing on new
 The latest recorded classifier run reached 100.00% (50/50) on the fixed evaluation set, with 293 training examples and 50 evaluation examples. The configured target is 90%. This is a checkpoint, not a reason to stop collecting test cases or to claim perfect intent understanding.
 
 Next, use naturally phrased messages from physical-device testing as candidate evaluation examples, review ambiguous or low-confidence predictions, and add them without contaminating the held-out evaluation set. Prioritize useful language variation and intent-boundary examples over adding near-duplicate sentences merely to increase dataset size. Do not change the confidence threshold solely because this run achieved 100% accuracy.
+
+## Next planned phase: Conversation Context Manager
+
+The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
