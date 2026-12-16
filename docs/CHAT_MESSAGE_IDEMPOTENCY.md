@@ -103,6 +103,6 @@ The simultaneous first-submission test is present as a deferred scenario and cur
 
 The idempotency key identifies a USER submission; it is separate from the persistent response relationship. Django now stores the ASSISTANT message's `reply_to` foreign key and exposes it in the API. Flutter stores the association in Drift and uses it to pair the response with its originating question. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md) for the full contract and verification record.
 
-## Next planned phase: Conversation Context Manager
+## Conversation context manager status (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

@@ -1,7 +1,7 @@
 # Conversation Coordination and Deterministic NLU
 
 **Status:** Implemented first version; rule and entity coverage is still being expanded.  
-**Last updated:** 3 December 2026
+**Last updated:** 16 December 2026
 
 ## 1. Purpose
 
@@ -241,10 +241,35 @@ The Flutter client now has a chat-specific `ChatSyncService` that processes pend
 
 The message contract also includes persistent response pairing. Django `Message.reply_to` is a nullable self-referencing foreign key assigned to the originating USER message when an ASSISTANT response is created. The serializer exposes the related UUID as read-only API data. Flutter resolves that UUID to the stable local USER message identity and stores it in Drift schema v7. The message list uses the persisted relationship to keep responses paired after offline synchronization and application restart; legacy messages without the field retain the compatibility fallback. See [Persistent Reply Association](../../CHAT_MESSAGE_REPLY_ASSOCIATION.md) and [Chat Message Idempotency](../../CHAT_MESSAGE_IDEMPOTENCY.md).
 
-## Next planned phase: Conversation Context Manager
+## Conversation context manager status (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
 
 ## Planned next phase: Conversation Context Manager
 
 The current coordinator behavior is the baseline to preserve. The next phase is to extract reusable task-context resolution into a dedicated `ConversationContextManager`: retain unmentioned slots only for a confirmed continuation, replace explicitly changed slots, switch task/domain for a new topic, support explicit clearing, and expire stale context. For example, `Kalau Jumat?` should retain the active doctor specialty and change the date, while `Apotek buka jam berapa?` must switch to a pharmacy task without carrying doctor-specific slots. This is planned, not implemented. See [the phase design](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
+
+
+## Current context-aware healthcare tasks (16 December 2026)
+
+The coordinator now supports two deterministic task families: doctor availability and pharmacy opening hours. The context resolver uses the persisted conversation pending-action state to continue a task, merge explicitly supplied entities, and switch when a new task is detected. The first implementation includes task timestamps/expiration, reset detection, and provenance for doctor entities. It remains an initial slice rather than a complete general workflow engine.
+
+### Doctor availability follow-ups
+
+- `Besok ada dokter jantung?` starts a doctor-availability task with Cardiology and the resolved date.
+- `Kalau Jumat?` retains Cardiology and changes the date.
+- A new explicit specialty can replace the previous specialty while retaining other valid doctor-task values.
+
+### Pharmacy opening hours
+
+- `Apotek buka jam berapa?` switches the active task to pharmacy hours and queries the configured pharmacy directory.
+- `Kalau hari Minggu?` retains the pharmacy task and changes the requested weekday/date.
+- A new doctor-availability request switches back to the doctor task.
+- The pharmacy service reads `AppSetting` key `pharmacy_directory`; no pharmacy model or migration is introduced in this MVP.
+- Missing configuration produces an unavailable-data response. The coordinator must not invent opening hours.
+
+The seeded pharmacy directory contains fictional demonstration records only. See [Pharmacy Data Setup](PHARMACY_DATA_SETUP.md) for the seed command, JSON structure, limitations, and focused test commands. Pharmacy selection by name, live open-now queries, holiday overrides, and overnight intervals remain outside the current implementation.
+
+### Focused verification snapshot
+
+On 16 December 2026, the developer reported 9 passing tests for `apps.chat.tests.test_pharmacy_context_switching` and 2 passing tests for `apps.healthcare.test_pharmacy_services`. Manual testing also confirmed doctor follow-up date retention, doctor-to-pharmacy switching, pharmacy weekday follow-up, and switching back to doctor availability. This is a focused verification snapshot, not a claim that the full backend suite was run.

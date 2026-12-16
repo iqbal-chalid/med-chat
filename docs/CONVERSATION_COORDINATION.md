@@ -1,7 +1,7 @@
 # Conversation Coordination and Deterministic NLU
 
-**Status:** Implemented first version; rule and entity coverage is still being expanded.  
-**Last updated:** 3 December 2026
+**Status:** Initial context-aware doctor/pharmacy routing implemented; NLU coverage is still being expanded.  
+**Last updated:** 16 December 2026
 
 ## 1. Purpose
 
@@ -131,7 +131,7 @@ The 11-case evaluation run on 3 December 2026 reported:
 
 The recorded earlier evaluation baseline had 9 AI-invoked cases and 608.25 seconds of aggregate inference. The latest run used 6 AI-invoked cases (about 57.66 seconds of inference per AI case on average) and reduced aggregate inference by 262.31 seconds, approximately 43.1%. This is an observed end-to-end evaluation result, not a controlled claim that NLU alone accounts for every millisecond of the reduction; model inputs, outputs, and case routing also affect the total.
 
-See [Local LLM Performance Baseline](../../performance/medchat_local_llm_performance_baseline.md) for the comparison and metric definitions.
+See [Local LLM Performance Baseline](performance/medchat_local_llm_performance_baseline.md) for the comparison and metric definitions.
 
 ## 8. Known coverage gaps
 
@@ -156,11 +156,11 @@ The latest source-labelled run shows useful remaining work:
 ## Related documentation
 
 - [Django Backend Guide](README.md)
-- [Healthcare Domain Guide](HEALTHCARE.md)
-- [Backend Architecture](../ARCHITECTURE.md)
-- [Project Overview](../../PROJECT_OVERVIEW.md)
-- [Development Roadmap](../../DEVELOPMENT_ROADMAP.md)
-- [Performance Baseline](../../performance/medchat_local_llm_performance_baseline.md)
+- [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md)
+- [Backend Architecture](ARCHITECTURE.md)
+- [Project Overview](PROJECT_OVERVIEW.md)
+- [Development Roadmap](DEVELOPMENT_ROADMAP.md)
+- [Performance Baseline](performance/medchat_local_llm_performance_baseline.md)
 
 ## 10. Modular prompt assembly (4 December 2026)
 
@@ -238,6 +238,15 @@ The current synchronization implementation is a durable, chat-specific queue: `C
 
 The coordinator-backed message creation path stores the originating USER message on each generated ASSISTANT record through `Message.reply_to`. This relationship is separate from the client idempotency UUID. The serializer returns the read-only UUID, and the Flutter client stores the resolved local relationship for display and restart persistence. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
-## Next planned phase: Conversation Context Manager
+## Conversation context manager status (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+
+
+## Current doctor/pharmacy context behavior (16 December 2026)
+
+The current implementation supports doctor availability and pharmacy opening-hours tasks with cross-turn context retention and task switching. For example, `Kalau Jumat?` retains the active doctor specialty and changes the date; `Kalau hari Minggu?` retains the pharmacy task and changes the requested day; a new doctor-availability request switches back from pharmacy to doctors. The initial context manager also supports reset detection, task timestamps/expiration, and doctor-entity provenance.
+
+Pharmacy opening hours are read from `AppSetting` key `pharmacy_directory`, not from a normalized pharmacy model. The seed command provides fictional demo records only. See [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md), [Healthcare Domain](backends/django_chat/HEALTHCARE.md), and the [canonical Conversation Coordination guide](backends/django_chat/CONVERSATION_COORDINATION.md).
+
+Developer-reported focused verification on 16 December 2026: 9 tests passed in `apps.chat.tests.test_pharmacy_context_switching` and 2 passed in `apps.healthcare.test_pharmacy_services`.

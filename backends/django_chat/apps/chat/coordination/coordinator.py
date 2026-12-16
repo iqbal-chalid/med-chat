@@ -3,12 +3,14 @@ from datetime import date, time, timedelta
 from django.utils import timezone
 
 from apps.chat.nlu.engine import NLUEngine
+from apps.chat.coordination.context_manager import ConversationContextManager
 from apps.chat.nlu.models import Intent
 from apps.chat.responders import get_responder
 from apps.healthcare.services import (
     get_available_doctors,
     get_facility_operating_hours,
 )
+from apps.healthcare.pharmacy_services import get_pharmacy_hours
 
 
 class ConversationCoordinator:
@@ -38,14 +40,17 @@ class ConversationCoordinator:
         responder_factory=None,
         availability_service=None,
         operating_hours_service=None,
+        pharmacy_hours_service=None,
         now_provider=None,
     ):
         self.nlu_engine = nlu_engine or NLUEngine()
+        self.context_manager = ConversationContextManager()
         self.responder_factory = responder_factory or get_responder
         self.availability_service = availability_service or get_available_doctors
         self.operating_hours_service = (
             operating_hours_service or get_facility_operating_hours
         )
+        self.pharmacy_hours_service = pharmacy_hours_service or get_pharmacy_hours
         self.now_provider = now_provider or timezone.localtime
 
         # The API view will persist this value on the Conversation model.
@@ -59,7 +64,6 @@ class ConversationCoordinator:
         return ""
 
     @staticmethod
-    @staticmethod
     def _is_indonesian(message):
         indicators = (
             "halo",
@@ -69,6 +73,7 @@ class ConversationCoordinator:
             "mau",
             "untuk",
             "dokter",
+            "apotek",
             "klinik",
             "buka",
             "tutup",
@@ -124,13 +129,13 @@ class ConversationCoordinator:
         if not entities.get("specialty"):
             if is_indonesian:
                 return (
-                    "Anda mencari dokter spesialis apa? "
+                    "Anda ingin bertemu dokter apa? "
                     "Contohnya dokter umum, jantung, anak, atau kulit."
                 )
             return (
-                "Which medical specialty are you looking for? "
-                "For example, General Practice, Cardiology, "
-                "Pediatrics, or Dermatology."
+                "What type of doctor are you looking for? "
+                "For example, a general practitioner, cardiologist, "
+                "pediatrician, or dermatologist."
             )
 
         if not entities.get("date"):
@@ -367,6 +372,8 @@ class ConversationCoordinator:
                     "entities": updated_entities,
                     "awaiting": None,
                     "status": "completed",
+                    "created_at": entities.get("created_at"),
+                    "updated_at": timezone.now().isoformat(),
                 }
                 return response
 
@@ -389,6 +396,8 @@ class ConversationCoordinator:
             "entities": updated_entities,
             "awaiting": None,
             "status": "completed",
+            "created_at": entities.get("created_at"),
+            "updated_at": timezone.now().isoformat(),
         }
         return response
 
@@ -445,24 +454,13 @@ class ConversationCoordinator:
         message,
         existing_pending_action=None,
     ):
-        if existing_pending_action:
-            pending = dict(existing_pending_action)
-            entities = dict(pending.get("entities", {}))
-        else:
-            pending = {
-                "intent": Intent.FIND_AVAILABLE_DOCTORS,
-                "entities": {},
-                "awaiting": None,
-            }
-            entities = {}
-
-        # Update only values explicitly extracted from the latest user message.
-        for key in ("specialty", "date", "time_period", "facility_id"):
-            new_value = nlu_entities.get(key)
-            if new_value is not None:
-                entities[key] = new_value
-
-        pending["entities"] = entities
+        pending, _ = self.context_manager.resolve(
+            existing_pending_action,
+            incoming_intent=Intent.FIND_AVAILABLE_DOCTORS,
+            entities=nlu_entities,
+            message=message,
+        )
+        entities = dict(pending.get("entities", {}))
         missing = [key for key in ("specialty", "date") if not entities.get(key)]
         if missing:
             pending["awaiting"] = missing
@@ -483,8 +481,54 @@ class ConversationCoordinator:
             "entities": entities,
             "awaiting": None,
             "status": "completed",
+            "created_at": pending.get("created_at"),
+            "updated_at": timezone.now().isoformat(),
+            "entity_provenance": pending.get("entity_provenance", {}),
         }
         return response
+
+    def _handle_pharmacy_hours(self, entities, message):
+        """Answer pharmacy-hours questions from the configured directory."""
+        entities = dict(entities or {})
+        requested_date = entities.get("date")
+        try:
+            requested_date = date.fromisoformat(requested_date) if requested_date else timezone.localdate()
+        except (TypeError, ValueError):
+            requested_date = timezone.localdate()
+
+        pharmacies = self.pharmacy_hours_service(requested_date=requested_date)
+        if not pharmacies:
+            if self._is_indonesian(message):
+                return "Informasi jam operasional apotek belum tersedia. Silakan lengkapi konfigurasi apotek terlebih dahulu."
+            return "Pharmacy information is not configured yet. Please add pharmacy data first."
+
+        weekday_names_id = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+        weekday_names_en = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        is_indonesian = self._is_indonesian(message)
+        day_name = weekday_names_id[requested_date.weekday()] if is_indonesian else weekday_names_en[requested_date.weekday()]
+        if is_indonesian:
+            lines = [f"Jam operasional apotek pada hari {day_name} ({requested_date.isoformat()}):"]
+        else:
+            lines = [f"Pharmacy opening hours for {day_name} ({requested_date.isoformat()}):"]
+
+        for pharmacy in pharmacies:
+            lines.append("")
+            lines.append(f"- {pharmacy['name']}")
+            if pharmacy.get("address"):
+                lines.append(f"  Alamat: {pharmacy['address']}" if is_indonesian else f"  Address: {pharmacy['address']}")
+            if pharmacy.get("is_closed"):
+                lines.append("  Tutup" if is_indonesian else "  Closed")
+            elif pharmacy.get("opens_at") and pharmacy.get("closes_at"):
+                lines.append(
+                    f"  Jam buka: {pharmacy['opens_at']} - {pharmacy['closes_at']}"
+                    if is_indonesian else
+                    f"  Hours: {pharmacy['opens_at']} - {pharmacy['closes_at']}"
+                )
+            else:
+                lines.append("  Jam operasional belum diatur" if is_indonesian else "  Hours not configured")
+            if pharmacy.get("phone"):
+                lines.append(f"  Telepon: {pharmacy['phone']}" if is_indonesian else f"  Phone: {pharmacy['phone']}")
+        return "\n".join(lines)
 
     def process(self, messages, pending_action=None):
         self.pending_action = pending_action
@@ -506,6 +550,63 @@ class ConversationCoordinator:
             context=conversation_context,
         )
         detected_intents = nlu_result.detected_intents
+
+        if pending_action and self.context_manager.is_expired(pending_action):
+            pending_action = None
+            self.pending_action = None
+
+        # A pharmacy-hours request is a distinct task and must take precedence
+        # over any previously active doctor-availability context.
+        if Intent.FIND_PHARMACY_HOURS in detected_intents:
+            self.pending_action, _ = self.context_manager.resolve(
+                pending_action,
+                incoming_intent=Intent.FIND_PHARMACY_HOURS,
+                entities=nlu_result.entities,
+                message=latest_message,
+            )
+            pharmacy_entities = dict(nlu_result.entities or {})
+            return self._handle_pharmacy_hours(pharmacy_entities, latest_message)
+
+        # Keep a pharmacy task active for short follow-ups, but never allow it
+        # to consume a clearly recognized new doctor task.
+        has_pharmacy_context = (
+            pending_action
+            and pending_action.get("intent") == Intent.FIND_PHARMACY_HOURS
+        )
+        if has_pharmacy_context:
+            # A short follow-up such as "Kalau hari Minggu?" belongs to the
+            # active pharmacy task even if the ML classifier guesses a doctor
+            # intent. Switch domains only when the user explicitly mentions a
+            # doctor/specialty request.
+            normalized_message = latest_message.lower()
+            explicitly_requests_doctor = (
+                nlu_result.entities.get("specialty") is not None
+                or any(token in normalized_message for token in (
+                    "dokter", "doctor", "cardiologist", "pediatrician",
+                    "dermatologist", "dokter umum",
+                ))
+            )
+            if explicitly_requests_doctor and Intent.FIND_AVAILABLE_DOCTORS in detected_intents:
+                self.pending_action = None
+            elif self.context_manager.is_follow_up(latest_message):
+                pharmacy_entities = self.nlu_engine.entity_extractor.extract(latest_message)
+                self.pending_action, _ = self.context_manager.resolve(
+                    pending_action,
+                    entities=pharmacy_entities,
+                    message=latest_message,
+                )
+                return self._handle_pharmacy_hours(
+                    self.pending_action.get("entities", pharmacy_entities),
+                    latest_message,
+                )
+            else:
+                self.pending_action = None
+
+        if self.context_manager.is_explicit_reset(latest_message):
+            self.pending_action = None
+            if self._is_indonesian(latest_message):
+                return "Baik, kita mulai topik baru. Ada yang bisa saya bantu?"
+            return "Sure, let's start a new topic. How can I help?"
 
         has_doctor_context = (
             pending_action
@@ -529,10 +630,15 @@ class ConversationCoordinator:
                     return self._start_or_continue_doctor_request(
                         nlu_result.entities,
                         latest_message,
+                        existing_pending_action=pending_action,
                     )
 
-                # A specialty correction can reuse the current requested date.
-                if follow_up_entities.get("specialty"):
+                # A partial follow-up updates only the mentioned slots while
+                # retaining the rest of the active doctor-search context.
+                if any(
+                    follow_up_entities.get(key) is not None
+                    for key in ("specialty", "date", "time_period", "facility_id")
+                ):
                     return self._start_or_continue_doctor_request(
                         follow_up_entities,
                         latest_message,

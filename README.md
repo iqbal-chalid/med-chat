@@ -37,7 +37,10 @@ flutter test
 cd backends/django_chat
 python manage.py migrate
 python manage.py makemigrations --check --dry-run
+python manage.py seed_pharmacies
 python manage.py test apps.chat.tests.test_message_api.MessageAPITests
+python manage.py test apps.chat.tests.test_pharmacy_context_switching
+python manage.py test apps.healthcare.test_pharmacy_services
 ```
 
 The recorded verification for the persistent reply association feature is 50 passing Flutter tests, a clean `flutter analyze`, and 19 passing `MessageAPITests`. These are the results reported from the development environment; rerun the commands on the checkout being used.
@@ -50,12 +53,17 @@ Start with the [Documentation Index](docs/README.md), then see:
 
 - [Project Overview](docs/PROJECT_OVERVIEW.md)
 - [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
-- [Conversation Context Manager — Next Phase](docs/CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md)
+- [Conversation Context Manager — implementation and remaining work](docs/CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md)
+- [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md)
 - [Flutter Client Guide](docs/med_chat/README.md)
 - [Django Chat Backend Guide](docs/backends/django_chat/README.md)
 - [Chat Message Idempotency](docs/CHAT_MESSAGE_IDEMPOTENCY.md)
 - [Persistent Reply Association](docs/CHAT_MESSAGE_REPLY_ASSOCIATION.md)
 
-## Next planned phase: Conversation Context Manager
+## Current conversation context and pharmacy MVP
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](docs/CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The Django coordinator now supports doctor-availability and pharmacy-hours tasks with cross-turn context retention and task switching. Follow-ups can update a date while retaining a doctor specialty, retain pharmacy context when changing the requested weekday, and switch between pharmacy and doctor tasks. The first context-manager implementation also includes reset detection, task timestamps/expiration, and doctor-entity provenance. This is an initial backend slice; broader task coverage and lifecycle behavior remain future work.
+
+Pharmacy directory data is stored in the existing `AppSetting` JSON configuration (`pharmacy_directory`), so this MVP requires no healthcare model migration. The `seed_pharmacies` command installs three fictional demo pharmacies with different weekly hours. Replace all demo names, addresses, phone numbers, and hours with verified data before production use. See [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md), [Conversation Coordination](docs/backends/django_chat/CONVERSATION_COORDINATION.md), and [Context Manager Next Phase](docs/CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
+
+Focused verification reported by the developer: 9 pharmacy/context-switching tests and 2 pharmacy-service tests passed. These are point-in-time results; rerun them on the current checkout when needed.

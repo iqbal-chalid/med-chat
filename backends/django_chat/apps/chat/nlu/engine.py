@@ -100,6 +100,7 @@ class NLUEngine:
             for intent in (
                 Intent.FIND_AVAILABLE_DOCTORS,
                 Intent.FIND_CLINIC_HOURS,
+                Intent.FIND_PHARMACY_HOURS,
                 Intent.DATE_TIME,
             )
         ):

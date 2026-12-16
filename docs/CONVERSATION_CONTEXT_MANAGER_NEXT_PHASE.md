@@ -1,10 +1,10 @@
 # Next Phase: Conversation Context Manager
 
-**Status:** Planned — documentation/design only. No ConversationContextManager implementation is included in this checkpoint.
+**Status:** Initial implementation verified — generic context resolution, task timestamps/expiration, reset detection, doctor entity provenance, and doctor/pharmacy task switching are implemented. Broader context lifecycle and domain coverage remain future work.
 
 ## Purpose
 
-Introduce a reusable Django-side context-resolution component so MedChat can understand follow-up messages, update only the information the user changes, and switch cleanly between unrelated healthcare topics. This is the next planned development phase after the current doctor-availability behavior has been verified and committed.
+Introduce a reusable Django-side context-resolution component so MedChat can understand follow-up messages, update only the information the user changes, and switch cleanly between unrelated healthcare topics. The initial implementation has now been exercised with doctor-to-pharmacy and pharmacy-to-doctor conversations. This document records the broader design and remaining work beyond that first verified slice.
 
 The manager should be domain/task-aware without being permanently tied to doctor availability. Doctor schedules, pharmacy information, appointment booking, and future healthcare capabilities should be able to use the same conversation-context mechanism.
 
@@ -114,6 +114,32 @@ Use fixed dates and controlled clocks in tests. Assert intent, resolved task, me
 - Do not combine this phase with unrelated booking, UI, synchronization, or PostgreSQL concurrency work.
 - Keep the implementation incremental and add regression tests before changing existing coordinator behavior.
 
+## Implemented in the first slice
+
+- Added `apps/chat/coordination/context_manager.py` with generic task resolution, entity merging, update provenance, explicit reset detection, follow-up detection, and a 30-minute context TTL.
+- Reused the existing `Conversation.pending_action` JSON field; no healthcare model changes or database migrations were made.
+- Added deterministic `FIND_PHARMACY_HOURS` rule detection for common Indonesian and English opening-hours questions.
+- Added doctor-to-pharmacy switching and pharmacy follow-up retention. Pharmacy responses explicitly state that opening-hour data is not configured; no hours or pharmacy records are fabricated.
+- Routed doctor request entity updates through the context manager and retained the existing doctor schedule service.
+- Added unit and coordinator regression tests for context merge, task switching, reset, expiration, and pharmacy follow-ups.
+
+The current slice is intentionally limited. Pharmacy location/services, full task schemas, richer ambiguity handling, and complete lifecycle/resumption policies remain future work.
+
 ## Completion criteria
 
 The phase is complete when task continuation, modification, switching, reset, and expiration are represented explicitly; the required tests pass; existing doctor availability and next-available flows remain intact; and the behavior and persistence contract are documented. Until then, this document is a plan, not a statement of implemented capability.
+
+
+## Verified initial implementation (16 December 2026)
+
+The following manual conversation was exercised successfully against the development data:
+
+1. `Besok ada dokter jantung?` returned the Cardiology schedule for the requested date.
+2. `Kalau Jumat?` retained Cardiology and changed only the date.
+3. `Apotek buka jam berapa?` switched the active task to pharmacy hours and listed multiple configured pharmacies.
+4. `Kalau hari Minggu?` retained the pharmacy task and returned each pharmacy's Sunday hours, including closed status.
+5. `Besok ada dokter umum?` switched back to doctor availability and returned General Practice results.
+
+The developer also reported 9 passing tests in `apps.chat.tests.test_pharmacy_context_switching` and 2 passing tests in `apps.healthcare.test_pharmacy_services`. These focused results do not imply that the entire Django or Flutter suite was rerun.
+
+The pharmacy directory currently uses fictional demo records stored in the `pharmacy_directory` AppSetting. It does not yet provide pharmacy entity selection, live/open-now semantics, public-holiday overrides, overnight intervals crossing midnight, or a normalized pharmacy model. See [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md).

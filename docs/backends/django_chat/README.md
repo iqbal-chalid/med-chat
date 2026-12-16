@@ -4,7 +4,7 @@ This directory contains MedChat's Django REST Framework backend. The service is 
 
 - `apps.accounts`: application Account, AuthIdentity, login, and JWT refresh.
 - `apps.chat`: Conversation and Message models/APIs, rule-based NLU, conversation coordination, and AI responders.
-- `apps.healthcare`: facilities, departments, doctors, specialties, schedules, appointments, and availability services.
+- `apps.healthcare`: facilities, departments, doctors, specialties, schedules, appointments, doctor availability, and configuration-backed pharmacy hours.
 
 **Last updated:** 12 December 2026
 
@@ -54,7 +54,7 @@ backends/django_chat/
 │   ├── chat/               # Conversation and Message API
 │   │   ├── nlu/            # Intent models, rules, entity extraction, NLU engine
 │   │   └── coordination/   # ConversationCoordinator and deterministic/AI routing
-│   └── healthcare/         # Facilities, doctors, specialties, schedules, appointments
+│   └── healthcare/         # Facilities, doctors, specialties, schedules, appointments, pharmacy-hours service
 ├── requirements/           # Python dependency files
 ├── .env                    # Local secrets; ignored by Git
 ├── .env.example            # Safe template for local setup
@@ -363,7 +363,7 @@ Do not expose the current development service publicly or use real patient data 
 
 ## Healthcare domain and availability
 
-The `apps.healthcare` app implements facility, department, doctor, doctor-assignment, MedicalSpecialty, DoctorSchedule, and Appointment models. DoctorAssignment references a normalized MedicalSpecialty record. The `seed_healthcare` command creates 3 demo facilities, 11 departments, and 10 doctors with schedules covering 1 November–31 December 2026.
+The `apps.healthcare` app implements facility, department, doctor, doctor-assignment, MedicalSpecialty, DoctorSchedule, and Appointment models. Pharmacy opening hours are a separate configuration-backed MVP using `AppSetting` key `pharmacy_directory`; see [Pharmacy Data Setup](PHARMACY_DATA_SETUP.md). DoctorAssignment references a normalized MedicalSpecialty record. The `seed_healthcare` command creates 3 demo facilities, 11 departments, and 10 doctors with schedules covering 1 November–31 December 2026.
 
 The availability service queries doctors by specialty/date and optional facility and accounts for confirmed appointments. For requests matching the current NLU rules, `ConversationCoordinator` extracts parameters and calls the service directly. Unmatched wording may still fall back to Gemma. Django remains authoritative for schedule data. The Appointment model and admin exist, but public booking/list/cancellation APIs and robust overlap/concurrency safeguards are not complete.
 
@@ -460,9 +460,9 @@ The `Message` model includes a nullable self-referencing `reply_to` foreign key.
 
 Verification: `python manage.py migrate` applied `chat.0007_message_reply_to`; `python manage.py makemigrations --check --dry-run` reported no model drift; and `python manage.py test apps.chat.tests.test_message_api.MessageAPITests` passed 19 tests. The broader simultaneous-first-submission scenario remains deferred because of the known SQLite `database table is locked` limitation. See [Persistent Reply Association](../../CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
-## Next planned phase: Conversation Context Manager
+## Conversation context manager status (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
 
 ## Planned next phase: Conversation Context Manager
 

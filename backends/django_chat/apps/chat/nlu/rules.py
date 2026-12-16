@@ -66,6 +66,16 @@ class RuleBasedIntentDetector:
         r"\bmau konsultasi\b",
     )
 
+    PHARMACY_HOURS_PATTERNS = (
+        r"\b(?:pharmacy|drugstore)\s+(?:opening|operating)\s+hours?\b",
+        r"\bwhat time (?:does|do) (?:the )?(?:pharmacy|drugstore)\s+(?:open|close)\b",
+        r"\bwhen (?:does|do) (?:the )?(?:pharmacy|drugstore)\s+(?:open|close)\b",
+        r"\bjam buka apotek\b",
+        r"\bjam operasional apotek\b",
+        r"\bapotek\s+(?:buka|tutup)\b",
+        r"\bapotek buka jam berapa\b",
+    )
+
     CLINIC_HOURS_PATTERNS = (
         r"\b(?:clinic|hospital|facility)\s+(?:opening|operating)\s+hours?\b",
         r"\bwhat time (?:does|do) (?:the )?(?:clinic|hospital)\s+(?:open|close)\b",
@@ -80,6 +90,10 @@ class RuleBasedIntentDetector:
 
     AVAILABILITY_PATTERNS = (
         r"\bavailable\b",
+        # "ada dokter ...?" is a direct availability question in Indonesian.
+        # The doctor keyword is checked separately, so unrelated uses of "ada"
+        # do not become healthcare availability requests.
+        r"\bada\b",
         r"\bketemu\b",
         r"\bbertemu\b",
         r"\bavailability\b",
@@ -102,6 +116,9 @@ class RuleBasedIntentDetector:
         )
         self._availability_patterns = tuple(
             re.compile(pattern) for pattern in self.AVAILABILITY_PATTERNS
+        )
+        self._pharmacy_hours_patterns = tuple(
+            re.compile(pattern) for pattern in self.PHARMACY_HOURS_PATTERNS
         )
         self._clinic_hours_patterns = tuple(
             re.compile(pattern) for pattern in self.CLINIC_HOURS_PATTERNS
@@ -146,6 +163,9 @@ class RuleBasedIntentDetector:
 
         return has_availability or has_seeking_expression
 
+    def _is_pharmacy_hours_question(self, message: str) -> bool:
+        return self._matches_any(self._pharmacy_hours_patterns, message)
+
     def _is_clinic_hours_question(self, message: str) -> bool:
         return self._matches_any(
             self._clinic_hours_patterns,
@@ -177,6 +197,9 @@ class RuleBasedIntentDetector:
 
         if self._is_doctor_availability_question(normalized):
             matched_intents.append(Intent.FIND_AVAILABLE_DOCTORS)
+
+        if self._is_pharmacy_hours_question(normalized):
+            matched_intents.append(Intent.FIND_PHARMACY_HOURS)
 
         if self._is_clinic_hours_question(normalized):
             matched_intents.append(Intent.FIND_CLINIC_HOURS)

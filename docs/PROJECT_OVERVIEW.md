@@ -108,7 +108,7 @@ For Account chat:
 1. Flutter submits a USER message to Django.
 2. Django persists the USER message and prepares recent conversation history.
 3. `ConversationCoordinator` sends the latest USER message to `NLUEngine` before creating an AI responder.
-4. Recognized greetings and date/time questions are answered deterministically. Recognized doctor-availability requests use extracted parameters, Python-side date validation, and the healthcare availability service.
+4. Recognized greetings and date/time questions are answered deterministically. Recognized doctor-availability requests use extracted parameters, Python-side date validation, and the healthcare availability service. Pharmacy-hours requests use the configuration-backed `pharmacy_directory` setting; context is retained across follow-up weekday questions and switches between doctor and pharmacy tasks.
 5. If no deterministic route handles the message, the coordinator invokes the responder factory selected through `AI_PROVIDER`; the full prepared conversation history is passed to the AI responder.
 6. Django persists the assistant response when processing succeeds.
 7. Flutter refreshes conversation messages and displays the response.
@@ -228,10 +228,8 @@ The implementation is intentionally narrower than the target configuration platf
 
 Django `Message.reply_to` is a nullable self-referencing foreign key. When the coordinator successfully creates an ASSISTANT response, the message is linked to the USER message that initiated that response. `MessageSerializer` exposes `reply_to` as a read-only UUID. Flutter parses the field, resolves it to the stable local message ID, persists it in the nullable Drift `replyTo` column (schema v7), and uses the relationship when grouping messages. New online and offline-synchronized exchanges were verified to return the correct UUID relationship through the API and remain paired after an application restart. Older records may remain unlinked. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
-## Next planned phase: Conversation Context Manager
+## Current context-manager implementation (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The initial backend context-manager slice is implemented: task continuation, partial entity updates, doctor/pharmacy task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed Cardiology retention across a date follow-up, pharmacy context retention across a weekday follow-up, and switching back to General Practice availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain future work; see [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
 
-## Planned next phase: Conversation Context Manager
-
-The next planned backend phase is a reusable ConversationContextManager. It will resolve task continuation, partial entity updates, topic switching (including doctor-to-pharmacy transitions), explicit reset, and context expiration. This is not implemented yet; see [the phase design](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
+Pharmacy opening hours are currently stored as JSON in `AppSetting` rather than a normalized pharmacy model. The bundled seed records are fictional demo data and must be replaced with verified records before production use. See [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md).

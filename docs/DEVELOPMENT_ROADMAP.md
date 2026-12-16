@@ -70,6 +70,16 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - Missing token/timing values and NLU token fields display as `--`.
 - Application-level evaluation throughput is kept distinct from LiteRT-LM's raw prefill/decode benchmark metrics.
 
+### Conversation context and pharmacy-hours MVP (16 December 2026)
+
+- Implemented the first reusable context-resolution slice for continuing tasks, merging changed entities, switching task families, reset detection, task timestamps/expiration, and doctor-entity provenance.
+- Doctor availability retains specialty when a follow-up changes only the date (for example, `Kalau Jumat?`).
+- Pharmacy-hours requests switch away from doctor availability; weekday follow-ups retain pharmacy context; a later doctor request switches back.
+- Added a configuration-backed multi-pharmacy directory using `AppSetting` key `pharmacy_directory`; no healthcare model migration was introduced.
+- Added `seed_pharmacies` with three fictional demo pharmacies and distinct weekly hours. The demo records must be replaced with verified data before production use.
+- Developer-reported focused verification: 9 tests in `apps.chat.tests.test_pharmacy_context_switching` and 2 tests in `apps.healthcare.test_pharmacy_services` passed. Manual cross-domain conversation testing also passed.
+- Remaining pharmacy limitations include pharmacy selection by name, real-time open-now guarantees, public-holiday overrides, and overnight intervals crossing midnight.
+
 ## Verification snapshot
 
 Recorded results from the current development work (3 December 2026 unless otherwise noted):
@@ -270,6 +280,6 @@ The simultaneous first-submission concurrency test currently fails in the SQLite
 
 See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md) and [Chat Message Idempotency](CHAT_MESSAGE_IDEMPOTENCY.md).
 
-## Next planned phase: Conversation Context Manager
+## Conversation context manager status (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

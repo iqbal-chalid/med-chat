@@ -6,7 +6,7 @@ This is the documentation index for the MedChat repository. The repository-level
 
 - [Project Overview](PROJECT_OVERVIEW.md) — vision, scope, current implementation, boundaries, and non-goals.
 - [Development Roadmap](DEVELOPMENT_ROADMAP.md) — completed work, current stage, limitations, and next steps.
-- [Conversation Context Manager — Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) — planned design for follow-up context, entity updates, topic switching, reset, expiration, and regression tests.
+- [Conversation Context Manager — Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) — initial doctor/pharmacy context switching implementation, verified scenarios, and remaining lifecycle design.
 - [Backend Application Architecture](ARCHITECTURE.md) — backend responsibilities, current Django service, and target application-engine design.
 - [UI and GENUI Guidelines](UI_GUIDELINES.md) — interaction principles, component design, and current UI exploration.
 - [Widgetbook Guide](WIDGETBOOK.md) — reusable component catalog development and inspection.
@@ -21,7 +21,8 @@ This is the documentation index for the MedChat repository. The repository-level
 - [Backend Services Overview](backends/README.md) — service responsibilities and current/future capabilities.
 - [Backend Repository Architecture](backends/ARCHITECTURE.md) — repository organization, modular-monolith approach, identity, and API boundaries.
 - [Django Chat Backend Guide](backends/django_chat/README.md) — setup, authentication, chat APIs, AI integration, application configuration, and verification.
-- [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) — implemented healthcare models, specialty normalization, schedules, availability service, seed data, and booking limitations.
+- [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) — implemented healthcare models, specialty normalization, schedules, availability service, pharmacy-hours MVP, seed data, and booking limitations.
+- [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md) — pharmacy directory configuration, demo seeding, weekly-hours format, limitations, and focused tests.
 - [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md) — the current deterministic NLU-first routing, entity extraction, AI fallback, known coverage gaps, and benchmark source indicators.
 - [Chat Message Idempotency](CHAT_MESSAGE_IDEMPOTENCY.md) — the client-generated UUID contract, Django duplicate handling, retry lifecycle, SQLite limitation, and PostgreSQL follow-up.
 - [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md) — the Django `reply_to` relationship, API contract, Drift persistence, UI pairing, migrations, and verification.
@@ -55,6 +56,6 @@ Flutter persists a UUID v4 as `client_message_id` before submitting a message. D
 
 The current implementation includes a first Django application-configuration endpoint for global settings and localized content. Flutter uses the saved language preference to display a transient Indonesian or English welcome message in a new chat. See the [Application Configuration Specification](platform/APPLICATION_CONFIGURATION_SPECIFICATION.md), [Flutter Client Guide](med_chat/README.md), and [Django Chat Backend Guide](backends/django_chat/README.md). The complete platform configuration lifecycle remains future work.
 
-## Next planned phase: Conversation Context Manager
+## Current context-manager implementation (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The first backend context-manager slice is implemented and manually verified for doctor availability, pharmacy opening hours, follow-up date changes, and switching between the two task families. Focused developer-reported tests: 9 context-switching tests and 2 pharmacy-service tests passed. Broader task coverage and context lifecycle work remain in progress; see [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).

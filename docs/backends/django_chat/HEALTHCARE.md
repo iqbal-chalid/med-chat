@@ -1,7 +1,7 @@
 # Healthcare Domain — Django Implementation
 
 **Status:** Implemented domain foundation and doctor-availability query; booking API is incomplete.  
-**Last updated:** 3 December 2026
+**Last updated:** 16 December 2026
 
 ## 1. Scope
 
@@ -136,6 +136,21 @@ The separate `apps/chat/tests/test_ai_responses.py` evaluation runner exercises 
 - [Development Roadmap](../../DEVELOPMENT_ROADMAP.md)
 - [Conversation Coordination and NLU](CONVERSATION_COORDINATION.md)
 
-## Next planned phase: Conversation Context Manager
+## Conversation context manager status (16 December 2026)
 
-The next planned phase is to add a reusable backend context manager for task continuation, entity updates, topic switching, explicit reset, and context expiration. This is planned work, not implemented functionality. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+
+
+## 8. Pharmacy opening-hours MVP
+
+Pharmacy opening hours are currently a lightweight configuration-backed feature coordinated by the chat backend; they are not yet part of the normalized `apps.healthcare` model set. The directory is stored in `AppSetting` under the key `pharmacy_directory`, allowing multiple pharmacies to have different weekly hours without a schema migration.
+
+Seed fictional development records from `backends/django_chat/`:
+
+```bash
+python manage.py seed_pharmacies
+```
+
+The seed command creates three fictional demo pharmacies. Re-running it resets the setting to the bundled demo fixture. Replace the names, addresses, phone numbers, and hours with verified records before production use. The coordinator can list the configured pharmacies for a requested weekday and preserve pharmacy context for follow-up questions such as `Kalau hari Minggu?`. A new doctor-availability request switches the active task back to doctors.
+
+Current limitations: no pharmacy-specific entity selection, normalized pharmacy model, real-time open-now guarantee, public-holiday overrides, or overnight intervals crossing midnight. If the directory configuration is absent or inactive, the assistant reports that the data is unavailable rather than fabricating hours. See [Pharmacy Data Setup](PHARMACY_DATA_SETUP.md) and [Conversation Coordination](CONVERSATION_COORDINATION.md).
