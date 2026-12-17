@@ -251,3 +251,6 @@ LOGGING = {
 # --------------------------------------------------
 
 TEST_RUNNER = "apps.chat.test_runner.AIResponseTestRunner"
+
+# Appointment duration used when expanding doctor sessions into bookable slots.
+HEALTHCARE_APPOINTMENT_DURATION_MINUTES = int(os.getenv("HEALTHCARE_APPOINTMENT_DURATION_MINUTES", "30"))

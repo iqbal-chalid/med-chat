@@ -1,0 +1,353 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+
+import '../../../../core/genui/actions/genui_action_handler.dart';
+import '../../../../core/genui/processor/genui_processor.dart';
+import '../../../../core/genui/renderer/genui_renderer.dart';
+import '../../../../core/utils/uuid.dart';
+import '../../data/appointment_repository.dart';
+
+class AppointmentBookingPage extends StatefulWidget {
+  const AppointmentBookingPage({
+    required this.repository,
+    required this.userId,
+    super.key,
+  });
+
+  final AppointmentRepository repository;
+  final String userId;
+
+  @override
+  State<AppointmentBookingPage> createState() => _AppointmentBookingPageState();
+}
+
+class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
+  late final GenUiActionHandler _actionHandler;
+  final _reasonController = TextEditingController();
+
+  List<Map<String, dynamic>> _specialties = [];
+  final Map<String, Map<String, dynamic>> _uiComponents = {};
+  List<Map<String, dynamic>> _doctors = [];
+  List<Map<String, dynamic>> _slots = [];
+  int? _specialtyId;
+  int? _assignmentId;
+  Map<String, dynamic>? _selectedDoctor;
+  String? _selectedTime;
+  DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
+  bool _loading = true;
+  bool _loadingDoctors = false;
+  bool _loadingSlots = false;
+  bool _booking = false;
+  String? _bookingKey;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _actionHandler = GenUiActionHandler(_onGenUiAction);
+    _loadSpecialties();
+  }
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSpecialties() async {
+    try {
+      final uiDefinition = await widget.repository.getBookingUiDefinition();
+      final result = await widget.repository.getSpecialties();
+      final definitions = GenUiProcessor().process(uiDefinition);
+      if (!mounted) return;
+      setState(() {
+        _specialties = result;
+        _uiComponents
+          ..clear()
+          ..addAll(definitions);
+        _loading = false;
+        _error = result.isEmpty ? 'No medical specialties are currently available.' : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  Future<void> _loadDoctors() async {
+    final specialtyId = _specialtyId;
+    if (specialtyId == null) return;
+    setState(() {
+      _loadingDoctors = true;
+      _doctors = [];
+      _slots = [];
+      _assignmentId = null;
+      _selectedDoctor = null;
+      _selectedTime = null;
+      _error = null;
+    });
+    try {
+      final result = await widget.repository.getDoctors(
+        specialtyId: specialtyId,
+        date: _selectedDate,
+      );
+      if (!mounted) return;
+      setState(() {
+        _doctors = result;
+        _loadingDoctors = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingDoctors = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  Future<void> _loadSlots() async {
+    final assignmentId = _assignmentId;
+    if (assignmentId == null) return;
+    setState(() {
+      _loadingSlots = true;
+      _slots = [];
+      _selectedTime = null;
+      _error = null;
+    });
+    try {
+      final result = await widget.repository.getAvailability(
+        assignmentId: assignmentId,
+        date: _selectedDate,
+      );
+      if (!mounted) return;
+      setState(() {
+        _slots = (result['slots'] as List? ?? const [])
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList();
+        _loadingSlots = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingSlots = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  void _onGenUiAction(String action, Object? value) {
+    switch (action) {
+      case 'select_specialty':
+        setState(() {
+          _specialtyId = value as int?;
+          _bookingKey = null;
+        });
+        _loadDoctors();
+        break;
+      case 'select_doctor':
+        setState(() {
+          _assignmentId = value as int?;
+          _bookingKey = null;
+          _selectedDoctor = _doctors.firstWhere(
+            (doctor) => doctor['id'] == value,
+          );
+        });
+        _loadSlots();
+        break;
+      case 'select_date':
+        setState(() {
+          _selectedDate = value as DateTime;
+          _bookingKey = null;
+          _selectedDoctor = null;
+          _assignmentId = null;
+          _selectedTime = null;
+          _slots = [];
+        });
+        if (_specialtyId != null) _loadDoctors();
+        break;
+      case 'select_time_slot':
+        setState(() {
+          _selectedTime = value as String?;
+          _bookingKey = null;
+        });
+        break;
+      case 'confirm_booking':
+        _confirmBooking();
+        break;
+    }
+  }
+
+  Future<void> _confirmBooking() async {
+    final doctor = _selectedDoctor;
+    final assignmentId = _assignmentId;
+    final time = _selectedTime;
+    if (doctor == null || assignmentId == null || time == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm appointment'),
+        content: Text(
+          'Book ${doctor['doctor_name']} at ${doctor['facility_name']} on '
+          '${_selectedDate.toLocal().toString().split(' ').first} at $time?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Review'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final bookingKey = _bookingKey ??= generateUuidV4();
+    setState(() {
+      _booking = true;
+      _error = null;
+    });
+    try {
+      final appointment = await widget.repository.book(
+        userId: widget.userId,
+        assignmentId: assignmentId,
+        date: _selectedDate,
+        startTime: time,
+        clientBookingKey: bookingKey,
+        reason: _reasonController.text.trim(),
+      );
+      _bookingKey = null;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Appointment confirmed and saved on this device.')),
+      );
+      Navigator.of(context).pop(appointment);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _booking = false;
+        _error = _errorMessage(error);
+      });
+    }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['detail'] != null) return data['detail'].toString();
+      if (data is Map) return data.values.expand((value) => value is List ? value : [value]).join('\n');
+      return error.message ?? 'Unable to connect to the booking service.';
+    }
+    return error.toString().replaceFirst('Exception: ', '');
+  }
+
+  Widget _component(
+    String id,
+    String fallbackType,
+    Map<String, dynamic> props,
+  ) {
+    final definition = _uiComponents[id];
+    final declaredProps = Map<String, dynamic>.from(
+      definition?['props'] as Map? ?? const {},
+    );
+    return GenUiRenderer(
+      type: definition?['type'] as String? ?? fallbackType,
+      props: {...declaredProps, ...props},
+      onAction: _actionHandler.dispatch,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedSpecialty = _specialties.where((item) => item['id'] == _specialtyId);
+    final selectedSpecialtyName = selectedSpecialty.isEmpty ? '' : selectedSpecialty.first['name'].toString();
+    final doctor = _selectedDoctor;
+    final selectedSlot = _slots.where((slot) => slot['start_time'] == _selectedTime);
+    final selectedEnd = selectedSlot.isEmpty ? '' : selectedSlot.first['end_time'].toString();
+
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Book an appointment')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('Find a doctor', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text('Choose a specialty, date, doctor and available time.'),
+            const SizedBox(height: 20),
+            _component('specialty', 'specialty_picker', {
+              'items': _specialties,
+              'selected_id': _specialtyId,
+            }),
+            const SizedBox(height: 8),
+            _component('date', 'appointment_date_picker', {'date': _selectedDate}),
+            if (_loadingDoctors || _loadingSlots)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_specialtyId != null && !_loadingDoctors) ...[
+              const SizedBox(height: 12),
+              Text('Available doctors', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              _component('doctor', 'doctor_picker', {
+                'items': _doctors,
+                'selected_id': _assignmentId,
+              }),
+            ],
+            if (doctor != null && !_loadingSlots) ...[
+              const SizedBox(height: 16),
+              Text('Available time slots', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              _component('time', 'time_slot_picker', {
+                'items': _slots,
+                'selected': _selectedTime,
+              }),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _reasonController,
+                decoration: const InputDecoration(
+                  labelText: 'Reason for visit (optional)',
+                  border: OutlineInputBorder(),
+                ),
+                maxLength: 255,
+              ),
+            ],
+            if (doctor != null && _selectedTime != null) ...[
+              const SizedBox(height: 8),
+              _component('summary', 'booking_summary', {
+                  'rows': {
+                    'Specialty': selectedSpecialtyName,
+                    'Doctor': doctor['doctor_name'],
+                    'Facility': doctor['facility_name'],
+                    'Date': _selectedDate.toLocal().toString().split(' ').first,
+                    'Time': '$_selectedTime – $selectedEnd',
+                    'Fee': 'Rp ${doctor['consultation_fee'] ?? '0'}',
+                  },
+                }),
+              const SizedBox(height: 12),
+              if (_booking)
+                const Center(child: CircularProgressIndicator())
+              else
+                _component('confirm', 'confirm_booking_button', {'enabled': true}),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

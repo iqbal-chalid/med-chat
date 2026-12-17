@@ -27,7 +27,7 @@ A workflow is not required to be a linear wizard. Depending on its rules, the us
 
 ## Cross-session continuity
 
-A user can resume an active workflow from another chat session. Chat history explains what happened; a Workflow Status / My Activities view aggregates where active and historical workflows stand. Starting a workflow automatically makes it discoverable in that status view. In the current Flutter navigation, **Ongoing** is the user-facing label reserved for this future activity-center responsibility; its Active and History tabs are currently placeholders without workflow data integration.
+A user can resume an active workflow from another chat session. Chat history explains what happened; a Workflow Status / My Activities view aggregates where active and historical workflows stand. Starting a workflow automatically makes it discoverable in that status view. In the current Flutter navigation, **Ongoing** is the user-facing activity center. Its first data integration is the local appointment feed; general workflow-instance aggregation remains future work.
 
 ## Presentation and events
 
@@ -43,3 +43,7 @@ See also: [Flutter Client Guide](../med_chat/README.md), [Workflow Engine Specif
 ## Current implementation boundary (17 December 2026)
 
 A backend `ConversationContextManager` now supports limited doctor-availability and pharmacy-hours follow-up context, entity updates, task switching, reset detection, and expiration. Doctor availability also supports calendar-week and calendar-month searches. This implementation does not constitute the general Action/Workflow engine specified by this document. Facility discovery remains a separate planned capability. See [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md) for implemented behavior and gaps.
+
+## Appointment booking implementation update
+
+The first GENUI-backed workflow is doctor appointment booking. A confirmed appointment is persisted on the server and cached locally in Drift. Ongoing now aggregates locally cached appointments: confirmed appointments remain Active until their scheduled end time, while completed, cancelled, no-show, and time-expired appointments appear in History. Expiry is a client-side presentation state and does not silently mutate the authoritative Django appointment status. The reusable Workflow Instance and Activity models remain future work; this initial implementation uses the appointment record as the activity source.

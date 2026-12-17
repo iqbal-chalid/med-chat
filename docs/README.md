@@ -21,7 +21,7 @@ This is the documentation index for the MedChat repository. The repository-level
 - [Backend Services Overview](backends/README.md) — service responsibilities and current/future capabilities.
 - [Backend Repository Architecture](backends/ARCHITECTURE.md) — repository organization, modular-monolith approach, identity, and API boundaries.
 - [Django Chat Backend Guide](backends/django_chat/README.md) — setup, authentication, chat APIs, AI integration, application configuration, and verification.
-- [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) — implemented healthcare models, specialty normalization, schedules, availability service, pharmacy-hours MVP, seed data, and booking limitations.
+- [Healthcare Domain Guide](backends/django_chat/HEALTHCARE.md) — healthcare models, schedules, availability, appointment APIs, conversational booking/cancellation integration, pharmacy-hours MVP, seed data, and remaining hardening.
 - [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md) — pharmacy directory configuration, demo seeding, weekly-hours format, limitations, and focused tests.
 - [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md) — the current deterministic NLU-first routing, entity extraction, AI fallback, known coverage gaps, and benchmark source indicators.
 - [Chat Message Idempotency](CHAT_MESSAGE_IDEMPOTENCY.md) — the client-generated UUID contract, Django duplicate handling, retry lifecycle, SQLite limitation, and PostgreSQL follow-up.

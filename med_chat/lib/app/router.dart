@@ -1,9 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/storage/preferences_service.dart';
 
 import '../features/actions/presentation/pages/actions_page.dart';
+import '../features/appointments/data/appointment_repository.dart';
+import '../features/appointments/presentation/pages/appointment_booking_page.dart';
 import '../features/auth/presentation/cubit/auth_cubit.dart';
 import '../features/auth/presentation/cubit/auth_state.dart';
 import '../features/auth/presentation/pages/login_page.dart';
@@ -79,6 +82,23 @@ GoRouter createAppRouter({required PreferencesService preferencesService}) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/appointments/book',
+        name: 'appointment-booking',
+        builder: (context, state) {
+          final authState = context.read<AuthCubit>().state;
+          final user = authState.user;
+          if (user == null) {
+            return const Scaffold(
+              body: Center(child: Text('Please sign in to book an appointment.')),
+            );
+          }
+          return AppointmentBookingPage(
+            repository: context.read<AppointmentRepository>(),
+            userId: user.id,
+          );
+        },
       ),
       GoRoute(
         path: '/playground',

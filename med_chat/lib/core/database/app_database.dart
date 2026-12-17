@@ -22,10 +22,17 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _createAppointmentsTable();
+      await customStatement(
+        "ALTER TABLE appointments ADD COLUMN scheduled_end_at TEXT NOT NULL DEFAULT ''",
+      );
+    },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.addColumn(conversations, conversations.userId);
@@ -127,9 +134,92 @@ class AppDatabase extends _$AppDatabase {
         // Existing messages remain valid with a null reply_to.
         await m.addColumn(messages, messages.replyTo);
       }
+
+      if (from < 8) {
+        await _createAppointmentsTable();
+      }
+
+      if (from < 9) {
+        await customStatement(
+          "ALTER TABLE appointments ADD COLUMN scheduled_end_at TEXT NOT NULL DEFAULT ''",
+        );
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  Future<void> _createAppointmentsTable() async {
+    await customStatement("""
+      CREATE TABLE IF NOT EXISTS appointments (
+        local_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        remote_id TEXT NOT NULL UNIQUE,
+        booking_key TEXT NOT NULL UNIQUE,
+        user_id TEXT NOT NULL,
+        assignment_id INTEGER NOT NULL,
+        doctor_name TEXT NOT NULL,
+        facility_name TEXT NOT NULL,
+        facility_address TEXT NOT NULL DEFAULT '',
+        specialty_name TEXT NOT NULL DEFAULT '',
+        appointment_date TEXT NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        consultation_fee TEXT NOT NULL DEFAULT '0',
+        status TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'synced',
+        reason TEXT NOT NULL DEFAULT '',
+        patient_notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    """);
+    await customStatement("""
+      CREATE INDEX IF NOT EXISTS idx_appointments_user_date
+      ON appointments(user_id, appointment_date, start_time)
+    """);
+  }
+
+  Future<List<QueryRow>> getAppointments(String userId) {
+    return customSelect(
+      "SELECT * FROM appointments WHERE user_id = ? ORDER BY appointment_date ASC, start_time ASC",
+      variables: [Variable.withString(userId)],
+    ).get();
+  }
+
+  Future<void> upsertAppointment(Map<String, Object?> values) async {
+    await customStatement(
+      """
+      INSERT INTO appointments (
+        remote_id, booking_key, user_id, assignment_id, doctor_name,
+        facility_name, facility_address, specialty_name, appointment_date,
+        scheduled_end_at, start_time, end_time, consultation_fee, status, sync_status,
+        reason, patient_notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?)
+      ON CONFLICT(remote_id) DO UPDATE SET
+        doctor_name=excluded.doctor_name,
+        facility_name=excluded.facility_name,
+        facility_address=excluded.facility_address,
+        specialty_name=excluded.specialty_name,
+        appointment_date=excluded.appointment_date,
+        scheduled_end_at=excluded.scheduled_end_at,
+        start_time=excluded.start_time,
+        end_time=excluded.end_time,
+        consultation_fee=excluded.consultation_fee,
+        status=excluded.status,
+        reason=excluded.reason,
+        patient_notes=excluded.patient_notes,
+        updated_at=excluded.updated_at
+      """,
+      [
+        values['remote_id'], values['booking_key'], values['user_id'],
+        values['assignment_id'], values['doctor_name'], values['facility_name'],
+        values['facility_address'] ?? '', values['specialty_name'] ?? '',
+        values['appointment_date'], values['scheduled_end_at'] ?? '',
+        values['start_time'], values['end_time'], values['consultation_fee'] ?? '0',
+        values['status'], values['reason'] ?? '', values['patient_notes'] ?? '',
+        values['created_at'], values['updated_at'],
+      ],
+    );
+  }
 }

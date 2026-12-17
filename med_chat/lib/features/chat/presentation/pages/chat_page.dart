@@ -4,12 +4,14 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/preferences_service.dart';
 import '../../../../core/state/chat_history_refresh_controller.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../appointments/data/appointment_repository.dart';
 
 import '../../data/datasources/remote_chat_data_source.dart';
 import '../../data/repositories/chat_coordinator.dart';
@@ -40,6 +42,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
 
   ChatCubit? _chatCubit;
+  DriftChatRepository? _localChatRepository;
   ConnectivitySyncMonitor? _connectivitySyncMonitor;
   ChatHistoryRefreshController? _historyRefreshController;
 
@@ -65,6 +68,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
     final database = context.read<AppDatabase>();
     final localRepository = DriftChatRepository(database);
+    _localChatRepository = localRepository;
 
     final apiClient = context.read<ApiClient>();
     final remoteDataSource = RemoteChatDataSource(apiClient.dio);
@@ -204,6 +208,71 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _openAppointmentBooking() async {
+    if (!mounted) return;
+    final appointment = await context.push<Map<String, dynamic>>('/appointments/book');
+    if (!mounted || appointment == null) return;
+    await _recordAppointmentEvent(appointment, 'BOOKED');
+  }
+
+  Future<void> _recordAppointmentEvent(
+    Map<String, dynamic> appointment,
+    String eventType,
+  ) async {
+    final chatCubit = _chatCubit;
+    final localRepository = _localChatRepository;
+    final localConversationId = chatCubit?.state.activeConversationId;
+    if (chatCubit == null || localRepository == null || localConversationId == null) return;
+
+    try {
+      final remoteConversationId = await localRepository.getRemoteConversationId(localConversationId);
+      if (!mounted || remoteConversationId == null) return;
+      await context.read<AppointmentRepository>().recordConversationEvent(
+        conversationId: remoteConversationId,
+        eventType: eventType,
+        appointmentId: appointment['id'].toString(),
+      );
+      await chatCubit.refreshActiveConversation();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Appointment saved, but its chat card could not be added: $error')),
+      );
+    }
+  }
+
+  Future<void> _cancelAppointmentFromChat(Map<String, dynamic> appointment) async {
+    final appointmentRepository = context.read<AppointmentRepository>();
+    final userId = context.read<AuthCubit>().state.user!.id;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel appointment?'),
+        content: Text('Cancel the appointment with ${appointment['doctor_name']}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Keep appointment')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirm cancellation')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final appointmentId = appointment['id'].toString();
+      await appointmentRepository.cancel(userId, appointmentId);
+      await appointmentRepository.refresh(userId);
+      await _recordAppointmentEvent(
+        {...appointment, 'id': appointmentId},
+        'CANCELLED',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to cancel appointment: $error')),
+      );
+    }
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
@@ -265,6 +334,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                 IconButton(
                   onPressed: state.isLoading
                       ? null
+                      : _openAppointmentBooking,
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  tooltip: 'Book appointment',
+                ),
+                IconButton(
+                  onPressed: state.isLoading
+                      ? null
                       : () => _copyConversation(state.messages),
                   icon: const Icon(Icons.copy_outlined),
                   tooltip: 'Copy conversation',
@@ -309,6 +385,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     isSending: state.isSending,
                     messageError: state.activeMessageError,
                     onRetry: chatCubit.retryMessage,
+                    onBookingTap: _openAppointmentBooking,
+                    onCancelAppointment: _cancelAppointmentFromChat,
                   ),
                 ),
 

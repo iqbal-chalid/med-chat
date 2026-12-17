@@ -5,6 +5,7 @@ from .views import (
     ConversationDetailView,
     MessageListCreateView,
     MessageDetailView,
+    ConversationAppointmentEventView,
 )
 
 urlpatterns = [
@@ -22,6 +23,11 @@ urlpatterns = [
         "conversations/<uuid:conversation_id>/messages/",
         MessageListCreateView.as_view(),
         name="message-list-create",
+    ),
+    path(
+        "conversations/<uuid:conversation_id>/appointment-events/",
+        ConversationAppointmentEventView.as_view(),
+        name="conversation-appointment-event",
     ),
     path(
         "messages/<uuid:pk>/",

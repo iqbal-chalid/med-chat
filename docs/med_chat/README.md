@@ -65,13 +65,13 @@ The authenticated application uses a persistent Material 3 bottom navigation bar
 | Destination | Route      | Responsibility                                                                                                                      | Current status                                                                                     |
 | ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Chat**    | `/chat`    | Conversational interface and access to conversation history. History is part of Chat, not a separate bottom-navigation destination. | Existing chat functionality is retained. The Chat toolbar does not provide logout.                 |
-| **Ongoing** | `/ongoing` | View active work and previously completed workflow activity.                                                                        | UI placeholder with **Active** and **History** tabs; workflow data integration is not implemented. |
+| **Ongoing** | `/ongoing` | View active work and previously completed workflow activity.                                                                        | Appointment records are read from local Drift storage, refreshed from Django, and separated into **Active** and **History**. |
 | **Actions** | `/actions` | Discover capabilities that users can initiate directly.                                                                             | UI placeholder; the Action Registry and action execution are not implemented.                      |
 | **Profile** | `/profile` | View account information and access logout.                                                                                         | Displays the current account information and provides logout. Settings are not implemented.        |
 
 The navigation is implemented by `app/router.dart` and `app/navigation/main_shell.dart`. GoRouter's `StatefulShellRoute.indexedStack` keeps each destination in its own navigation branch and preserves branch state while users switch destinations. Selecting the already-active destination returns that branch to its initial route.
 
-The **Ongoing** label is user-facing terminology. The underlying domain concept remains the workflow instance described in `docs/platform/APPLICATION_WORKFLOW_MODEL.md`; it is not a system-health or service-monitoring page.
+The **Ongoing** label is user-facing terminology. The first integrated activity type is a doctor appointment; general workflow-instance aggregation remains future work. It is not a system-health or service-monitoring page.
 
 The Chat page remains the primary conversational experience. This navigation change does not replace or redesign its message list, message input, conversation handling, or AI response flow. Logout is accessed from Profile rather than the Chat toolbar.
 
@@ -124,7 +124,7 @@ If AI generation fails after the backend has saved the USER message, that user m
 
 Sending state and message errors are associated with conversation IDs. Switching to another session therefore does not move an error to the wrong conversation, and a request completing in the background must not overwrite the currently selected session's message list.
 
-This is still a basic text response exchange. The backend now has an NLU-first coordinator with AI fallback, but the canonical AI Response Contract, general action/workflow orchestration, and live server-driven GENUI rendering are not yet implemented.
+The chat supports the basic text exchange plus a feature-scoped appointment GENUI integration. Booking intent can render one compact Booking action that opens the existing booking dialog; cancellation intent can render active appointment choices; and booking/cancellation outcomes appear as append-only appointment event cards. This does not constitute general live server-driven GENUI rendering, a canonical AI Response Contract, or general action/workflow orchestration.
 
 ## Long-term client responsibilities
 
@@ -138,13 +138,13 @@ This is still a basic text response exchange. The backend now has an NLU-first c
 ## Current limitations and follow-ups
 
 - A limited application-configuration API is implemented for global settings and localized content. Server-driven theme/branding, versioning, caching, and administration are not yet implemented.
-- No complete dynamic server-driven GENUI workflow rendering in live chat.
+- No general dynamic server-driven GENUI workflow rendering beyond the feature-scoped appointment interactions.
 - No workflow/action protocol implementation yet.
 - Token refresh and expired-session recovery require further work.
 - Per-message idempotency, persistent reply association, and durable local pending-work synchronization are implemented. `ChatSyncService` processes pending messages and deletion tombstones sequentially; it is triggered during chat initialization, connectivity restoration, app resume, and relevant chat operations. Drift schema v7 adds nullable `replyTo` persistence; the message list uses this relationship for response pairing and retains a compatibility fallback for legacy unlinked messages. A continuously running background worker, scheduled retries while the app is terminated, a general-purpose operation queue, and complete incremental history reconciliation remain incomplete.
 - Simultaneous first-time message creation with the same idempotency key currently encounters `database table is locked` in the SQLite test environment. This concurrency scenario is deferred until PostgreSQL migration and validation; see [Chat Message Idempotency](../CHAT_MESSAGE_IDEMPOTENCY.md).
 - Android device/emulator verification should complement Chrome testing.
-- Registration/password reset and complete healthcare booking workflows are not complete. The backend now contains a healthcare domain and doctor-availability foundation; see the [Healthcare Domain Guide](../backends/django_chat/HEALTHCARE.md).
+- Registration/password reset and production-complete healthcare workflows remain incomplete. The first appointment booking/cancellation workflow is implemented, with production scheduling and concurrency hardening still required; see the [Healthcare Domain Guide](../backends/django_chat/HEALTHCARE.md).
 
 ## Related documentation
 
@@ -182,3 +182,7 @@ Doctor/pharmacy follow-up context and calendar-week/month interpretation are res
 ## Backend conversation behavior boundary (17 December 2026)
 
 Doctor/pharmacy follow-up context and calendar-week/month interpretation are resolved by Django. The Flutter client persists and renders the resulting messages; it does not own healthcare intent resolution or schedule lookup.
+
+## Known Flutter Web rendering issue — 17 December 2026
+
+Chrome previously rendered the app successfully, then showed a blank screen during a later development run. The latest local test again displays the conversation, but some characters in schedule/appointment text appear as empty square glyphs and digits have unusual spacing. The raw Markdown retrieved from Django contains the expected date, time, and punctuation characters. The defect is currently under investigation in the Flutter rendering path; inspect Markdown text styles, font fallback, letter spacing, Unicode dash/list handling, and appointment-card/timestamp styles. The exact cause is not confirmed. Do not change correct backend Markdown solely to mask a client rendering defect. Verify both Chrome and Android after any fix.

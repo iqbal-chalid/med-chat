@@ -90,8 +90,6 @@ Recorded results from the current development work (dates are shown per check; t
 | `python manage.py check` (3 Dec 2026) | No issues reported |
 | `python manage.py test apps.chat` (3 Dec 2026) | 26 tests passed |
 | Focused doctor schedule/NLU regression suite (17 Dec 2026) | 46 tests passed across four named test modules |
-| Focused doctor schedule/NLU regression suite (17 Dec 2026) | 46 tests passed across four named test modules |
-| Focused doctor schedule/NLU regression suite (17 Dec 2026) | 46 tests passed across four named test modules |
 | `test_ai_responses.py` coordinator evaluation (3 Dec 2026) | 11/11 cases successful; 5 NLU, 6 AI; 345.94 seconds aggregate AI inference |
 | Earlier AI evaluation baseline | 9 AI-invoked cases; 608.25 seconds aggregate inference |
 | Observed inference reduction | 262.31 seconds (approximately 43.1%) in the latest evaluation comparison |
@@ -132,13 +130,22 @@ The backend `ConversationContextManager` now resolves supported task continuatio
 - Add coverage for ambiguous/missing specialty/date and unsupported specialties.
 - Confirm model output never adds doctors or times absent from service data.
 
-### 4. Complete appointment booking
+### 4. First appointment-booking workflow — implemented in the current development slice
 
-- Decide appointment duration/slot policy.
-- Implement availability validation and booking APIs.
-- Prevent overlapping confirmed appointments under concurrent requests.
-- Add cancellation and appointment history behavior.
-- Define idempotency and transaction/concurrency guarantees.
+- Configurable 30-minute appointment slots.
+- Authenticated specialty, doctor, availability, appointment create/list, and cancellation APIs.
+- Doctor-level locking, cross-assignment overlap checks, and account-scoped idempotency keys.
+- Flutter booking UI using a server-supplied, versioned component description and an allowlisted GENUI renderer.
+- Local Drift appointment persistence and Ongoing Active/History integration, including derived expiry.
+- Conversational booking initiation: a recognized booking request produces a single compact Booking action that opens the existing booking dialog; it does not add a separate Status action or embed a full calendar in the chat bubble.
+- Booking and cancellation event cards are appended to chat history; earlier event cards remain unchanged. Cancellation intent can return active appointment choices with per-appointment cancellation actions.
+- The standalone calendar/toolbar booking entry point remains supported.
+
+Remaining booking work:
+- Verify booking concurrency on PostgreSQL; SQLite does not provide equivalent row-lock semantics.
+- Add appointment detail/reschedule flows and production scheduling policies.
+- Expand conversational appointment intent coverage and add resumable cross-session workflow state.
+- Add payment and notification integrations only when their requirements are defined.
 
 ### 5. Stabilize chat request lifecycle
 
@@ -152,7 +159,8 @@ The backend `ConversationContextManager` now resolves supported task continuatio
 - Finalize provider-neutral AI response contract.
 - Introduce action registry/executor with backend authorization and validation.
 - Implement workflow definitions and instances.
-- Implement versioned GENUI protocol and Flutter renderer for a limited component catalog.
+- Extend the feature-scoped GENUI processor/catalog into a reusable protocol and component system.
+- Integrate the general A2UI message processor if the chosen package contract remains suitable.
 - Add server-driven branding/theme configuration when needed.
 
 ## Deferred topics
@@ -295,3 +303,20 @@ The next facility-listing behavior is deliberately distinct from doctor availabi
 - `klinik untuk jantung di mana saja?` should list all facilities that support cardiology, without doctor names, schedules, or appointment dates.
 
 These are expected behaviors, not implemented intents. Add separate facility-discovery intent(s) and a facility/service query rather than reusing the doctor schedule formatter.
+
+### 7. Conversational GENUI and current regressions — 17 December 2026
+
+Implemented in the current development slice:
+
+- Booking intent displays a short conversational instruction and exactly one compact Booking button. Tapping it opens the same appointment dialog used by the toolbar calendar action.
+- Booking completion is represented by a new appointment event card in the conversation. Chat history is append-only; a later cancellation event does not rewrite the original booking card.
+- Cancellation intent can present active appointments as selectable cancellation options. The user can choose an appointment and proceed through the cancellation confirmation flow; a successful cancellation is represented by a separate event card.
+- Status remains available through the Ongoing destination or a separate status request, rather than being shown as a second button beside the booking action.
+- The standalone booking UI remains available.
+
+Outstanding regressions:
+
+1. **Chrome text rendering:** the app is visible again in Chrome, but some glyphs appear as empty squares and schedule digits/spacing look abnormal. Raw Django Markdown inspected during testing contains the correct characters. Investigate Flutter Markdown/text styles, font fallback, letter spacing, Unicode punctuation/list markers, and custom appointment card/timestamp rendering. Root cause is not confirmed.
+2. **Informal Indonesian cancellation phrasing:** `saya mau batalkan` works, while `saya mau batalin booking` falls through to an unrelated doctor-selection response. Add informal Indonesian and mixed-language phrases and regression tests; cancellation must win over doctor-selection routing.
+
+Preserve Chrome startup and the previously working Android booking flow while fixing both issues. These issues are not yet resolved and must not be reported as passing.

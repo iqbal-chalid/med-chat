@@ -19,6 +19,11 @@ from .models import Conversation, ConversationSequence, Message
 from .serializers import ConversationSerializer, MessageSerializer
 from .responders import AIProviderError, get_responder
 from .coordination.coordinator import ConversationCoordinator
+from apps.healthcare.booking_serializers import AppointmentSerializer
+from apps.healthcare.models import Appointment
+from rest_framework.views import APIView
+from rest_framework import status
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -269,6 +274,31 @@ class MessageListCreateView(ListCreateAPIView):
                 pending_action=conversation.pending_action,
             )
 
+            if "[[MEDCHAT_CANCEL_APPOINTMENTS]]" in response_content:
+                response_content = response_content.replace(
+                    "[[MEDCHAT_CANCEL_APPOINTMENTS]]", ""
+                ).strip()
+                appointments = Appointment.objects.filter(
+                    account=request.user,
+                    status=Appointment.Status.CONFIRMED,
+                    appointment_date__gte=timezone.localdate(),
+                ).select_related(
+                    "assignment__doctor",
+                    "assignment__facility",
+                    "assignment__specialty",
+                ).order_by("appointment_date", "start_time")
+                appointment_data = AppointmentSerializer(
+                    appointments, many=True
+                ).data
+                response_content += "\n\n[[MEDCHAT_CANCEL_OPTIONS:" + json.dumps(
+                    list(appointment_data), default=str, separators=(",", ":")
+                ) + "]]"
+                if not appointment_data:
+                    response_content = (
+                        "Anda belum memiliki appointment aktif untuk dibatalkan."
+                        if coordinator._is_indonesian(content)
+                        else "You don't have any active appointments to cancel."
+                    )
             with transaction.atomic():
                 Message.objects.create(
                     conversation=conversation,
@@ -360,3 +390,55 @@ class MessageDetailView(RetrieveUpdateDestroyAPIView):
             )
 
         serializer.save(role=Message.Role.USER)
+
+
+class ConversationAppointmentEventView(APIView):
+    """Persist a booking/cancellation information card in a conversation."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        conversation = get_object_or_404(
+            Conversation, pk=conversation_id, account=request.user
+        )
+        event_type = str(request.data.get("event_type", "")).upper()
+        appointment_id = request.data.get("appointment_id")
+        if event_type not in {"BOOKED", "CANCELLED"} or not appointment_id:
+            raise ValidationError({"detail": "event_type and appointment_id are required."})
+
+        appointment = get_object_or_404(
+            Appointment.objects.select_related(
+                "assignment__doctor", "assignment__facility", "assignment__specialty"
+            ),
+            pk=appointment_id,
+            account=request.user,
+        )
+        if event_type == "BOOKED" and appointment.status != Appointment.Status.CONFIRMED:
+            raise ValidationError({"detail": "Only confirmed appointments can be shown as booked."})
+        if event_type == "CANCELLED" and appointment.status != Appointment.Status.CANCELLED:
+            raise ValidationError({"detail": "The appointment has not been cancelled."})
+
+        data = AppointmentSerializer(appointment).data
+        marker = "[[MEDCHAT_APPOINTMENT_CARD:" + json.dumps(
+            {"event": event_type, "appointment": data},
+            default=str,
+            separators=(",", ":"),
+        ) + "]]"
+        if event_type == "BOOKED":
+            content = "Appointment booked successfully.\n\n" + marker
+        else:
+            content = "Appointment cancellation confirmed.\n\n" + marker
+
+        # Make retries idempotent: the same appointment event must not create
+        # duplicate cards if the client retries after a network timeout.
+        message = conversation.messages.filter(content__contains=marker).first()
+        if message is None:
+            latest_user_message = conversation.messages.filter(
+                role=Message.Role.USER
+            ).order_by("-created_at", "-id").first()
+            message = Message.objects.create(
+                conversation=conversation,
+                role=Message.Role.ASSISTANT,
+                content=content,
+                reply_to=latest_user_message,
+            )
+        return Response(MessageSerializer(message).data, status=status.HTTP_201_CREATED)

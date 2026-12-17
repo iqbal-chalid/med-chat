@@ -64,7 +64,7 @@ For recognized doctor-availability requests, the NLU layer extracts specialty/da
 
 `apps.healthcare` contains HealthcareFacility, Department, Doctor, DoctorAssignment, MedicalSpecialty, DoctorSchedule, and Appointment. Specialty is normalized into a separate model and referenced from DoctorAssignment. A doctor may have different specialties at different assignments. The seed command creates demo data for 1 November through 31 December 2026. Availability queries use the specialty name/code and schedule data, and account for confirmed appointments.
 
-The healthcare model and availability foundation are implemented, but complete booking APIs and concurrency-safe overlap prevention are not yet delivered. See [Healthcare Domain Guide](django_chat/HEALTHCARE.md).
+The first booking API and overlap-validation slice is implemented, including doctor-level transactional locking and local mobile persistence. PostgreSQL concurrency verification and production booking hardening remain outstanding. See [Healthcare Domain Guide](django_chat/HEALTHCARE.md).
 
 ## 4. Modular monolith first
 

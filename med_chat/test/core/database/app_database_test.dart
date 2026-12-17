@@ -141,7 +141,7 @@ void main() {
             .select(upgradedDatabase.messages)
             .getSingle();
 
-        expect(upgradedDatabase.schemaVersion, 7);
+        expect(upgradedDatabase.schemaVersion, 9);
         expect(upgradedMessage.content, 'Pending before upgrade');
         expect(upgradedMessage.syncStatus, 'pending');
         expect(upgradedMessage.processingStatus, 'PROCESSING');
@@ -151,6 +151,43 @@ void main() {
         expect(upgradedMessage.replyTo, isNull);
       } finally {
         await upgradedDatabase.close();
+      }
+    });
+
+
+    test('creates and reads locally persisted appointments', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      try {
+        await database.upsertAppointment({
+        'remote_id': 'appointment-1',
+        'booking_key': 'booking-key-1',
+        'user_id': 'account-1',
+        'assignment_id': 12,
+        'doctor_name': 'Dr. Test',
+        'facility_name': 'Test Clinic',
+        'facility_address': 'Jakarta',
+        'specialty_name': 'General Practice',
+        'appointment_date': '2026-12-22',
+        'scheduled_end_at': '2026-12-22T08:30:00+07:00',
+        'start_time': '08:00',
+        'end_time': '08:30',
+        'consultation_fee': '150000.00',
+        'status': 'CONFIRMED',
+        'reason': 'Checkup',
+        'patient_notes': '',
+        'created_at': '2026-12-17T08:00:00',
+        'updated_at': '2026-12-17T08:00:00',
+        });
+
+        final appointments = await database.getAppointments('account-1');
+        expect(appointments, hasLength(1));
+        expect(appointments.single.read<String>('doctor_name'), 'Dr. Test');
+        expect(appointments.single.read<String>('status'), 'CONFIRMED');
+
+        final otherAccountAppointments = await database.getAppointments('account-2');
+        expect(otherAccountAppointments, isEmpty);
+      } finally {
+        await database.close();
       }
     });
 

@@ -1,13 +1,13 @@
 # Healthcare Domain — Django Implementation
 
-**Status:** Implemented domain foundation and doctor-availability query; booking API is incomplete.  
+**Status:** Healthcare domain, appointment APIs, and the first Flutter booking/cancellation experience are implemented; production hardening remains.  
 **Last updated:** 17 December 2026
 
 ## 1. Scope
 
 The `apps.healthcare` Django app provides a first healthcare domain demonstration. It models healthcare facilities, departments, doctors, facility-specific doctor assignments, standardized medical specialties, recurring schedules, and appointments.
 
-The current implementation supports querying doctors with available schedule intervals for a requested date and specialty, including calendar-week and calendar-month searches orchestrated by the chat coordinator. It does not yet provide a complete patient booking workflow, general facility-list API, or production-ready appointment concurrency guarantees.
+The implementation supports doctor availability queries and an initial appointment lifecycle: authenticated appointment creation/list/cancellation APIs, configurable 30-minute slots, booking validation, account-scoped idempotency, and Flutter booking UI with local Drift persistence and Ongoing Active/History integration. A feature-scoped conversational integration can open the booking dialog, show active appointment cancellation choices, and append booking/cancellation event cards to chat history. It is not a general workflow engine or a production-ready healthcare booking product; PostgreSQL concurrency validation and broader scheduling policies remain outstanding. A general facility-list API is also not implemented.
 
 ## 2. Domain model
 
@@ -97,14 +97,9 @@ Subsequent implementation update: Indonesian doctor-request phrasing now routes 
 
 ## 7. API status
 
-The current backend exposes authentication and chat APIs. The healthcare models, admin, seed command, and availability service exist, but the following public endpoints are not yet documented as implemented:
+At the uploaded 17 December 2026 development baseline, the healthcare models, admin, seed command, and availability service existed, but public booking endpoints were not implemented. The first GENUI booking implementation described in section 11 now adds authenticated specialty listing, date-based doctor listing, date-based availability, appointment create/list, and appointment cancellation endpoints.
 
-- Facility listing/detail (including the conversational facility-discovery behavior described below).
-- Doctor/specialty listing/detail.
-- Date-based availability REST endpoint.
-- Appointment create/list/detail/cancel endpoints.
-
-These are candidate next steps, not claims about the current API surface.
+Facility listing/detail and the separate facility-discovery behaviors described below remain future work. An appointment detail endpoint is also not part of this first booking slice.
 
 ## 8. Verification records
 
@@ -147,3 +142,54 @@ The existing clinic-selection prompt is part of doctor-availability lookup; it i
 - A qualified question such as `klinik untuk jantung di mana saja?` should list every facility whose registered services/doctor assignments support cardiology. It should list facility names only, without doctor names, appointment dates, or schedule intervals.
 
 These behaviors need a facility/service query and dedicated NLU routing. They must not be implemented by replaying the last doctor-availability response or by invoking the schedule formatter.
+
+## 11. Appointment booking API — first GENUI workflow
+
+The first booking implementation adds authenticated endpoints under `/api/healthcare/`:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `booking-ui/` | Versioned, allowlisted GENUI component descriptions for the booking interaction |
+| GET | `specialties/` | Active specialties with active doctor assignments |
+| GET | `doctors/?specialty_id=<id>&date=YYYY-MM-DD` | Doctors with at least one bookable slot on the requested date |
+| GET | `availability/?assignment_id=<id>&date=YYYY-MM-DD` | Fixed-duration bookable starts for one doctor assignment |
+| GET | `appointments/` | Appointments owned by the authenticated account |
+| POST | `appointments/` | Create a confirmed appointment |
+| POST | `appointments/<uuid>/cancel/` | Cancel an appointment owned by the authenticated account |
+
+All endpoints use the existing `AccountJWTAuthentication` configuration. The account is taken from the access token; clients cannot select another account in the request body.
+
+### Slot policy
+
+The initial appointment duration is 30 minutes and can be configured with `HEALTHCARE_APPOINTMENT_DURATION_MINUTES`. The service expands each active `DoctorSchedule` into fixed-duration slots. It excludes slots that cross the schedule boundary, overlap a confirmed appointment, or have already passed in the facility's timezone.
+
+### Booking integrity
+
+The create operation locks the doctor record and selected assignment inside a database transaction, then rechecks the requested slot before creating the appointment. Availability checks include confirmed appointments across all assignments for the same doctor, preventing simultaneous bookings at different facilities. The `booking_key` is a client-generated UUID, unique per account, and makes retries idempotent. The appointment end time and fee are determined by Django; the client cannot submit either value.
+
+The doctor row lock serializes competing bookings for the same doctor across assignments on PostgreSQL. The SQLite development/test database does not provide equivalent row-lock concurrency guarantees; concurrency behavior must be verified after moving to PostgreSQL. The existing exact-start uniqueness constraint remains a final database guard, while the service enforces interval overlap.
+
+### Mobile persistence and Ongoing
+
+Flutter stores confirmed server appointments in its local Drift SQLite database. Local records are account-scoped and refreshed from Django when Ongoing is opened or refreshed manually. The booking page requires a successful server response before saving a local confirmed record; an offline attempt is not represented as a confirmed booking.
+
+Ongoing's Active tab includes confirmed appointments until their scheduled end time. Confirmed appointments whose end time has passed move to History as `Expired`; this is a derived display state and does not rewrite the server's `CONFIRMED` status. Explicit `COMPLETED`, `CANCELLED`, and `NO_SHOW` statuses are retained from Django. Records are not deleted when they expire.
+
+### GENUI boundary
+
+Django exposes `GET /api/healthcare/booking-ui/` with a versioned declarative component description. Flutter validates it through `GenUiProcessor` and an allowlisted component catalog for specialty selection, doctor selection, date selection, time-slot selection, booking summary, and confirmation. Component events are routed through a typed action handler; backend data is rendered by registered Flutter widgets only. This is the first domain workflow, not yet the reusable cross-domain Action Registry or Workflow Engine described in the platform specifications. Booking is currently launched from shortcuts in Chat and Ongoing; natural-language chat-to-workflow initiation and general cross-session workflow instances remain future work.
+
+## Conversational appointment interaction — 17 December 2026
+
+The chat coordinator and message API use application-specific markers to connect conversational intent to the appointment UI. The current supported presentation flow is:
+
+- A recognized booking request returns a short instruction plus `[[MEDCHAT_BOOKING_BUTTON]]`. Flutter renders one compact Booking action and opens the same booking dialog as the toolbar calendar icon.
+- A successful booking is represented by an appointment event marker/card containing the appointment details. The card is appended to the conversation; it is not later edited in place.
+- A recognized cancellation request returns `[[MEDCHAT_CANCEL_APPOINTMENTS]]`; the message API resolves active appointments and supplies cancellation choices. The client presents per-appointment actions and confirmation. A successful cancellation creates a separate cancellation event card.
+- Ongoing remains the separate place to review Active and History appointment records. A Status action is not included beside the Booking button.
+
+The implementation is feature-scoped and uses the existing appointment records/API. It should not be described as a general-purpose server-driven workflow engine.
+
+### Known cancellation-intent coverage gap
+
+The phrase `saya mau batalkan` is covered by the current coordinator tests. Manual testing found that `saya mau batalin booking` is not recognized and instead reaches an unrelated doctor-selection response. Add informal Indonesian and mixed-language variants, ensure cancellation routing has priority over doctor-selection intent, and extend `test_coordinator_booking_prompt` coverage.

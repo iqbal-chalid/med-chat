@@ -493,6 +493,9 @@ class Appointment(models.Model):
         editable=False,
     )
 
+    # Stable client-generated key makes booking retries idempotent.
+    booking_key = models.UUIDField(null=True, blank=True, editable=False)
+
     account = models.ForeignKey(
         Account,
         on_delete=models.PROTECT,
@@ -559,6 +562,11 @@ class Appointment(models.Model):
                 ],
                 condition=Q(status="CONFIRMED"),
                 name="uniq_confirmed_appointment_start",
+            ),
+            models.UniqueConstraint(
+                fields=["account", "booking_key"],
+                condition=Q(booking_key__isnull=False),
+                name="uniq_account_appointment_booking_key",
             ),
         ]
 

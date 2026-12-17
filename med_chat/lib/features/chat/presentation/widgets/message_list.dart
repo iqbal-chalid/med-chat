@@ -13,6 +13,8 @@ class MessageList extends StatelessWidget {
     this.isSending = false,
     this.messageError,
     this.onRetry,
+    this.onBookingTap,
+    this.onCancelAppointment,
     super.key,
   });
 
@@ -21,6 +23,8 @@ class MessageList extends StatelessWidget {
   final bool isSending;
   final ChatMessageError? messageError;
   final ValueChanged<String>? onRetry;
+  final VoidCallback? onBookingTap;
+  final ValueChanged<Map<String, dynamic>>? onCancelAppointment;
 
   List<ChatMessage> _messagesInConversationOrder(List<ChatMessage> source) {
     final users = source.where((message) => message.isUser).toList();
@@ -105,7 +109,11 @@ class MessageList extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            MessageBubble(message: message),
+            MessageBubble(
+              message: message,
+              onBookingTap: onBookingTap,
+              onCancelAppointment: onCancelAppointment,
+            ),
             if (messageError != null &&
                 message.id == messageError!.messageId) ...[
               const SizedBox(height: 8),

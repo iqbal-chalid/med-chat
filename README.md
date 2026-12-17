@@ -15,6 +15,7 @@ MedChat is an offline-first Flutter conversational client backed by a Django RES
 - New USER messages carry a client-generated UUID v4 (`client_message_id`) for per-conversation idempotency.
 - Each generated ASSISTANT message stores a nullable `reply_to` foreign key to the USER message it answers. The API exposes this value as a read-only UUID field.
 - The conversation model stores pending-action context for doctor-availability and pharmacy-hours continuation, including task switching, reset detection, timestamps, and expiration.
+- Appointment interactions are integrated into the chat through compact booking/cancellation action markers, booking and cancellation event cards, and the existing appointment GENUI dialog. The standalone calendar/booking entry point and Ongoing appointment views remain available.
 - The Flutter client persists reply associations and uses them to group responses with their originating questions. Legacy messages may have no association and use the compatibility fallback.
 - `ChatSyncService` persists and retries pending messages and deletion tombstones on chat initialization, connectivity restoration, app resume, and relevant operations. A general-purpose operation engine and continuously scheduled worker while the app is terminated are not implemented.
 - Doctor availability supports specific dates, calendar weeks, and calendar months in Indonesian and English. Week/month queries inspect the requested period and show the nearest available day plus other available dates.
@@ -79,3 +80,10 @@ Pharmacy directory data is stored in the existing `AppSetting` JSON configuratio
 ## Facility discovery — planned, not implemented
 
 A general facility question such as `klinik yang tersedia di mana saja?` is expected to list all registered facilities without inheriting the active doctor specialty or date range. A question such as `klinik untuk jantung di mana saja?` is expected to list facilities that support the named specialty, without showing doctor schedules. These are separate facility-discovery behaviors and are not implemented by the current doctor-availability flow yet. They are recorded as a next NLU/domain feature in the [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
+
+## Current issues to carry forward — 17 December 2026
+
+- **Flutter Web text rendering:** Chrome displays the conversation again, but some glyphs appear as empty squares and digits/spacing in schedule text look abnormal. The raw Django Markdown supplied during manual testing contains the expected characters, so investigate Flutter-side Markdown/text styling, font fallback, letter spacing, Unicode dash/list rendering, and custom appointment-card/timestamp text. Root cause is not yet confirmed.
+- **Informal Indonesian cancellation phrasing:** `saya mau batalkan` is recognized and displays active appointment choices, but `saya mau batalin booking` currently falls through to an unrelated doctor-selection response. Extend cancellation recognition for informal Indonesian and mixed-language variants, ensure cancellation routing takes priority, and add regression tests.
+
+These are known follow-up defects, not completed fixes. Preserve the working Android booking flow and Chrome startup/rendering while investigating them.

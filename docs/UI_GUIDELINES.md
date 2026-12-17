@@ -126,9 +126,9 @@ Do not imply that an operation has completed merely because AI proposed it or th
 - Material 3 theme and centralized app colors/theme files.
 - Authenticated app shell with Chat, Ongoing, Actions, and Profile bottom-navigation destinations.
 - Chat page, message bubbles, message list, and message input.
-- Ongoing currently has Active and History placeholder tabs; Actions is a placeholder; Profile shows account information and logout.
+- Ongoing displays locally persisted appointment records in Active and History; Actions remains a placeholder; Profile shows account information and logout.
 - Sending state with typing indicator and disabled input while awaiting response.
-- A2UI processor/catalog exploration and a native DoctorCard component.
+- A2UI package smoke-test coverage and a feature-scoped GENUI catalog/renderer for doctor appointment booking.
 - UI Playground and separate Widgetbook app.
 
 The current live chat does not yet render arbitrary server-provided workflow UI definitions.
@@ -173,3 +173,19 @@ Follow-up interpretation, task switching, date-range resolution, and healthcare 
 ## Backend-owned conversation context (17 December 2026)
 
 Follow-up interpretation, task switching, date-range resolution, and healthcare lookups remain backend responsibilities. Flutter should render the response and supported interaction state; it should not infer or merge doctor specialty/date context locally. Facility-discovery responses are expected to be plain facility lists, not schedule cards, unless a later server-driven UI contract explicitly specifies otherwise.
+
+## Appointment chat interaction — 17 December 2026
+
+The current appointment chat integration uses concise conversational transitions and compact, task-specific controls:
+
+- Booking prompt: show one Booking action that opens the same appointment dialog as the toolbar calendar icon. Do not place a second Status action beside it or embed the full calendar in the chat bubble.
+- Booking result: append an appointment information card to the conversation.
+- Cancellation: show active appointment choices with per-appointment Cancel actions only when cancellation is requested. Confirm before executing cancellation.
+- Cancellation result: append a separate cancellation event card. Preserve the original booking card and the chronological conversation history; do not mutate earlier event cards.
+- Appointment status/history remains available through Ongoing or a separate status request.
+
+These patterns are currently implemented for the appointment feature only; they do not imply a generic workflow renderer.
+
+## Known text-rendering regression — 17 December 2026
+
+Flutter Web/Chrome currently displays the chat but some schedule characters appear as missing-glyph squares and numeric text has unexpected spacing. The raw Django Markdown is correct in the reproduced case. Investigate client typography and Markdown rendering (font fallback, letter spacing, Unicode punctuation, list markers, and custom card/timestamp styles). Do not assume a backend data/Markdown defect without evidence. Confirm the fix on Chrome and Android.

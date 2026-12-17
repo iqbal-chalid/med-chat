@@ -82,7 +82,7 @@ The `apps.healthcare` Django app contains facility, department, doctor, doctor-a
 
 Doctor specialties are normalized into `MedicalSpecialty` records. A `DoctorAssignment` references a specialty, allowing a doctor to have different specialties at different facilities/assignments. A backend availability service queries matching doctors and schedules and accounts for confirmed appointments. The first NLU implementation can recognize a subset of doctor-availability requests, extract specialty/date/facility parameters, and invoke this service directly. Requests that miss the configured rules still use the AI fallback. The service remains the source of truth for availability.
 
-The current work is a healthcare domain and availability foundation, **not a complete appointment-booking product**. Appointment persistence/model/admin support exists, but public booking/list/cancellation API workflows and production booking safeguards are not complete.
+The first appointment-booking slice is implemented: authenticated specialty, doctor, availability, appointment create/list, and cancellation APIs; 30-minute configurable slots; transactional assignment locking and account-scoped idempotency; a Flutter GENUI component catalog; local Drift persistence; and Ongoing Active/History integration. Conversational chat integration is also implemented for the appointment paths currently supported: a booking-intent response displays one compact Booking action that opens the existing booking dialog; successful booking/cancellation operations are appended as appointment event cards; and cancellation intent can request active appointment choices. The standalone toolbar booking entry point remains available. This is still a feature-scoped implementation, not a general workflow engine or arbitrary server-driven GENUI runtime. PostgreSQL concurrency verification, detail/reschedule flows, payments, and broader workflow state remain outstanding.
 
 ### Deterministic calendar and doctor-availability ranges
 
@@ -158,9 +158,8 @@ These are development verification results, not production certification. Rerun 
 - Provider-neutral structured AI response contract.
 - General action registry and secure action executor.
 - General workflow engine and workflow instance persistence.
-- Live server-driven GENUI rendering and structured component events.
-- Complete appointment booking, listing, and cancellation APIs.
-- Booking concurrency/overlap protection and a finalized appointment-slot policy.
+- General-purpose GENUI rendering and structured component events beyond the first appointment-booking workflow.
+- Production appointment hardening, detail/rescheduling, payments, notifications, and PostgreSQL concurrency validation.
 - A continuously scheduled background worker while the app is terminated, a general-purpose operation queue, and complete incremental remote-history reconciliation.
 - PostgreSQL concurrency validation and processing-lease hardening for simultaneous idempotent submissions.
 - Automatic token refresh and expired-session recovery.
@@ -244,3 +243,10 @@ Pharmacy opening hours are currently stored as JSON in `AppSetting` rather than 
 `ConversationContextManager` is now implemented as a domain-light backend component. The current slice supports doctor-availability and pharmacy-hours continuation, partial entity updates, task switching, explicit reset detection, timestamps/expiration, and doctor-entity provenance. It is not a general workflow engine and does not imply that every future task family is supported.
 
 Facility discovery remains a separate planned capability. A general request for available clinics/hospitals should list all registered facilities without inheriting the current specialty/date. A specialty-qualified request should list facilities supporting that specialty, still without doctor names or appointment schedules. Neither behavior should be implemented by replaying the previous doctor-availability response.
+
+## Current regression issues — 17 December 2026
+
+- **Flutter Web/Chrome text rendering:** the app now starts and displays chat in Chrome, but some characters render as empty square glyphs and digits/spacing in schedule text appear abnormal. The raw Django Markdown inspected during manual testing contains the expected characters. The defect is therefore currently localized to the Flutter rendering path as an investigation hypothesis; font fallback, letter spacing, Unicode punctuation, Markdown list rendering, and appointment-card/timestamp styles still need inspection. The exact cause is unconfirmed.
+- **Cancellation NLU coverage:** `saya mau batalkan` is recognized and returns active appointment cancellation choices. The informal phrase `saya mau batalin booking` is not currently recognized and falls through to doctor selection. Add informal Indonesian and mixed-language examples, prioritize cancellation routing over doctor selection, and add coordinator regression tests.
+
+Do not mark either issue resolved until the Chrome rendering and NLU regression tests pass and the flows are manually verified. Android booking behavior must remain intact.

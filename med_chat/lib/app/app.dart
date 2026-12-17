@@ -11,6 +11,7 @@ import '../core/storage/preferences_service.dart';
 import '../core/state/chat_history_refresh_controller.dart';
 import '../core/theme/app_theme.dart';
 
+import '../features/appointments/data/appointment_repository.dart';
 import '../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../features/auth/data/datasources/auth_session_storage.dart';
 import '../features/auth/data/datasources/auth_token_storage.dart';
@@ -114,27 +115,36 @@ class _MedChatAppState extends State<MedChatApp> {
     return RepositoryProvider<AppDatabase>(
       create: (_) => AppDatabase(),
       dispose: (database) => database.close(),
-      child: ChangeNotifierProvider<ChatHistoryRefreshController>.value(
-        value: _chatHistoryRefreshController,
-        child: RepositoryProvider<PreferencesService>.value(
-          value: _preferencesService,
-          child: RepositoryProvider<ApiClient>.value(
-            value: _apiClient,
-            child: BlocProvider<AuthCubit>.value(
-              value: _authCubit,
-              child: BlocListener<AuthCubit, AuthState>(
-                listener: (context, state) {
-                  if (state.status == AuthStatus.authenticated) {
-                    _appRouter.goNamed('chat');
-                  } else if (state.status == AuthStatus.unauthenticated) {
-                    _appRouter.goNamed('login');
-                  }
-                },
-                child: MaterialApp.router(
-                  title: 'MedChat',
-                  debugShowCheckedModeBanner: false,
-                  theme: AppTheme.light,
-                  routerConfig: _appRouter,
+      child: RepositoryProvider<AppointmentRepository>(
+        create: (context) => AppointmentRepository(
+          context.read<AppDatabase>(),
+          _apiClient.dio,
+        ),
+        dispose: (repository) {
+          repository.dispose();
+        },
+        child: ChangeNotifierProvider<ChatHistoryRefreshController>.value(
+          value: _chatHistoryRefreshController,
+          child: RepositoryProvider<PreferencesService>.value(
+            value: _preferencesService,
+            child: RepositoryProvider<ApiClient>.value(
+              value: _apiClient,
+              child: BlocProvider<AuthCubit>.value(
+                value: _authCubit,
+                child: BlocListener<AuthCubit, AuthState>(
+                  listener: (context, state) {
+                    if (state.status == AuthStatus.authenticated) {
+                      _appRouter.goNamed('chat');
+                    } else if (state.status == AuthStatus.unauthenticated) {
+                      _appRouter.goNamed('login');
+                    }
+                  },
+                  child: MaterialApp.router(
+                    title: 'MedChat',
+                    debugShowCheckedModeBanner: false,
+                    theme: AppTheme.light,
+                    routerConfig: _appRouter,
+                  ),
                 ),
               ),
             ),

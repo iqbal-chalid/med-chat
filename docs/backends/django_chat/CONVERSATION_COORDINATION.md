@@ -277,3 +277,14 @@ On 16 December 2026, the developer reported 9 passing tests for `apps.chat.tests
 Doctor availability responses now keep the canonical specialty identifier for database queries while carrying a separate `specialty_label` for user-facing wording. For example, `dokter jantung` is queried as `Cardiology` but remains `dokter jantung` in Indonesian responses. When no doctor is available, the response leads with a human-readable date, for example: `Maaf, untuk tanggal 18 Desember 2026, tidak ada dokter jantung yang tersedia.` The clarification for an unspecified specialty is `Anda ingin bertemu dokter umum atau spesialis?`.
 
 The deterministic `FIND_NEXT_AVAILABLE_DOCTOR` intent handles explicit questions such as `Jadi dokter jantung adanya kapan?`. In an existing completed doctor-availability task, the coordinator retains the specialty and facility, then searches dates after the previously checked date and returns the earliest date with available intervals. The previous date is not reused as a fixed query date. Availability remains sourced from `get_available_doctors`; neither NLU nor the response formatter invents a schedule. Regression tests cover the exact Indonesian follow-up, specialty label preservation, date formatting, and the clarification wording.
+
+## Conversational appointment routing — 17 December 2026
+
+The coordinator includes a feature-scoped appointment interaction path in addition to doctor-availability routing:
+
+- Booking intent returns a compact Booking-button marker for Flutter to open the existing appointment dialog.
+- Cancellation intent returns a cancellation-options marker. The message API resolves active appointment records and returns structured choices.
+- Booking and cancellation outcomes are persisted as separate appointment event messages/cards; earlier conversation events are not rewritten.
+- The standalone booking entry point and Ongoing appointment views remain supported.
+
+A current language-coverage gap remains: `saya mau batalkan` is recognized, but `saya mau batalin booking` currently falls through to doctor selection. Informal Indonesian and mixed-language cancellation phrases need additional patterns and regression tests. Cancellation classification must take precedence over doctor-selection routing when both patterns could match.

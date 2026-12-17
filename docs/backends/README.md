@@ -25,9 +25,9 @@ These remain architectural goals or incomplete capabilities:
 - General action/capability registry and secure executor.
 - Workflow definitions, instances, and state transitions.
 - Provider-neutral structured AI response contract and orchestration.
-- Live server-driven UI descriptions and GENUI protocol.
+- General-purpose server-driven UI descriptions and GENUI protocol beyond the first booking workflow.
 - Complete server-driven branding/theme configuration, versioning, caching, and publication lifecycle (a limited settings/localized-content endpoint is now implemented).
-- Complete appointment booking/list/cancellation APIs and concurrency-safe booking rules.
+- Production appointment booking hardening, detail/rescheduling, and PostgreSQL concurrency validation.
 
 ## Directory convention
 

@@ -994,6 +994,68 @@ class ConversationCoordinator:
                 )
         return "\n".join(lines)
 
+    @staticmethod
+    def _is_booking_request(message):
+        normalized = " ".join((message or "").lower().strip().split())
+        phrases = (
+            "saya mau booking",
+            "mau booking",
+            "ingin booking",
+            "saya ingin booking",
+            "saya mau buat janji",
+            "mau buat janji",
+            "ingin buat janji",
+            "saya mau pesan jadwal",
+            "book appointment",
+            "i want to book",
+            "i'd like to book",
+            "i would like to book",
+            "make an appointment",
+            "schedule an appointment",
+        )
+        return any(phrase in normalized for phrase in phrases)
+
+    def _handle_booking_request(self, message):
+        is_indonesian = self._is_indonesian(message)
+        marker = "\n\n[[MEDCHAT_BOOKING_BUTTON]]"
+        if is_indonesian:
+            return "Anda dapat melakukan booking dengan mengklik button dibawah." + marker
+        return "You can book an appointment by clicking the button below." + marker
+
+    @staticmethod
+    def _is_cancellation_request(message):
+        normalized = " ".join((message or "").lower().strip().split())
+        phrases = (
+            "saya mau cancel",
+            "mau cancel appointment",
+            "ingin cancel appointment",
+            "saya ingin membatalkan",
+            "saya mau membatalkan",
+            "mau membatalkan",
+            "ingin membatalkan",
+            "mau saya batalkan",
+            "ingin saya batalkan",
+            "saya ingin batalkan",
+            "saya mau batalkan",
+            "batalkan appointment",
+            "batalkan janji",
+            "batalkan booking",
+            "batalkan jadwal",
+            "cancel appointment",
+            "i want to cancel",
+            "i'd like to cancel",
+            "i would like to cancel",
+            "cancel my appointment",
+            "cancel an appointment",
+        )
+        return any(phrase in normalized for phrase in phrases)
+
+    def _handle_cancellation_request(self, message):
+        marker = "\n\n[[MEDCHAT_CANCEL_APPOINTMENTS]]"
+        if self._is_indonesian(message):
+            return "Berikut jadwal appointment Anda yang masih aktif. Pilih jadwal yang ingin dibatalkan." + marker
+        return "Here are your active appointments. Choose the appointment you want to cancel." + marker
+
     def process(self, messages, pending_action=None):
         self.pending_action = pending_action
         if not messages:
@@ -1006,6 +1068,17 @@ class ConversationCoordinator:
         if pending_action and self.context_manager.is_expired(pending_action):
             pending_action = None
             self.pending_action = None
+
+        # Booking is an explicit navigation action, not a doctor-availability
+        # query. Keep the chat response compact and let Flutter open the same
+        # booking experience used by the toolbar calendar button.
+        if self._is_booking_request(latest_message):
+            self.pending_action = None
+            return self._handle_booking_request(latest_message)
+
+        if self._is_cancellation_request(latest_message):
+            self.pending_action = None
+            return self._handle_cancellation_request(latest_message)
 
         # Numbered clinic choices are deterministic; resolve them before the
         # ML classifier so a simple "1" never needs an AI/ML round trip.

@@ -33,3 +33,9 @@ Only registered, allowlisted component types and properties are accepted. Arbitr
 ## Current implementation boundary (17 December 2026)
 
 A backend `ConversationContextManager` now supports limited doctor-availability and pharmacy-hours follow-up context, entity updates, task switching, reset detection, and expiration. Doctor availability also supports calendar-week and calendar-month searches. This implementation does not constitute the general Action/Workflow engine specified by this document. Facility discovery remains a separate planned capability. See [Conversation Coordination and NLU](../backends/django_chat/CONVERSATION_COORDINATION.md) for implemented behavior and gaps.
+
+## First implemented domain workflow — appointment booking
+
+The Flutter client now contains an allowlisted GENUI component catalog for `specialty_picker`, `doctor_picker`, `appointment_date_picker`, `time_slot_picker`, `booking_summary`, and `confirm_booking_button`. The renderer maps these stable logical IDs to native Flutter widgets. Component events pass through a typed action handler; unknown component types receive a safe fallback. No backend-provided executable code is accepted.
+
+The appointment booking page uses Django specialty, doctor, and availability APIs. Django owns slot generation, availability validation, appointment creation, and cancellation. A successful booking is persisted locally in Drift and appears in Ongoing. This is an initial feature-specific GENUI implementation; it does not yet implement the general server-driven A2UI message processor, generic Action Registry, or reusable Workflow Engine described by the broader platform specifications.
