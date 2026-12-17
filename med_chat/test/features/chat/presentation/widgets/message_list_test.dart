@@ -79,4 +79,72 @@ void main() {
       );
     },
   );
+
+
+  testWidgets('renders assistant Markdown formatting', (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MessageList(
+            messages: [
+              ChatMessage(
+                id: 'assistant-markdown',
+                sender: MessageSender.assistant,
+                content: '## Available doctors\n\nChoose **one** doctor:\n\n- dr. Farhan\n- dr. Nadia',
+                createdAt: DateTime(2026, 12, 17, 9),
+              ),
+            ],
+            scrollController: scrollController,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Available doctors'), findsOneWidget);
+    expect(find.text('Choose one doctor:'), findsOneWidget);
+    expect(find.text('dr. Farhan'), findsOneWidget);
+    expect(find.text('dr. Nadia'), findsOneWidget);
+  });
+
+
+  testWidgets('renders Markdown formatting for both user and assistant messages', (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MessageList(
+            messages: [
+              ChatMessage(
+                id: 'user-markdown',
+                clientMessageId: 'user-markdown',
+                sender: MessageSender.user,
+                content: '## My question\n\nPlease check **tomorrow**:\n\n- General practice',
+                createdAt: DateTime(2026, 12, 17, 9),
+              ),
+              ChatMessage(
+                id: 'assistant-markdown-both',
+                sender: MessageSender.assistant,
+                content: '## Available doctors\n\nChoose **one** doctor:\n\n- dr. Farhan\n- dr. Nadia',
+                createdAt: DateTime(2026, 12, 17, 9, 1),
+              ),
+            ],
+            scrollController: scrollController,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('My question'), findsOneWidget);
+    expect(find.text('Please check tomorrow:'), findsOneWidget);
+    expect(find.text('General practice'), findsOneWidget);
+    expect(find.text('Available doctors'), findsOneWidget);
+    expect(find.text('Choose one doctor:'), findsOneWidget);
+    expect(find.text('dr. Farhan'), findsOneWidget);
+    expect(find.text('dr. Nadia'), findsOneWidget);
+  });
 }

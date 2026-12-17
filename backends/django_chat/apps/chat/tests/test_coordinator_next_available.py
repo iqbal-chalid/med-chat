@@ -129,7 +129,9 @@ class ConversationCoordinatorNextAvailableTests(TestCase):
 
 class ExactNextAvailableFollowUpTests(TestCase):
     @patch("apps.chat.coordination.coordinator.timezone.localdate")
-    def test_jadi_dokter_jantung_adanya_kapan_uses_next_date_not_old_date(self, localdate):
+    def test_jadi_dokter_jantung_adanya_kapan_uses_next_date_not_old_date(
+        self, localdate
+    ):
         localdate.return_value = date(2026, 12, 17)
         nlu_engine = NLUEngine(
             intent_detector=RuleBasedIntentDetector(),
@@ -166,11 +168,22 @@ class ExactNextAvailableFollowUpTests(TestCase):
             pending_action=pending_action,
         )
 
-        self.assertIn("Jadwal terdekat dokter jantung tersedia pada Minggu, 20 Desember 2026 di Klinik Example", response)
+        self.assertIn(
+            "Jadwal terdekat dokter jantung tersedia pada **Minggu, 20 Desember 2026** di **Klinik Example**:",
+            response,
+        )
         self.assertEqual(
             availability_service.call_args_list,
             [
-                call(scheduled_date=date(2026, 12, 19), specialty="Cardiology", facility_id=None),
-                call(scheduled_date=date(2026, 12, 20), specialty="Cardiology", facility_id=None),
+                call(
+                    scheduled_date=date(2026, 12, 19),
+                    specialty="Cardiology",
+                    facility_id=None,
+                ),
+                call(
+                    scheduled_date=date(2026, 12, 20),
+                    specialty="Cardiology",
+                    facility_id=None,
+                ),
             ],
         )

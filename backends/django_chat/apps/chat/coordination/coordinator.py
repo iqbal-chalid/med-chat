@@ -29,8 +29,18 @@ class ConversationCoordinator:
 
     NEXT_AVAILABILITY_SEARCH_DAYS = 90
     INDONESIAN_MONTHS = (
-        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+        "Januari",
+        "Februari",
+        "Maret",
+        "April",
+        "Mei",
+        "Juni",
+        "Juli",
+        "Agustus",
+        "September",
+        "Oktober",
+        "November",
+        "Desember",
     )
     INDONESIAN_SPECIALTY_LABELS = {
         "General Practice": "dokter umum",
@@ -142,7 +152,13 @@ class ConversationCoordinator:
 
         if self._is_indonesian(message):
             weekday_names = (
-                "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"
+                "Senin",
+                "Selasa",
+                "Rabu",
+                "Kamis",
+                "Jumat",
+                "Sabtu",
+                "Minggu",
             )
             return (
                 f"Sekarang hari {weekday_names[current_date.weekday()]}, "
@@ -169,14 +185,15 @@ class ConversationCoordinator:
         if not specialty:
             return "dokter" if is_indonesian else "doctor"
         if is_indonesian:
-            return (
-                entities.get("specialty_label")
-                or cls.INDONESIAN_SPECIALTY_LABELS.get(specialty, f"dokter {specialty}")
-            )
+            return entities.get(
+                "specialty_label"
+            ) or cls.INDONESIAN_SPECIALTY_LABELS.get(specialty, f"dokter {specialty}")
         return cls.ENGLISH_SPECIALTY_LABELS.get(specialty, specialty)
 
     def _get_missing_information_response(self, entities, message):
-        is_indonesian = entities.get("response_language") == "id" or self._is_indonesian(message)
+        is_indonesian = entities.get(
+            "response_language"
+        ) == "id" or self._is_indonesian(message)
 
         if not entities.get("specialty"):
             if is_indonesian:
@@ -261,7 +278,15 @@ class ConversationCoordinator:
         names = (
             ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
             if is_indonesian
-            else ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+            else (
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday",
+            )
         )
         return names[value.weekday()]
 
@@ -287,17 +312,29 @@ class ConversationCoordinator:
                 clinics.items(), key=lambda item: item[1].casefold()
             )
         ]
-        is_indonesian = entities.get("response_language") == "id" or self._is_indonesian(message)
+        is_indonesian = entities.get(
+            "response_language"
+        ) == "id" or self._is_indonesian(message)
         specialty_label = self._display_specialty(entities, is_indonesian)
         date_range = entities.get("date_range") or {}
         if date_range:
-            date_context = date_range.get("label", "minggu depan") if is_indonesian else ("this week" if date_range.get("label") == "minggu ini" else "next week")
+            date_context = (
+                date_range.get("label", "minggu depan")
+                if is_indonesian
+                else (
+                    "this week"
+                    if date_range.get("label") == "minggu ini"
+                    else "next week"
+                )
+            )
         elif entities.get("date"):
             try:
                 selected_date = date.fromisoformat(entities["date"])
                 date_context = self._relative_date_label(selected_date, is_indonesian)
             except (TypeError, ValueError):
-                date_context = "tanggal yang dipilih" if is_indonesian else "the selected date"
+                date_context = (
+                    "tanggal yang dipilih" if is_indonesian else "the selected date"
+                )
         else:
             date_context = None
         if is_indonesian:
@@ -308,10 +345,12 @@ class ConversationCoordinator:
             )
             lines = [opening]
             lines.extend(
-                f"{index}. {option['facility_name']}"
+                f"{index}. **{option['facility_name']}**"
                 for index, option in enumerate(options, start=1)
             )
-            lines.append("Silakan pilih klinik dengan menyebutkan nomor atau nama klinik.")
+            lines.append(
+                "Silakan pilih klinik dengan menyebutkan nomor atau nama klinik."
+            )
         else:
             opening = (
                 f"For {date_context}, several clinics have available {specialty_label} appointments:"
@@ -320,13 +359,15 @@ class ConversationCoordinator:
             )
             lines = [opening]
             lines.extend(
-                f"{index}. {option['facility_name']}"
+                f"{index}. **{option['facility_name']}**"
                 for index, option in enumerate(options, start=1)
             )
             lines.append("Please choose a clinic by number or name.")
 
         selection_entities = {**entities, "clinic_options": options}
-        selection_entities.setdefault("response_language", "id" if is_indonesian else "en")
+        selection_entities.setdefault(
+            "response_language", "id" if is_indonesian else "en"
+        )
         self.pending_action = {
             "intent": Intent.FIND_AVAILABLE_DOCTORS,
             "entities": selection_entities,
@@ -348,7 +389,8 @@ class ConversationCoordinator:
             return None
         return next(
             (
-                option for option in options
+                option
+                for option in options
                 if option.get("facility_name", "").casefold() == normalized
             ),
             None,
@@ -376,8 +418,12 @@ class ConversationCoordinator:
             "updated_at": timezone.now().isoformat(),
         }
         response = self._handle_doctor_availability(entities, message)
-        if not (self.pending_action and self.pending_action.get("awaiting") == "clinic"):
-            awaiting = None if entities.get("date") or entities.get("date_range") else ["date"]
+        if not (
+            self.pending_action and self.pending_action.get("awaiting") == "clinic"
+        ):
+            awaiting = (
+                None if entities.get("date") or entities.get("date_range") else ["date"]
+            )
             self.pending_action = {
                 "intent": Intent.FIND_AVAILABLE_DOCTORS,
                 "entities": entities,
@@ -395,12 +441,16 @@ class ConversationCoordinator:
             for interval in doctor.get("available_intervals", []):
                 start = cls._format_time(interval.get("start_time"))
                 end = cls._format_time(interval.get("end_time"))
-                lines.append(f"- {start}–{end} : {doctor['doctor_name']}")
+                lines.append(f"- {start}–{end} — **{doctor['doctor_name']}**")
         return lines
 
-    def _format_schedule_for_date(self, doctors, scheduled_date, entities, is_indonesian):
+    def _format_schedule_for_date(
+        self, doctors, scheduled_date, entities, is_indonesian
+    ):
         specialty_label = self._display_specialty(entities, is_indonesian)
-        clinic_name = entities.get("facility_name") or doctors[0].get("facility_name", "")
+        clinic_name = entities.get("facility_name") or doctors[0].get(
+            "facility_name", ""
+        )
         weekday = self._weekday_name(scheduled_date, is_indonesian)
         display_date = self._format_date(scheduled_date, is_indonesian)
         if is_indonesian:
@@ -408,7 +458,7 @@ class ConversationCoordinator:
             lines = [
                 f"Untuk {relative}, ada {specialty_label}.",
                 "",
-                f"Jadwal untuk {weekday}, {display_date} di {clinic_name}:",
+                f"Jadwal untuk **{weekday}, {display_date}** di **{clinic_name}**:",
                 "",
             ]
         else:
@@ -416,7 +466,7 @@ class ConversationCoordinator:
             lines = [
                 f"There are {specialty_label} appointments for {relative}.",
                 "",
-                f"Schedule for {weekday}, {display_date} at {clinic_name}:",
+                f"Schedule for **{weekday}, {display_date}** at **{clinic_name}**:",
                 "",
             ]
         lines.extend(self._format_schedule_entries(doctors))
@@ -428,7 +478,9 @@ class ConversationCoordinator:
             start_date = date.fromisoformat(date_range["start_date"])
             end_date = date.fromisoformat(date_range["end_date"])
         except (KeyError, TypeError, ValueError):
-            if entities.get("response_language") == "id" or self._is_indonesian(message):
+            if entities.get("response_language") == "id" or self._is_indonesian(
+                message
+            ):
                 return "Saya belum dapat memahami rentang tanggal yang dimaksud. Bisa disebutkan kembali?"
             return "I couldn't understand that date range. Could you clarify it?"
 
@@ -436,7 +488,11 @@ class ConversationCoordinator:
         if start_date < today:
             start_date = today
         if end_date < start_date:
-            return "Rentang tanggal yang diminta sudah berlalu." if entities.get("response_language") == "id" else "That date range is in the past."
+            return (
+                "Rentang tanggal yang diminta sudah berlalu."
+                if entities.get("response_language") == "id"
+                else "That date range is in the past."
+            )
 
         schedules_by_date = {}
         all_doctors = []
@@ -447,18 +503,24 @@ class ConversationCoordinator:
                 specialty=entities.get("specialty"),
                 facility_id=entities.get("facility_id"),
             )
-            doctors = self._filter_doctors_by_time_period(doctors, entities.get("time_period"))
+            doctors = self._filter_doctors_by_time_period(
+                doctors, entities.get("time_period")
+            )
             if doctors:
                 schedules_by_date[current] = doctors
                 all_doctors.extend(doctors)
             current += timedelta(days=1)
 
-        is_indonesian = entities.get("response_language") == "id" or self._is_indonesian(message)
+        is_indonesian = entities.get(
+            "response_language"
+        ) == "id" or self._is_indonesian(message)
         if not all_doctors:
             specialty_label = self._display_specialty(entities, is_indonesian)
             period_text = entities.get("time_period")
             if is_indonesian:
-                period_suffix = f" pada periode {period_text.lower()}" if period_text else ""
+                period_suffix = (
+                    f" pada periode {period_text.lower()}" if period_text else ""
+                )
                 return (
                     f"Maaf, tidak ada jadwal {specialty_label} yang tersedia "
                     f"pada periode {self._format_date(start_date, True)} "
@@ -477,7 +539,9 @@ class ConversationCoordinator:
 
         first_date = min(schedules_by_date)
         first_doctors = schedules_by_date[first_date]
-        clinic_name = entities.get("facility_name") or first_doctors[0].get("facility_name", "")
+        clinic_name = entities.get("facility_name") or first_doctors[0].get(
+            "facility_name", ""
+        )
         entities["facility_name"] = clinic_name
         specialty_label = self._display_specialty(entities, is_indonesian)
         weekday = self._weekday_name(first_date, is_indonesian)
@@ -495,23 +559,27 @@ class ConversationCoordinator:
         }.get(period_label, period_label)
         if is_indonesian:
             lines = [
-                f"Untuk {period_label}, jadwal {specialty_label} terdekat tersedia pada {weekday}, {display_date} di {clinic_name}:",
+                f"Untuk {period_label}, jadwal {specialty_label} terdekat tersedia pada **{weekday}, {display_date}** di **{clinic_name}**:",
                 "",
             ]
         else:
             lines = [
-                f"The nearest {specialty_label} appointments {english_period} are on {weekday}, {display_date} at {clinic_name}:",
+                f"The nearest {specialty_label} appointments {english_period} are on **{weekday}, {display_date}** at **{clinic_name}**:",
                 "",
             ]
         lines.extend(self._format_schedule_entries(first_doctors))
-        other_dates = sorted(value for value in schedules_by_date if value != first_date)
+        other_dates = sorted(
+            value for value in schedules_by_date if value != first_date
+        )
         if other_dates:
             if is_indonesian:
                 lines.extend(["", f"Hari lainnya yang tersedia {period_label}:"])
             else:
                 lines.extend(["", f"Other available days {english_period}:"])
             for value in other_dates:
-                lines.append(f"- {self._weekday_name(value, is_indonesian)}, {self._format_date(value, is_indonesian)}")
+                lines.append(
+                    f"- **{self._weekday_name(value, is_indonesian)}, {self._format_date(value, is_indonesian)}**"
+                )
         elif is_indonesian:
             lines.extend(["", f"Tidak ada jadwal lain yang tersedia {period_label}."])
         else:
@@ -522,7 +590,9 @@ class ConversationCoordinator:
         specialty = entities.get("specialty")
         time_period = entities.get("time_period")
         facility_id = entities.get("facility_id")
-        is_indonesian = entities.get("response_language") == "id" or self._is_indonesian(message)
+        is_indonesian = entities.get(
+            "response_language"
+        ) == "id" or self._is_indonesian(message)
 
         missing_response = self._get_missing_information_response(entities, message)
         if missing_response:
@@ -550,13 +620,16 @@ class ConversationCoordinator:
             specialty=specialty,
             facility_id=facility_id,
         )
-        available_doctors = self._filter_doctors_by_time_period(available_doctors, time_period)
+        available_doctors = self._filter_doctors_by_time_period(
+            available_doctors, time_period
+        )
 
         if not available_doctors:
             display_specialty = self._display_specialty(entities, is_indonesian)
             display_date = self._format_date(scheduled_date, is_indonesian)
             period_suffix = (
-                f" pada periode {time_period.lower()}" if is_indonesian and time_period
+                f" pada periode {time_period.lower()}"
+                if is_indonesian and time_period
                 else (f" during the {time_period.lower()}" if time_period else "")
             )
             if is_indonesian:
@@ -634,18 +707,22 @@ class ConversationCoordinator:
                 updated_entities["last_searched_date"] = candidate_date.isoformat()
                 clinic_ids = {doctor.get("facility_id") for doctor in doctors}
                 if facility_id is None and len(clinic_ids) > 1:
-                    return self._prompt_clinic_selection(updated_entities, doctors, message)
-                clinic_name = updated_entities.get("facility_name") or doctors[0].get("facility_name", "")
+                    return self._prompt_clinic_selection(
+                        updated_entities, doctors, message
+                    )
+                clinic_name = updated_entities.get("facility_name") or doctors[0].get(
+                    "facility_name", ""
+                )
                 weekday = self._weekday_name(candidate_date, is_indonesian)
                 if is_indonesian:
                     response = (
                         f"Jadwal terdekat {display_specialty} tersedia "
-                        f"pada {weekday}, {display_date} di {clinic_name}:\n\n"
+                        f"pada **{weekday}, {display_date}** di **{clinic_name}**:\n\n"
                     )
                 else:
                     response = (
                         f"The next available {display_specialty} schedule is "
-                        f"on {weekday}, {display_date} at {clinic_name}:\n\n"
+                        f"on **{weekday}, {display_date}** at **{clinic_name}**:\n\n"
                     )
                 response += "\n".join(self._format_schedule_entries(doctors))
                 self.pending_action = {
@@ -746,7 +823,9 @@ class ConversationCoordinator:
             message=message,
         )
         entities = dict(pending.get("entities", {}))
-        entities.setdefault("response_language", "id" if self._is_indonesian(message) else "en")
+        entities.setdefault(
+            "response_language", "id" if self._is_indonesian(message) else "en"
+        )
         # A newly supplied date/date range replaces the previous date selection.
         if nlu_entities.get("date_range") is not None:
             entities["date"] = None
@@ -837,7 +916,11 @@ class ConversationCoordinator:
         entities = dict(entities or {})
         requested_date = entities.get("date")
         try:
-            requested_date = date.fromisoformat(requested_date) if requested_date else timezone.localdate()
+            requested_date = (
+                date.fromisoformat(requested_date)
+                if requested_date
+                else timezone.localdate()
+            )
         except (TypeError, ValueError):
             requested_date = timezone.localdate()
 
@@ -847,32 +930,68 @@ class ConversationCoordinator:
                 return "Informasi jam operasional apotek belum tersedia. Silakan lengkapi konfigurasi apotek terlebih dahulu."
             return "Pharmacy information is not configured yet. Please add pharmacy data first."
 
-        weekday_names_id = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
-        weekday_names_en = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        weekday_names_id = (
+            "Senin",
+            "Selasa",
+            "Rabu",
+            "Kamis",
+            "Jumat",
+            "Sabtu",
+            "Minggu",
+        )
+        weekday_names_en = (
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
+        )
         is_indonesian = self._is_indonesian(message)
-        day_name = weekday_names_id[requested_date.weekday()] if is_indonesian else weekday_names_en[requested_date.weekday()]
+        day_name = (
+            weekday_names_id[requested_date.weekday()]
+            if is_indonesian
+            else weekday_names_en[requested_date.weekday()]
+        )
         if is_indonesian:
-            lines = [f"Jam operasional apotek pada hari {day_name} ({requested_date.isoformat()}):"]
+            lines = [
+                f"Jam operasional apotek pada hari {day_name} ({requested_date.isoformat()}):"
+            ]
         else:
-            lines = [f"Pharmacy opening hours for {day_name} ({requested_date.isoformat()}):"]
+            lines = [
+                f"Pharmacy opening hours for {day_name} ({requested_date.isoformat()}):"
+            ]
 
         for pharmacy in pharmacies:
             lines.append("")
             lines.append(f"- {pharmacy['name']}")
             if pharmacy.get("address"):
-                lines.append(f"  Alamat: {pharmacy['address']}" if is_indonesian else f"  Address: {pharmacy['address']}")
+                lines.append(
+                    f"  Alamat: {pharmacy['address']}"
+                    if is_indonesian
+                    else f"  Address: {pharmacy['address']}"
+                )
             if pharmacy.get("is_closed"):
                 lines.append("  Tutup" if is_indonesian else "  Closed")
             elif pharmacy.get("opens_at") and pharmacy.get("closes_at"):
                 lines.append(
                     f"  Jam buka: {pharmacy['opens_at']} - {pharmacy['closes_at']}"
-                    if is_indonesian else
-                    f"  Hours: {pharmacy['opens_at']} - {pharmacy['closes_at']}"
+                    if is_indonesian
+                    else f"  Hours: {pharmacy['opens_at']} - {pharmacy['closes_at']}"
                 )
             else:
-                lines.append("  Jam operasional belum diatur" if is_indonesian else "  Hours not configured")
+                lines.append(
+                    "  Jam operasional belum diatur"
+                    if is_indonesian
+                    else "  Hours not configured"
+                )
             if pharmacy.get("phone"):
-                lines.append(f"  Telepon: {pharmacy['phone']}" if is_indonesian else f"  Phone: {pharmacy['phone']}")
+                lines.append(
+                    f"  Telepon: {pharmacy['phone']}"
+                    if is_indonesian
+                    else f"  Phone: {pharmacy['phone']}"
+                )
         return "\n".join(lines)
 
     def process(self, messages, pending_action=None):
@@ -891,10 +1010,13 @@ class ConversationCoordinator:
         # Numbered clinic choices are deterministic; resolve them before the
         # ML classifier so a simple "1" never needs an AI/ML round trip.
         if pending_action and pending_action.get("awaiting") == "clinic":
-            clinic_options = pending_action.get("entities", {}).get("clinic_options", [])
+            clinic_options = pending_action.get("entities", {}).get(
+                "clinic_options", []
+            )
             normalized_choice = latest_message.strip().rstrip(".").strip()
             exact_clinic_name = any(
-                option.get("facility_name", "").casefold() == latest_message.strip().casefold()
+                option.get("facility_name", "").casefold()
+                == latest_message.strip().casefold()
                 for option in clinic_options
             )
             if normalized_choice.isdigit() or exact_clinic_name:
@@ -936,17 +1058,28 @@ class ConversationCoordinator:
             # intent. Switch domains only when the user explicitly mentions a
             # doctor/specialty request.
             normalized_message = latest_message.lower()
-            explicitly_requests_doctor = (
-                nlu_result.entities.get("specialty") is not None
-                or any(token in normalized_message for token in (
-                    "dokter", "doctor", "cardiologist", "pediatrician",
-                    "dermatologist", "dokter umum",
-                ))
+            explicitly_requests_doctor = nlu_result.entities.get(
+                "specialty"
+            ) is not None or any(
+                token in normalized_message
+                for token in (
+                    "dokter",
+                    "doctor",
+                    "cardiologist",
+                    "pediatrician",
+                    "dermatologist",
+                    "dokter umum",
+                )
             )
-            if explicitly_requests_doctor and Intent.FIND_AVAILABLE_DOCTORS in detected_intents:
+            if (
+                explicitly_requests_doctor
+                and Intent.FIND_AVAILABLE_DOCTORS in detected_intents
+            ):
                 self.pending_action = None
             elif self.context_manager.is_follow_up(latest_message):
-                pharmacy_entities = self.nlu_engine.entity_extractor.extract(latest_message)
+                pharmacy_entities = self.nlu_engine.entity_extractor.extract(
+                    latest_message
+                )
                 self.pending_action, _ = self.context_manager.resolve(
                     pending_action,
                     entities=pharmacy_entities,
@@ -1017,7 +1150,12 @@ class ConversationCoordinator:
                 if any(
                     follow_up_entities.get(key) is not None
                     for key in (
-                        "specialty", "specialty_label", "date", "date_range", "time_period", "facility_id"
+                        "specialty",
+                        "specialty_label",
+                        "date",
+                        "date_range",
+                        "time_period",
+                        "facility_id",
                     )
                 ):
                     return self._start_or_continue_doctor_request(

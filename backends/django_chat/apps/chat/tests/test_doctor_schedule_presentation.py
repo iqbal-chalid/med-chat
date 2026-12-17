@@ -7,7 +7,15 @@ from apps.chat.nlu.models import Intent, NLUResult
 
 
 class DoctorSchedulePresentationTests(TestCase):
-    def _doctor(self, doctor_id, name, facility_id=1, facility_name="Klinik Pratama Harmoni", start="08:00:00", end="12:00:00"):
+    def _doctor(
+        self,
+        doctor_id,
+        name,
+        facility_id=1,
+        facility_name="Klinik Pratama Harmoni",
+        start="08:00:00",
+        end="12:00:00",
+    ):
         return {
             "doctor_id": doctor_id,
             "doctor_name": name,
@@ -25,7 +33,9 @@ class DoctorSchedulePresentationTests(TestCase):
             self._doctor(1, "dr. Farhan Hidayat"),
             self._doctor(2, "dr. Nadia Permata", start="14:00:00", end="19:00:00"),
         ]
-        coordinator = ConversationCoordinator(availability_service=Mock(return_value=doctors))
+        coordinator = ConversationCoordinator(
+            availability_service=Mock(return_value=doctors)
+        )
 
         response = coordinator._handle_doctor_availability(
             {
@@ -40,22 +50,37 @@ class DoctorSchedulePresentationTests(TestCase):
         )
 
         self.assertIn("Untuk besok, ada dokter umum.", response)
-        self.assertIn("Jadwal untuk Jumat, 18 Desember 2026 di Klinik Pratama Harmoni:", response)
-        self.assertIn("- 08:00–12:00 : dr. Farhan Hidayat", response)
-        self.assertIn("- 14:00–19:00 : dr. Nadia Permata", response)
+        self.assertIn(
+            "Jadwal untuk **Jumat, 18 Desember 2026** di **Klinik Pratama Harmoni**:",
+            response,
+        )
+        self.assertIn("- 08:00–12:00 — **dr. Farhan Hidayat**", response)
+        self.assertIn("- 14:00–19:00 — **dr. Nadia Permata**", response)
         self.assertNotIn("Department", response)
         self.assertNotIn("Working hours", response)
         self.assertNotIn("Waktu tersedia", response)
         self.assertEqual(response.count("Klinik Pratama Harmoni"), 1)
 
     @patch("apps.chat.coordination.coordinator.timezone.localdate")
-    def test_next_week_shows_nearest_day_and_lists_other_available_days(self, localdate):
+    def test_next_week_shows_nearest_day_and_lists_other_available_days(
+        self, localdate
+    ):
         localdate.return_value = date(2026, 12, 17)
         monday_doctor = self._doctor(1, "dr. Farhan Hidayat")
-        wednesday_doctor = self._doctor(2, "dr. Nadia Permata", start="14:00:00", end="19:00:00")
-        availability = Mock(side_effect=[
-            [monday_doctor], [], [wednesday_doctor], [], [], [], [],
-        ])
+        wednesday_doctor = self._doctor(
+            2, "dr. Nadia Permata", start="14:00:00", end="19:00:00"
+        )
+        availability = Mock(
+            side_effect=[
+                [monday_doctor],
+                [],
+                [wednesday_doctor],
+                [],
+                [],
+                [],
+                [],
+            ]
+        )
         coordinator = ConversationCoordinator(availability_service=availability)
 
         response = coordinator._handle_doctor_availability(
@@ -74,8 +99,10 @@ class DoctorSchedulePresentationTests(TestCase):
             "minggu depan",
         )
 
-        self.assertIn("Senin, 21 Desember 2026 di Klinik Pratama Harmoni", response)
-        self.assertIn("- 08:00–12:00 : dr. Farhan Hidayat", response)
+        self.assertIn(
+            "**Senin, 21 Desember 2026** di **Klinik Pratama Harmoni**", response
+        )
+        self.assertIn("- 08:00–12:00 — **dr. Farhan Hidayat**", response)
         self.assertIn("Hari lainnya yang tersedia minggu depan:", response)
         self.assertIn("Rabu, 23 Desember 2026", response)
         self.assertNotIn("dr. Nadia Permata", response)
@@ -85,7 +112,9 @@ class DoctorSchedulePresentationTests(TestCase):
     def test_next_month_searches_full_january_and_uses_month_label(self, localdate):
         localdate.return_value = date(2026, 12, 17)
         first_doctor = self._doctor(1, "dr. Farhan Hidayat")
-        later_doctor = self._doctor(2, "dr. Nadia Permata", start="14:00:00", end="19:00:00")
+        later_doctor = self._doctor(
+            2, "dr. Nadia Permata", start="14:00:00", end="19:00:00"
+        )
 
         def availability_for_day(*, scheduled_date, specialty, facility_id):
             self.assertEqual(specialty, "General Practice")
@@ -116,17 +145,25 @@ class DoctorSchedulePresentationTests(TestCase):
         )
 
         self.assertIn("Untuk bulan depan, jadwal dokter umum terdekat", response)
-        self.assertIn("Senin, 4 Januari 2027 di Klinik Pratama Harmoni", response)
+        self.assertIn(
+            "**Senin, 4 Januari 2027** di **Klinik Pratama Harmoni**", response
+        )
         self.assertIn("Hari lainnya yang tersedia bulan depan:", response)
         self.assertIn("Rabu, 6 Januari 2027", response)
         self.assertEqual(availability.call_count, 31)
-        searched_dates = [call.kwargs["scheduled_date"] for call in availability.call_args_list]
+        searched_dates = [
+            call.kwargs["scheduled_date"] for call in availability.call_args_list
+        ]
         self.assertEqual(searched_dates[0], date(2027, 1, 1))
         self.assertEqual(searched_dates[-1], date(2027, 1, 31))
-        self.assertTrue(all(value.month == 1 and value.year == 2027 for value in searched_dates))
+        self.assertTrue(
+            all(value.month == 1 and value.year == 2027 for value in searched_dates)
+        )
 
     @patch("apps.chat.coordination.coordinator.timezone.localdate")
-    def test_month_range_follow_up_overrides_previous_week_even_if_nlu_says_next_available(self, localdate):
+    def test_month_range_follow_up_overrides_previous_week_even_if_nlu_says_next_available(
+        self, localdate
+    ):
         from apps.chat.nlu.entity_extractors import EntityExtractor
         from types import SimpleNamespace
 
@@ -186,14 +223,27 @@ class DoctorSchedulePresentationTests(TestCase):
         self.assertIn("Januari 2027", response)
         self.assertNotIn("minggu depan", response)
         self.assertEqual(availability.call_count, 31)
-        self.assertEqual(availability.call_args_list[0].kwargs["scheduled_date"], date(2027, 1, 1))
-        self.assertEqual(availability.call_args_list[-1].kwargs["scheduled_date"], date(2027, 1, 31))
+        self.assertEqual(
+            availability.call_args_list[0].kwargs["scheduled_date"], date(2027, 1, 1)
+        )
+        self.assertEqual(
+            availability.call_args_list[-1].kwargs["scheduled_date"], date(2027, 1, 31)
+        )
 
     @patch("apps.chat.coordination.coordinator.timezone.localdate")
     def test_multiple_clinics_require_numbered_selection(self, localdate):
         localdate.return_value = date(2026, 12, 17)
-        first = self._doctor(1, "dr. Farhan Hidayat", facility_id=1, facility_name="Klinik Harmoni")
-        second = self._doctor(2, "dr. Nadia Permata", facility_id=2, facility_name="Klinik Sehat", start="14:00:00", end="19:00:00")
+        first = self._doctor(
+            1, "dr. Farhan Hidayat", facility_id=1, facility_name="Klinik Harmoni"
+        )
+        second = self._doctor(
+            2,
+            "dr. Nadia Permata",
+            facility_id=2,
+            facility_name="Klinik Sehat",
+            start="14:00:00",
+            end="19:00:00",
+        )
         availability = Mock(side_effect=[[first, second], [second]])
         coordinator = ConversationCoordinator(availability_service=availability)
         entities = {
@@ -205,17 +255,22 @@ class DoctorSchedulePresentationTests(TestCase):
             "response_language": "id",
         }
 
-        prompt = coordinator._handle_doctor_availability(entities, "besok ada dokter umum?")
-        self.assertIn("1. Klinik Harmoni", prompt)
-        self.assertIn("2. Klinik Sehat", prompt)
+        prompt = coordinator._handle_doctor_availability(
+            entities, "besok ada dokter umum?"
+        )
+        self.assertIn("1. **Klinik Harmoni**", prompt)
+        self.assertIn("2. **Klinik Sehat**", prompt)
         self.assertEqual(coordinator.pending_action["awaiting"], "clinic")
 
         response = coordinator._handle_clinic_selection(coordinator.pending_action, "2")
-        self.assertIn("Jadwal untuk Jumat, 18 Desember 2026 di Klinik Sehat:", response)
+        self.assertIn(
+            "Jadwal untuk **Jumat, 18 Desember 2026** di **Klinik Sehat**:", response
+        )
         self.assertIn("dr. Nadia Permata", response)
         self.assertNotIn("dr. Farhan Hidayat", response)
         self.assertEqual(coordinator.pending_action["status"], "completed")
         self.assertEqual(availability.call_args_list[-1].kwargs["facility_id"], 2)
+
 
 class ClinicSelectionBeforeDateTests(TestCase):
     def setUp(self):
@@ -228,35 +283,47 @@ class ClinicSelectionBeforeDateTests(TestCase):
         self.engine = NLUEngine(
             intent_detector=RuleBasedIntentDetector(),
             entity_extractor=EntityExtractor(today_provider=lambda: self.today),
-            ml_predictor=Mock(return_value={
-                "intent": "UNKNOWN",
-                "confidence": 0.0,
-                "probabilities": {},
-            }),
+            ml_predictor=Mock(
+                return_value={
+                    "intent": "UNKNOWN",
+                    "confidence": 0.0,
+                    "probabilities": {},
+                }
+            ),
         )
 
     def test_multiple_clinics_are_offered_before_asking_for_date(self):
-        availability = Mock(return_value=[{
-            "doctor_name": "dr. Nadia Permata",
-            "facility_id": 2,
-            "facility_name": "Klinik Sehat",
-            "available_intervals": [{"start_time": "14:00:00", "end_time": "19:00:00"}],
-        }])
+        availability = Mock(
+            return_value=[
+                {
+                    "doctor_name": "dr. Nadia Permata",
+                    "facility_id": 2,
+                    "facility_name": "Klinik Sehat",
+                    "available_intervals": [
+                        {"start_time": "14:00:00", "end_time": "19:00:00"}
+                    ],
+                }
+            ]
+        )
         coordinator = ConversationCoordinator(
             nlu_engine=self.engine,
             availability_service=availability,
-            facility_directory_service=Mock(return_value=[
-                {"facility_id": 1, "facility_name": "Klinik Harmoni"},
-                {"facility_id": 2, "facility_name": "Klinik Sehat"},
-            ]),
+            facility_directory_service=Mock(
+                return_value=[
+                    {"facility_id": 1, "facility_name": "Klinik Harmoni"},
+                    {"facility_id": 2, "facility_name": "Klinik Sehat"},
+                ]
+            ),
         )
 
-        prompt = coordinator.process([
-            {"role": "user", "content": "saya mau ke dokter umum"},
-        ])
+        prompt = coordinator.process(
+            [
+                {"role": "user", "content": "saya mau ke dokter umum"},
+            ]
+        )
         self.assertIn("Untuk dokter umum, tersedia beberapa klinik:", prompt)
-        self.assertIn("1. Klinik Harmoni", prompt)
-        self.assertIn("2. Klinik Sehat", prompt)
+        self.assertIn("1. **Klinik Harmoni**", prompt)
+        self.assertIn("2. **Klinik Sehat**", prompt)
         self.assertEqual(coordinator.pending_action["awaiting"], "clinic")
         availability.assert_not_called()
 
@@ -276,8 +343,11 @@ class ClinicSelectionBeforeDateTests(TestCase):
             [{"role": "user", "content": "untuk besok"}],
             pending_action=coordinator.pending_action,
         )
-        self.assertIn("Jadwal untuk Jumat, 18 Desember 2026 di Klinik Sehat:", schedule_response)
-        self.assertIn("- 14:00–19:00 : dr. Nadia Permata", schedule_response)
+        self.assertIn(
+            "Jadwal untuk **Jumat, 18 Desember 2026** di **Klinik Sehat**:",
+            schedule_response,
+        )
+        self.assertIn("- 14:00–19:00 — **dr. Nadia Permata**", schedule_response)
         availability.assert_called_once_with(
             scheduled_date=date(2026, 12, 18),
             specialty="General Practice",
@@ -287,14 +357,18 @@ class ClinicSelectionBeforeDateTests(TestCase):
     def test_single_clinic_is_selected_automatically(self):
         coordinator = ConversationCoordinator(
             nlu_engine=self.engine,
-            facility_directory_service=Mock(return_value=[
-                {"facility_id": 7, "facility_name": "Klinik Pratama Harmoni"},
-            ]),
+            facility_directory_service=Mock(
+                return_value=[
+                    {"facility_id": 7, "facility_name": "Klinik Pratama Harmoni"},
+                ]
+            ),
         )
 
-        response = coordinator.process([
-            {"role": "user", "content": "saya mau ke dokter umum"},
-        ])
+        response = coordinator.process(
+            [
+                {"role": "user", "content": "saya mau ke dokter umum"},
+            ]
+        )
 
         self.assertEqual(
             response,
