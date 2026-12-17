@@ -126,9 +126,14 @@ class EntityExtractor:
 
         normalized = message.strip().lower()
 
+        specialty = self.extract_specialty(normalized)
+        date_range = self.extract_date_range(normalized)
+        requested_date = None if date_range else self.extract_date(normalized)
         return {
-            "specialty": self.extract_specialty(normalized),
-            "date": self.extract_date(normalized),
+            "specialty": specialty,
+            "specialty_label": self.extract_specialty_label(normalized, specialty),
+            "date": requested_date,
+            "date_range": date_range,
             "time_period": self.extract_time_period(normalized),
             "facility_id": self.extract_facility_id(normalized),
         }
@@ -137,7 +142,9 @@ class EntityExtractor:
     def _empty_result() -> dict:
         return {
             "specialty": None,
+            "specialty_label": None,
             "date": None,
+            "date_range": None,
             "time_period": None,
             "facility_id": None,
         }
@@ -162,6 +169,46 @@ class EntityExtractor:
 
         return candidates[0][1]
 
+    def extract_specialty_label(
+        self,
+        message: str,
+        specialty: str | None = None,
+    ) -> str | None:
+        """Return the user's Indonesian specialty wording for display.
+
+        The canonical ``specialty`` remains the value used by healthcare
+        queries. This separate label prevents internal English identifiers
+        such as ``Cardiology`` leaking into Indonesian responses.
+        """
+        if not specialty:
+            return None
+
+        indonesian_labels = {
+            "General Practice": "dokter umum",
+            "Cardiology": "dokter jantung",
+            "Internal Medicine": "dokter penyakit dalam",
+            "Pediatrics": "dokter anak",
+            "Obstetrics and Gynecology": "dokter kandungan",
+            "Neurology": "dokter saraf",
+            "General Surgery": "dokter bedah",
+            "Dermatology": "dokter kulit",
+        }
+        aliases = self.SPECIALTY_ALIASES.get(specialty, ())
+        indonesian_aliases = tuple(
+            alias for alias in aliases
+            if alias.startswith("dokter ")
+            or alias in {
+                "jantung", "anak", "kulit", "saraf", "kandungan",
+                "kebidanan", "penyakit dalam", "bedah umum",
+            }
+        )
+        if any(
+            re.search(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", message)
+            for alias in indonesian_aliases
+        ):
+            return indonesian_labels.get(specialty)
+        return None
+
     def extract_time_period(self, message: str) -> str | None:
         """Extract a normalized time period."""
 
@@ -181,10 +228,63 @@ class EntityExtractor:
 
         return candidates[0][1]
 
+    def extract_date_range(self, message: str) -> dict | None:
+        """Extract calendar-month or calendar-week ranges."""
+        today = self.today_provider()
+        if not isinstance(today, date):
+            raise TypeError("today_provider must return a date.")
+
+        normalized = " ".join((message or "").lower().split())
+
+        # Month ranges must be checked before week ranges. In particular,
+        # "bulan depan" means the next calendar month, not a relative week.
+        next_month = re.search(r"\bbulan\s+depan\b|\bnext\s+month\b", normalized)
+        this_month = re.search(r"\bbulan\s+ini\b|\bthis\s+month\b", normalized)
+        if next_month or this_month:
+            if next_month:
+                if today.month == 12:
+                    start = date(today.year + 1, 1, 1)
+                else:
+                    start = date(today.year, today.month + 1, 1)
+                label = "bulan depan" if "bulan" in normalized else "next month"
+            else:
+                start = date(today.year, today.month, 1)
+                label = "bulan ini" if "bulan" in normalized else "this month"
+            following_month = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+            end = following_month - timedelta(days=1)
+            return {
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+                "label": label,
+            }
+
+        next_week = re.search(r"\b(?:minggu|pekan)\s+depan\b|\bnext\s+week\b", normalized)
+        this_week = re.search(r"\b(?:minggu|pekan)\s+ini\b|\bthis\s+week\b", normalized)
+        if not next_week and not this_week:
+            return None
+
+        has_named_weekday = any(
+            re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", normalized)
+            for name in self.WEEKDAYS
+            if name != "minggu"
+        )
+        if has_named_weekday:
+            return None
+
+        this_monday = today - timedelta(days=today.weekday())
+        start = this_monday + timedelta(days=7) if next_week else this_monday
+        end = start + timedelta(days=6)
+        return {
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "label": "minggu depan" if next_week else "minggu ini",
+        }
+
     def extract_date(self, message: str) -> str | None:
         """Extract a date and return it in YYYY-MM-DD format."""
 
         today = self.today_provider()
+        message = " ".join((message or "").lower().split())
 
         if not isinstance(today, date):
             raise TypeError("today_provider must return a date.")

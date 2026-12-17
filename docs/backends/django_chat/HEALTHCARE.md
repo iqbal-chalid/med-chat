@@ -1,13 +1,13 @@
 # Healthcare Domain — Django Implementation
 
 **Status:** Implemented domain foundation and doctor-availability query; booking API is incomplete.  
-**Last updated:** 16 December 2026
+**Last updated:** 17 December 2026
 
 ## 1. Scope
 
 The `apps.healthcare` Django app provides a first healthcare domain demonstration. It models healthcare facilities, departments, doctors, facility-specific doctor assignments, standardized medical specialties, recurring schedules, and appointments.
 
-The current implementation supports querying doctors with available schedule intervals for a requested date and specialty. It does not yet provide a complete patient booking workflow or production-ready appointment concurrency guarantees.
+The current implementation supports querying doctors with available schedule intervals for a requested date and specialty, including calendar-week and calendar-month searches orchestrated by the chat coordinator. It does not yet provide a complete patient booking workflow, general facility-list API, or production-ready appointment concurrency guarantees.
 
 ## 2. Domain model
 
@@ -29,7 +29,7 @@ Specialty belongs to `DoctorAssignment`, not directly to the global `Doctor` pro
 
 ## 3. Schedule and availability behavior
 
-A `DoctorSchedule` defines a recurring session by weekday and time range, constrained by effective dates and the assignment's active state. The availability service receives a requested date, specialty, and optional facility ID.
+A `DoctorSchedule` defines a recurring session by weekday and time range, constrained by effective dates and the assignment's active state. The availability service receives a requested date, specialty, and optional facility ID. Calendar-week and calendar-month expansion is performed by `ConversationCoordinator`, which invokes the availability service once per date in the selected period. Calendar-week and calendar-month expansion is performed by `ConversationCoordinator`, which invokes the availability service once per date in the selected period. Calendar-week and calendar-month expansion is performed by `ConversationCoordinator`, which invokes the availability service once per date in the selected period.
 
 At a high level, it:
 
@@ -88,23 +88,25 @@ Known limitations from the 3 December 2026 evaluation:
 
 - `Apakah hari ini ada dokter umum hari ini?` was routed to AI; the rule set does not yet recognize this `ada ... hari ini` phrasing as an availability request.
 - `Dokter spesialis yang tersedia apa saja?` was routed through the doctor-availability NLU branch, but there is no dedicated list-available-specialties intent yet. A clarification response is not the same as returning the specialty catalogue.
-- `Minta jadwal dokter kulit untuk minggu depan` was routed to NLU, but full relative date-range parsing/querying is not established; asking for a specific date is clarification, not a completed week-range search.
+- `Minta jadwal dokter kulit untuk minggu depan` was routed to NLU, but calendar-week and calendar-month parsing/querying are implemented; arbitrary explicit ranges remain future work; asking for a specific date is clarification, not a completed week-range search.
 - Date/time phrasing coverage is incomplete. Some current-date questions still fall back to Gemma.
 - Pattern-based rules can miss paraphrases, mixed-language phrases, and punctuation variants.
 - The live AI evaluation runner must be checked for semantic correctness, not only non-empty response status. See [Conversation Coordination and NLU](CONVERSATION_COORDINATION.md).
+
+Subsequent implementation update: Indonesian doctor-request phrasing now routes through the deterministic coordinator. Calendar-week requests (`minggu ini` / `minggu depan`) and calendar-month requests (`bulan ini` / `bulan depan`) query each date in the range and present the nearest available day plus other available dates. Month calculations handle year rollover and month length; a current-month query starts at today. When the date is not yet known, the coordinator identifies facilities offering the specialty and asks for a numbered choice if multiple facilities match. Patient-facing schedules show only appointment intervals and doctor names, with the facility displayed once in the heading. The seeded schedules currently stop at 31 December 2026, so future-month searches require additional schedule data. See [Conversation Coordination and NLU](CONVERSATION_COORDINATION.md) for the current behavior.
 
 ## 7. API status
 
 The current backend exposes authentication and chat APIs. The healthcare models, admin, seed command, and availability service exist, but the following public endpoints are not yet documented as implemented:
 
-- Facility listing/detail.
+- Facility listing/detail (including the conversational facility-discovery behavior described below).
 - Doctor/specialty listing/detail.
 - Date-based availability REST endpoint.
 - Appointment create/list/detail/cancel endpoints.
 
 These are candidate next steps, not claims about the current API surface.
 
-## 8. Verification recorded on 1 December 2026
+## 8. Verification records
 
 Commands and reported results:
 
@@ -136,21 +138,12 @@ The separate `apps/chat/tests/test_ai_responses.py` evaluation runner exercises 
 - [Development Roadmap](../../DEVELOPMENT_ROADMAP.md)
 - [Conversation Coordination and NLU](CONVERSATION_COORDINATION.md)
 
-## Conversation context manager status (16 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+## 10. Facility discovery behavior — planned
 
+The existing clinic-selection prompt is part of doctor-availability lookup; it is not a general facility directory. Two separate conversational behaviors are required and are not yet implemented:
 
-## 8. Pharmacy opening-hours MVP
+- An unqualified question such as `klinik yang tersedia di mana saja?` should list all registered clinics and hospitals, independent of the previous doctor specialty or date context.
+- A qualified question such as `klinik untuk jantung di mana saja?` should list every facility whose registered services/doctor assignments support cardiology. It should list facility names only, without doctor names, appointment dates, or schedule intervals.
 
-Pharmacy opening hours are currently a lightweight configuration-backed feature coordinated by the chat backend; they are not yet part of the normalized `apps.healthcare` model set. The directory is stored in `AppSetting` under the key `pharmacy_directory`, allowing multiple pharmacies to have different weekly hours without a schema migration.
-
-Seed fictional development records from `backends/django_chat/`:
-
-```bash
-python manage.py seed_pharmacies
-```
-
-The seed command creates three fictional demo pharmacies. Re-running it resets the setting to the bundled demo fixture. Replace the names, addresses, phone numbers, and hours with verified records before production use. The coordinator can list the configured pharmacies for a requested weekday and preserve pharmacy context for follow-up questions such as `Kalau hari Minggu?`. A new doctor-availability request switches the active task back to doctors.
-
-Current limitations: no pharmacy-specific entity selection, normalized pharmacy model, real-time open-now guarantee, public-holiday overrides, or overnight intervals crossing midnight. If the directory configuration is absent or inactive, the assistant reports that the data is unavailable rather than fabricating hours. See [Pharmacy Data Setup](PHARMACY_DATA_SETUP.md) and [Conversation Coordination](CONVERSATION_COORDINATION.md).
+These behaviors need a facility/service query and dedicated NLU routing. They must not be implemented by replaying the last doctor-availability response or by invoking the schedule formatter.

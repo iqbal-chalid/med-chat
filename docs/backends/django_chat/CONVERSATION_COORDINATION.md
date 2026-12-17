@@ -1,7 +1,7 @@
 # Conversation Coordination and Deterministic NLU
 
 **Status:** Implemented first version; rule and entity coverage is still being expanded.  
-**Last updated:** 16 December 2026
+**Last updated:** 17 December 2026
 
 ## 1. Purpose
 
@@ -73,7 +73,8 @@ coordination/
 |---|---|---:|
 | `GREETING` | Return a fixed Indonesian or English MedChat greeting. | No |
 | `DATE_TIME` | Return the current date/time from Django's configured local-time provider. | No |
-| `FIND_AVAILABLE_DOCTORS` | Extract parameters, ask for missing specialty/date, reject past dates, or query the healthcare availability service. | No for the current coordinator path |
+| `FIND_AVAILABLE_DOCTORS` | Extract parameters, ask for missing specialty/date, reject past dates, or query the healthcare availability service for a date, calendar week, or calendar month. | No |
+| `FIND_NEXT_AVAILABLE_DOCTOR` | Preserve the active specialty and search after the previously checked date for the earliest available schedule. | No |
 | `UNKNOWN` | Fall back to the configured responder. | Yes |
 
 `GENERAL_CONVERSATION` and `OUT_OF_SCOPE_MEDICAL` are present in the intent model, but the current rule detector does not yet emit them as dedicated routes. Out-of-scope behavior is currently enforced through the configured AI system prompt for messages that reach the AI fallback.
@@ -88,15 +89,17 @@ The English greeting is also a fixed coordinator response. Neither greeting invo
 
 ### Doctor-availability behavior
 
-For a recognized availability request, the entity extractor supplies available values such as specialty, date, and optional facility ID. The coordinator:
+For a recognized availability request, the entity extractor supplies specialty, a specific date or calendar-week/calendar-month range, optional time period, and optional facility ID. The coordinator:
 
 1. Requests a specialty when it is missing.
-2. Requests a date when it is missing or not understood.
-3. Rejects dates earlier than `timezone.localdate()`.
-4. Calls `get_available_doctors(scheduled_date=..., specialty=..., facility_id=...)`.
-5. Formats only the returned doctor/facility/interval data.
+2. Requests a date or week when neither is supplied.
+3. Rejects dates earlier than `timezone.localdate()` and clips the current-week range to today.
+4. Calls `get_available_doctors(scheduled_date=..., specialty=..., facility_id=...)` for each date in a requested week or month. `minggu ini` / `minggu depan` map to Monday–Sunday; `bulan ini` / `bulan depan` map to full calendar months, including year rollover. A current-month query starts at today rather than searching past dates.
+5. When the date is not yet known, discovers clinics that offer the specialty and requests an explicit numbered choice if multiple clinics match; a single matching clinic is selected automatically. If a date is already supplied, clinic selection is based on that date's actual availability.
+6. For a week or month range, shows the nearest available day and its appointment intervals, then lists other days with availability. An explicit new month range takes precedence over a previously stored week range.
+7. Formats only returned appointment intervals. Department and general working hours are intentionally omitted from patient-facing schedule results.
 
-The healthcare service remains authoritative. The NLU layer must not invent doctors, facilities, or schedule intervals.
+The healthcare service remains authoritative. The NLU layer must not invent doctors, facilities, or schedule intervals. A clinic choice is stored by facility ID, not by its display number, so the choice remains stable across turns. When multiple clinics match, the patient chooses a clinic before being asked for a date.
 
 ## 5. AI fallback and provider boundary
 
@@ -138,9 +141,11 @@ See [Local LLM Performance Baseline](../../performance/medchat_local_llm_perform
 The latest source-labelled run shows useful remaining work:
 
 - The test phrase asking for today's date was routed to AI. The current date/time patterns do not yet cover every natural-language variation.
-- The phrase asking whether a general practitioner is available today was routed to AI. The current availability rule requires both a doctor term and a configured availability term; the wording using `ada` is not yet recognized.
+- The doctor-availability rule now recognizes direct Indonesian phrasing such as `ada dokter umum hari ini` and `besok ada dokter nggak?`; continue adding negative and mixed-language examples to prevent false positives.
 - The request asking which specialties are available was routed through the doctor-availability NLU path, but there is not yet a dedicated `LIST_AVAILABLE_SPECIALTIES` intent/service response. A non-empty clarification response must not be treated as proof that a specialty catalogue was returned.
-- The “next week” dermatologist request was routed to NLU, but relative date-range handling and a full week-range availability query are not yet established. Asking the user for a specific date is a valid clarification, not a completed search.
+- Calendar-week and calendar-month ranges (`minggu ini/depan`, `bulan ini/depan`, `this/next week`, and `this/next month`) are extracted and searched day by day. Responses show the nearest available date and list other dates with availability; clinic selection is requested only when multiple facilities match. Month boundaries handle year rollover and variable month lengths.
+- The seeded healthcare schedule fixture currently ends on 31 December 2026. A January 2027 query can therefore return no availability until future schedules are added; this is a data-coverage result, not a month-parser failure.
+- Facility discovery is not yet implemented as a separate route. A general facility-list question must list all registered facilities without inheriting the current specialty/date; a specialty-qualified facility question must list matching facilities only, without doctor schedules. Do not reuse the doctor-availability schedule response for either request.
 - Intent rules are pattern-based and can miss paraphrases, punctuation, or mixed-language phrasing.
 - The current test set needs stronger semantic assertions for doctor/specialty/date results; non-empty response validation alone is insufficient.
 
@@ -148,10 +153,11 @@ The latest source-labelled run shows useful remaining work:
 
 1. Add explicit rules and tests for the phrases that currently fall through to AI, starting with `ada dokter umum hari ini` and common current-date variants.
 2. Add a dedicated list-available-specialties intent backed by the healthcare data/service layer.
-3. Define date-range entities and service behavior for `minggu depan`, `weekend`, and explicit date ranges before routing them as successful searches.
-4. Add NLU unit tests for positive matches, negative matches, ambiguity, missing entities, English/Indonesian, and mixed-language input.
-5. Strengthen benchmark validators to check expected intent and meaningful domain output, not only non-empty response text.
-6. Keep AI as a safe fallback when rules cannot confidently handle the request.
+3. Extend date interpretation for weekday follow-ups within an already selected range and arbitrary explicit date ranges.
+4. Add separate facility-discovery intent/service behavior for an unfiltered facility list and a specialty-filtered facility list, without schedule output.
+5. Add NLU unit tests for positive matches, negative matches, ambiguity, missing entities, English/Indonesian, and mixed-language input.
+6. Strengthen benchmark validators to check expected intent and meaningful domain output, not only non-empty response text.
+7. Keep AI as a safe fallback when rules cannot confidently handle the request.
 
 ## Related documentation
 
@@ -241,16 +247,7 @@ The Flutter client now has a chat-specific `ChatSyncService` that processes pend
 
 The message contract also includes persistent response pairing. Django `Message.reply_to` is a nullable self-referencing foreign key assigned to the originating USER message when an ASSISTANT response is created. The serializer exposes the related UUID as read-only API data. Flutter resolves that UUID to the stable local USER message identity and stores it in Drift schema v7. The message list uses the persisted relationship to keep responses paired after offline synchronization and application restart; legacy messages without the field retain the compatibility fallback. See [Persistent Reply Association](../../CHAT_MESSAGE_REPLY_ASSOCIATION.md) and [Chat Message Idempotency](../../CHAT_MESSAGE_IDEMPOTENCY.md).
 
-## Conversation context manager status (16 December 2026)
-
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
-
-## Planned next phase: Conversation Context Manager
-
-The current coordinator behavior is the baseline to preserve. The next phase is to extract reusable task-context resolution into a dedicated `ConversationContextManager`: retain unmentioned slots only for a confirmed continuation, replace explicitly changed slots, switch task/domain for a new topic, support explicit clearing, and expire stale context. For example, `Kalau Jumat?` should retain the active doctor specialty and change the date, while `Apotek buka jam berapa?` must switch to a pharmacy task without carrying doctor-specific slots. This is planned, not implemented. See [the phase design](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
-
-
-## Current context-aware healthcare tasks (16 December 2026)
+## Current context-aware healthcare tasks (17 December 2026)
 
 The coordinator now supports two deterministic task families: doctor availability and pharmacy opening hours. The context resolver uses the persisted conversation pending-action state to continue a task, merge explicitly supplied entities, and switch when a new task is detected. The first implementation includes task timestamps/expiration, reset detection, and provenance for doctor entities. It remains an initial slice rather than a complete general workflow engine.
 
@@ -273,3 +270,10 @@ The seeded pharmacy directory contains fictional demonstration records only. See
 ### Focused verification snapshot
 
 On 16 December 2026, the developer reported 9 passing tests for `apps.chat.tests.test_pharmacy_context_switching` and 2 passing tests for `apps.healthcare.test_pharmacy_services`. Manual testing also confirmed doctor follow-up date retention, doctor-to-pharmacy switching, pharmacy weekday follow-up, and switching back to doctor availability. This is a focused verification snapshot, not a claim that the full backend suite was run.
+
+
+### Next-available doctor follow-ups and Indonesian phrasing (17 December 2026)
+
+Doctor availability responses now keep the canonical specialty identifier for database queries while carrying a separate `specialty_label` for user-facing wording. For example, `dokter jantung` is queried as `Cardiology` but remains `dokter jantung` in Indonesian responses. When no doctor is available, the response leads with a human-readable date, for example: `Maaf, untuk tanggal 18 Desember 2026, tidak ada dokter jantung yang tersedia.` The clarification for an unspecified specialty is `Anda ingin bertemu dokter umum atau spesialis?`.
+
+The deterministic `FIND_NEXT_AVAILABLE_DOCTOR` intent handles explicit questions such as `Jadi dokter jantung adanya kapan?`. In an existing completed doctor-availability task, the coordinator retains the specialty and facility, then searches dates after the previously checked date and returns the earliest date with available intervals. The previous date is not reused as a fixed query date. Availability remains sourced from `get_available_doctors`; neither NLU nor the response formatter invents a schedule. Regression tests cover the exact Indonesian follow-up, specialty label preservation, date formatting, and the clarification wording.

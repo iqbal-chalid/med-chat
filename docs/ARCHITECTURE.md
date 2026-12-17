@@ -47,7 +47,7 @@ This separation avoids requiring the application domain and Flutter contract to 
 - `AIProviderError`: normalized provider failure.
 - `get_responder()`: selects the provider from Django settings.
 
-The provider is selected through `AI_PROVIDER`. Gemma configuration is environment-driven. The rule-based `NLUEngine` currently recognizes greetings, selected date/time phrases, and a subset of doctor-availability requests. The coordinator handles these deterministically and sends unhandled messages to the AI responder. Date/time phrase coverage and relative date-range handling are incomplete; questions that fall through to Gemma can still receive incorrect calendar answers.
+The provider is selected through `AI_PROVIDER`. Gemma configuration is environment-driven. The rule-based `NLUEngine` currently recognizes greetings, selected date/time phrases, and a subset of doctor-availability requests. The coordinator handles these deterministically and sends unhandled messages to the AI responder. Date/time phrase coverage still has gaps. Calendar-week and calendar-month doctor-availability ranges are now supported, while arbitrary explicit ranges remain incomplete; questions that fall through to Gemma can still receive incorrect calendar answers.
 
 ### Healthcare
 
@@ -174,10 +174,8 @@ The current Django backend includes `apps.configuration`, which provides global 
 
 The Django `Message` model now has a nullable self-referencing `reply_to` foreign key. The message creation flow sets it on each generated ASSISTANT response, and the serializer returns the related USER message UUID as a read-only field. Flutter maps that server UUID to the stable local USER message identity and persists it in Drift schema v7. This keeps response pairing deterministic across offline synchronization and application restarts; older messages without an explicit association continue through the legacy compatibility path. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
-## Conversation context manager status (16 December 2026)
+## Conversation context manager implementation (17 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+`ConversationContextManager` is implemented between current-message NLU and domain orchestration. The initial slice supports doctor-availability and pharmacy-hours continuation, explicit entity updates, task switching, reset detection, task timestamps/expiration, and entity provenance. It is intentionally narrower than a general workflow engine; broader task schemas, explicit-clearing semantics, ambiguity handling, and suspend/resume policy remain future work. See [Conversation Context Manager](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
 
-## Planned conversation context management
-
-The next planned architecture increment is a backend `ConversationContextManager` between current-message NLU and domain orchestration. It will resolve continue/modify/switch/reset decisions, merge entities with explicit not-mentioned/changed/cleared semantics, and enforce task-scoped context lifecycle/expiration. It must remain domain-neutral; doctor availability and pharmacy information provide task-specific slot definitions and services. See [the phase design](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
+Doctor availability now supports specific dates, calendar weeks, and calendar months. Month requests are expanded to full calendar boundaries and searched date by date. Facility discovery remains a separate planned capability: general facility listing must not inherit active doctor context, while specialty-filtered facility listing must return facilities only, without doctor schedules.

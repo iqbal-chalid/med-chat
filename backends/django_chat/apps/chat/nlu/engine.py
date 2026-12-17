@@ -49,6 +49,7 @@ class NLUEngine:
                 Intent.GREETING,
                 Intent.DATE_TIME,
                 Intent.FIND_AVAILABLE_DOCTORS,
+                Intent.FIND_NEXT_AVAILABLE_DOCTOR,
             ):
                 requires_ai = False
             else:
@@ -99,6 +100,7 @@ class NLUEngine:
             intent in detected_intents
             for intent in (
                 Intent.FIND_AVAILABLE_DOCTORS,
+                Intent.FIND_NEXT_AVAILABLE_DOCTOR,
                 Intent.FIND_CLINIC_HOURS,
                 Intent.FIND_PHARMACY_HOURS,
                 Intent.DATE_TIME,

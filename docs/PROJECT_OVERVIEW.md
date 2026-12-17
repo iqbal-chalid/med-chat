@@ -84,9 +84,12 @@ Doctor specialties are normalized into `MedicalSpecialty` records. A `DoctorAssi
 
 The current work is a healthcare domain and availability foundation, **not a complete appointment-booking product**. Appointment persistence/model/admin support exists, but public booking/list/cancellation API workflows and production booking safeguards are not complete.
 
-### Calendar context for AI
+### Deterministic calendar and doctor-availability ranges
 
-Django supplies Gemma with current date/time and calendar context in the configured `Asia/Jakarta` timezone. The NLU coordinator now also answers recognized date/time questions deterministically using Django's local clock, avoiding inference for phrases covered by the rules. Coverage is incomplete: the evaluation phrase `Sekarang tanggal berapa? Sebutkan tanggal hari ini...` still routed to AI. Relative date ranges such as `minggu depan` also need more complete extraction and validation. The earlier observation that Gemma can misstate a next-week date remains relevant whenever a calendar question reaches the AI fallback.
+Django supplies Gemma with current date/time context in `Asia/Jakarta`. Recognized date/time requests can also be answered directly from Django's clock. Doctor availability accepts a specific date, a Monday–Sunday calendar week (`minggu ini` / `minggu depan`, `this week` / `next week`), or a calendar month (`bulan ini` / `bulan depan`, `this month` / `next month`). Month extraction handles year rollover and calendar month length. The coordinator searches each date in the requested range, clamps a current-month range to today, and presents the nearest available day with its schedule intervals plus a list of other available days.
+
+The explicit month-range follow-up takes precedence over an earlier week context. The demonstration schedule fixture currently ends on 31 December 2026, so a January 2027 search returns no availability unless January schedules are added. Week/month support is implemented for doctor-availability queries; arbitrary user-defined date intervals and all natural-language calendar phrasings are not supported. Questions that miss deterministic rules can still reach Gemma and may receive incorrect calendar answers.
+
 
 ## 5. Responsibility boundaries
 
@@ -140,6 +143,7 @@ The latest recorded backend verification for the healthcare and AI-context work:
 - `python manage.py seed_healthcare` created/updated 3 facilities, 11 departments, and 10 doctors with schedules covering 1 November–31 December 2026.
 - `python manage.py test apps.healthcare` passed 10 tests in the earlier healthcare verification.
 - The complete Django test suite passed 35 tests in an earlier recorded full-suite run.
+- On 17 December 2026, the developer ran the focused doctor-schedule/NLU regression command across `test_doctor_schedule_presentation`, `test_doctor_availability_phrasing`, `test_coordinator_next_available`, and `test_nlu_engine`: **46 tests passed**. This was a focused run, not a full-suite run.
 - In the 3 December 2026 session, `python manage.py test apps.chat` passed 26 tests.
 - The dynamic calendar context function returned the expected current/next-week ranges in Django shell in the earlier verification.
 - The 3 December NLU/AI evaluation passed 11/11 cases; five routed to NLU and six to AI, with 345.94 seconds of aggregate AI inference.
@@ -149,7 +153,8 @@ These are development verification results, not production certification. Rerun 
 
 ## 9. Planned, not yet implemented
 
-- Expand deterministic calendar/date-time NLU coverage, including current-date phrasing variants and relative date ranges.
+- Expand deterministic calendar/date-time NLU coverage for current-date phrasing variants, weekdays in an already-selected week, and arbitrary explicit date ranges.
+- Add facility discovery as separate intents: list all registered facilities without carrying over doctor context, or list facilities supporting an explicitly named specialty. These responses should list facilities only, not doctor schedules.
 - Provider-neutral structured AI response contract.
 - General action registry and secure action executor.
 - General workflow engine and workflow instance persistence.
@@ -233,3 +238,9 @@ Django `Message.reply_to` is a nullable self-referencing foreign key. When the c
 The initial backend context-manager slice is implemented: task continuation, partial entity updates, doctor/pharmacy task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed Cardiology retention across a date follow-up, pharmacy context retention across a weekday follow-up, and switching back to General Practice availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain future work; see [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
 
 Pharmacy opening hours are currently stored as JSON in `AppSetting` rather than a normalized pharmacy model. The bundled seed records are fictional demo data and must be replaced with verified records before production use. See [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md).
+
+## 15. Conversation context and facility-discovery boundary (17 December 2026)
+
+`ConversationContextManager` is now implemented as a domain-light backend component. The current slice supports doctor-availability and pharmacy-hours continuation, partial entity updates, task switching, explicit reset detection, timestamps/expiration, and doctor-entity provenance. It is not a general workflow engine and does not imply that every future task family is supported.
+
+Facility discovery remains a separate planned capability. A general request for available clinics/hospitals should list all registered facilities without inheriting the current specialty/date. A specialty-qualified request should list facilities supporting that specialty, still without doctor names or appointment schedules. Neither behavior should be implemented by replaying the previous doctor-availability response.

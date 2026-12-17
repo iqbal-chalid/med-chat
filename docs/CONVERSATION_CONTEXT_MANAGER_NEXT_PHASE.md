@@ -1,10 +1,12 @@
-# Next Phase: Conversation Context Manager
+# Conversation Context Manager — Implementation and Next Phase
 
-**Status:** Initial implementation verified — generic context resolution, task timestamps/expiration, reset detection, doctor entity provenance, and doctor/pharmacy task switching are implemented. Broader context lifecycle and domain coverage remain future work.
+**Status:** Initial implementation verified. The current backend includes generic task-context resolution, entity merging/provenance, task timestamps/expiration, reset detection, and doctor/pharmacy task switching. Broader lifecycle and domain coverage remain future work.
+
+**Last updated:** 17 December 2026
 
 ## Purpose
 
-Introduce a reusable Django-side context-resolution component so MedChat can understand follow-up messages, update only the information the user changes, and switch cleanly between unrelated healthcare topics. The initial implementation has now been exercised with doctor-to-pharmacy and pharmacy-to-doctor conversations. This document records the broader design and remaining work beyond that first verified slice.
+The reusable Django-side context-resolution component is now implemented as `apps.chat.coordination.context_manager.ConversationContextManager`. It helps MedChat understand supported follow-up messages, update explicitly supplied entities, and switch between the currently supported doctor-availability and pharmacy-hours tasks. This document records the broader design and remaining work beyond that first verified slice.
 
 The manager should be domain/task-aware without being permanently tied to doctor availability. Doctor schedules, pharmacy information, appointment booking, and future healthcare capabilities should be able to use the same conversation-context mechanism.
 
@@ -49,21 +51,21 @@ The merge operation must distinguish:
 
 Do not use a naive dictionary merge as the complete implementation. It does not capture explicit clearing, confidence, provenance, ambiguity, task boundaries, or expiration.
 
-## Proposed request flow
+## Request flow in the current implementation
 
-1. Receive the authenticated message and load the conversation's current context state.
-2. Run the existing NLU pipeline to obtain the current intent and extracted entities, including confidence/diagnostic information where available.
-3. Resolve whether the message continues, modifies, switches, or resets the active task.
-4. Merge entities according to the rules above, scoped to the selected task/domain.
+1. Receive the authenticated message and load the conversation's persisted `pending_action` context.
+2. Run NLU for the current message and extract its intent/entities.
+3. Resolve whether the message continues, modifies, switches, resets, or leaves the active task unresolved.
+4. Merge explicitly extracted non-null entities and record current-message provenance.
 5. Validate required slots and ask only for information that is genuinely missing or ambiguous.
 6. Invoke the relevant Django domain service when the task is complete.
-7. Persist the updated context and return the response with the resolved task state.
+7. Persist the updated pending-action context and return the response.
 
 The backend remains authoritative. Flutter remains a presentation/client layer and must not implement healthcare intent resolution or context merging.
 
 ## Component boundaries
 
-Create a dedicated `ConversationContextManager` (name may be refined during implementation) rather than continuing to grow special-case logic inside `ConversationCoordinator`.
+Keep `ConversationContextManager` as a dedicated component rather than continuing to grow special-case logic inside `ConversationCoordinator`.
 
 - `NLUEngine`: classify the current message and extract current-message entities; it should not independently decide that old entity values remain valid.
 - `ConversationContextManager`: resolve task continuity/switching, merge or clear values, track lifecycle/provenance, and identify missing slots.
@@ -123,11 +125,11 @@ Use fixed dates and controlled clocks in tests. Assert intent, resolved task, me
 - Routed doctor request entity updates through the context manager and retained the existing doctor schedule service.
 - Added unit and coordinator regression tests for context merge, task switching, reset, expiration, and pharmacy follow-ups.
 
-The current slice is intentionally limited. Pharmacy location/services, full task schemas, richer ambiguity handling, and complete lifecycle/resumption policies remain future work.
+The current slice is intentionally limited. Pharmacy location/services, full task schemas, richer ambiguity handling, and complete lifecycle/resumption policies remain future work. The current TTL is 30 minutes. Legacy pending-action records without timestamps remain compatible and are not expired until a later successful context resolution timestamps them. The current TTL is 30 minutes. Legacy pending-action records without timestamps remain compatible and are not expired until a later successful context resolution timestamps them. The current TTL is 30 minutes. Legacy pending-action records without timestamps remain compatible and are not expired until a later successful context resolution timestamps them.
 
-## Completion criteria
+## Remaining completion criteria
 
-The phase is complete when task continuation, modification, switching, reset, and expiration are represented explicitly; the required tests pass; existing doctor availability and next-available flows remain intact; and the behavior and persistence contract are documented. Until then, this document is a plan, not a statement of implemented capability.
+The initial component is implemented, but the broader context-management phase is not complete. Remaining work includes richer task schemas, explicit-clearing semantics, ambiguity/confidence handling, a documented suspend/resume policy, broader task-family coverage, and tests for every supported lifecycle transition. Existing doctor-availability, next-available, and pharmacy-hours flows must remain regression-tested. This component is not the general Action/Workflow engine described by the platform specifications.
 
 
 ## Verified initial implementation (16 December 2026)
@@ -143,3 +145,10 @@ The following manual conversation was exercised successfully against the develop
 The developer also reported 9 passing tests in `apps.chat.tests.test_pharmacy_context_switching` and 2 passing tests in `apps.healthcare.test_pharmacy_services`. These focused results do not imply that the entire Django or Flutter suite was rerun.
 
 The pharmacy directory currently uses fictional demo records stored in the `pharmacy_directory` AppSetting. It does not yet provide pharmacy entity selection, live/open-now semantics, public-holiday overrides, overnight intervals crossing midnight, or a normalized pharmacy model. See [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md).
+
+
+## Doctor availability calendar-range update (17 December 2026)
+
+The doctor-availability coordinator now accepts full calendar-month ranges as well as calendar-week ranges. `bulan depan` / `next month` resolve to the next calendar month's first and last dates; `bulan ini` / `this month` resolve to the current calendar month. The coordinator searches each date in the range and an explicit new range takes precedence over a previously stored date range. The 17 December 2026 focused schedule/NLU regression run passed 46 tests.
+
+Facility discovery is not part of this context-manager implementation. General facility listing and specialty-filtered facility listing must be separate requests; neither should inherit a prior doctor schedule or return appointment intervals.

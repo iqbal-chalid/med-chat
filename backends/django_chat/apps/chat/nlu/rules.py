@@ -59,6 +59,15 @@ class RuleBasedIntentDetector:
         r"\bsaya butuh\b",
         r"\bsaya mencari\b",
         r"\bsaya ingin\b",
+        # Common Indonesian ways to express an intention to visit a doctor.
+        # These are safe when paired with a doctor/specialty mention because
+        # _is_doctor_availability_question checks for that separately.
+        r"\bsaya mau\b",
+        r"\bmau ke\b",
+        r"\bingin ke\b",
+        r"\bingin periksa\b",
+        r"\bperiksa ke\b",
+        r"\bberobat ke\b",
         r"\bcari(?:kan)?\b",
         r"\bbutuh\b",
         r"\bingin bertemu\b",
@@ -86,6 +95,15 @@ class RuleBasedIntentDetector:
         r"\bklinik\s+(?:buka|tutup)\b",
         r"\brumah sakit\s+(?:buka|tutup)\b",
         r"\b(?:klinik|rumah sakit)\s+(?:beroperasi|operasional)\b",
+    )
+
+    NEXT_AVAILABILITY_PATTERNS = (
+        r"\badanya\s+kapan\b",
+        r"\bkapan\s+(?:dokter\s+)?(?:tersedia|ada)\b",
+        r"\bjadwal\s+terdekat\b",
+        r"\bnext\s+available\b",
+        r"\bearliest\s+availability\b",
+        r"\bwhen\s+(?:is|are)\s+the\s+next\b",
     )
 
     AVAILABILITY_PATTERNS = (
@@ -116,6 +134,9 @@ class RuleBasedIntentDetector:
         )
         self._availability_patterns = tuple(
             re.compile(pattern) for pattern in self.AVAILABILITY_PATTERNS
+        )
+        self._next_availability_patterns = tuple(
+            re.compile(pattern) for pattern in self.NEXT_AVAILABILITY_PATTERNS
         )
         self._pharmacy_hours_patterns = tuple(
             re.compile(pattern) for pattern in self.PHARMACY_HOURS_PATTERNS
@@ -194,6 +215,17 @@ class RuleBasedIntentDetector:
 
         # 2. Healthcare service requests
         matched_intents = []
+
+        has_doctor = self._matches_any(self._doctor_patterns, normalized)
+        asks_for_next_availability = self._matches_any(
+            self._next_availability_patterns, normalized
+        )
+        if has_doctor and asks_for_next_availability:
+            return NLUResult(
+                intent=Intent.FIND_NEXT_AVAILABLE_DOCTOR,
+                confidence=0.99,
+                requires_ai=False,
+            )
 
         if self._is_doctor_availability_question(normalized):
             matched_intents.append(Intent.FIND_AVAILABLE_DOCTORS)

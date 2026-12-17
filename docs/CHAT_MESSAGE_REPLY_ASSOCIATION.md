@@ -77,7 +77,3 @@ The Django database/API inspection also showed that older messages may have `rep
 - [Django Chat Backend Guide](backends/django_chat/README.md)
 - [Project Overview](PROJECT_OVERVIEW.md)
 - [Development Roadmap](DEVELOPMENT_ROADMAP.md)
-
-## Conversation context manager status (16 December 2026)
-
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.

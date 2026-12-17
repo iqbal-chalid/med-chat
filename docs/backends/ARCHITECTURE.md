@@ -1,7 +1,7 @@
 # MedChat — Backend Architecture
 
 **Status:** Current architecture and implementation record  
-**Last updated:** 16 December 2026
+**Last updated:** 17 December 2026
 
 ## 1. Purpose
 
@@ -56,7 +56,7 @@ backends/django_chat/
 
 `apps.chat.responders` defines `BaseResponder`, `SimpleResponder`, `GemmaResponder`, `AIProviderError`, and `get_responder()`. The provider is selected through `AI_PROVIDER`. Gemma settings include endpoint, model, timeout, timezone, and system prompt.
 
-Django supplies dynamic date/time/calendar context calculated in `Asia/Jakarta` to AI requests. Before the provider is called, `ConversationCoordinator` runs the rule-based NLU engine. The first deterministic rules cover greetings, selected date/time patterns, and a subset of doctor-availability requests. Exact date/time handling is now partly deterministic, but phrasing coverage and relative date-range handling remain incomplete. Calendar questions that fall through to Gemma can still be answered incorrectly.
+Django supplies dynamic date/time/calendar context calculated in `Asia/Jakarta` to AI requests. Before the provider is called, `ConversationCoordinator` runs the rule-based NLU engine. The first deterministic rules cover greetings, selected date/time patterns, and a subset of doctor-availability requests. Exact date/time handling is partly deterministic, phrasing coverage still has gaps, and calendar-week ranges are now supported for doctor availability; weekend and arbitrary explicit ranges remain incomplete. Calendar questions that fall through to Gemma can still be answered incorrectly.
 
 For recognized doctor-availability requests, the NLU layer extracts specialty/date/facility parameters and the coordinator calls the healthcare availability service directly. Missing/ambiguous parameters can result in clarification. The healthcare service remains the source of schedule truth; the AI model is not allowed to invent doctors or times.
 
@@ -114,6 +114,6 @@ The Django modular monolith now includes `apps.configuration`. It exposes a publ
 
 Migration `0007_message_reply_to` adds a nullable self-referencing foreign key to `Message`. The message-create flow assigns the originating USER message to the generated ASSISTANT response, and the API serializer exposes the related UUID through the read-only `reply_to` field. This complements, but is distinct from, `client_message_id` idempotency. See [Persistent Reply Association](../CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
-## Conversation context manager status (16 December 2026)
+## Conversation context manager implementation (17 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+`ConversationContextManager` is implemented for the current doctor-availability and pharmacy-hours task families. It handles supported follow-up retention, entity updates, task switching, explicit reset detection, timestamps/expiration, and entity provenance. It is not a general Action/Workflow engine; broader task schemas and lifecycle policies remain future work. Doctor availability supports calendar-week and calendar-month date ranges. Facility discovery remains a separate unimplemented feature. See [Conversation Context Manager](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) and [Conversation Coordination](django_chat/CONVERSATION_COORDINATION.md).

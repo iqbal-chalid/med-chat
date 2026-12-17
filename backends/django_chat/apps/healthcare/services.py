@@ -1,6 +1,7 @@
 from datetime import date, time
 
 from django.db.models import Q
+from django.utils import timezone
 
 from .models import (
     Appointment,
@@ -87,6 +88,33 @@ def _get_free_intervals(
         )
 
     return free_intervals
+
+
+def get_facilities_for_specialty(specialty: str) -> list[dict]:
+    """Return active facilities with current or upcoming assignments for a specialty."""
+    if not specialty or not specialty.strip():
+        return []
+
+    today = timezone.localdate()
+    assignments = (
+        DoctorAssignment.objects.filter(
+            _specialty_query(specialty),
+            is_active=True,
+            doctor__is_active=True,
+            facility__is_active=True,
+        )
+        .filter(Q(effective_to__isnull=True) | Q(effective_to__gte=today))
+        .values("facility_id", "facility__name")
+        .distinct()
+        .order_by("facility__name")
+    )
+    return [
+        {
+            "facility_id": item["facility_id"],
+            "facility_name": item["facility__name"],
+        }
+        for item in assignments
+    ]
 
 
 def get_available_doctors(

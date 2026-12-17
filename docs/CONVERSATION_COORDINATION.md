@@ -88,15 +88,17 @@ The English greeting is also a fixed coordinator response. Neither greeting invo
 
 ### Doctor-availability behavior
 
-For a recognized availability request, the entity extractor supplies available values such as specialty, date, and optional facility ID. The coordinator:
+For a recognized availability request, the entity extractor supplies specialty, a specific date or calendar-week/calendar-month range, optional time period, and optional facility ID. The coordinator:
 
 1. Requests a specialty when it is missing.
-2. Requests a date when it is missing or not understood.
-3. Rejects dates earlier than `timezone.localdate()`.
-4. Calls `get_available_doctors(scheduled_date=..., specialty=..., facility_id=...)`.
-5. Formats only the returned doctor/facility/interval data.
+2. Requests a date or week when neither is supplied.
+3. Rejects dates earlier than `timezone.localdate()` and clips a current-week/current-month range to today.
+4. Calls `get_available_doctors(scheduled_date=..., specialty=..., facility_id=...)` for each date in a requested week or month. Calendar-month boundaries include year rollover and variable month lengths.
+5. When the date is not yet known, discovers clinics that offer the specialty and requests an explicit numbered choice if multiple clinics match; a single matching clinic is selected automatically. If a date is already supplied, clinic selection is based on that date's actual availability.
+6. For a week or month range, shows the nearest available day and its appointment intervals, then lists other days with availability. An explicit new month range overrides a previous date range.
+7. Formats only returned appointment intervals. Department and general working hours are intentionally omitted from patient-facing schedule results.
 
-The healthcare service remains authoritative. The NLU layer must not invent doctors, facilities, or schedule intervals.
+The healthcare service remains authoritative. The NLU layer must not invent doctors, facilities, or schedule intervals. A clinic choice is stored by facility ID, not by its display number, so the choice remains stable across turns. When multiple clinics match, the patient chooses a clinic before being asked for a date.
 
 ## 5. AI fallback and provider boundary
 
@@ -140,7 +142,7 @@ The latest source-labelled run shows useful remaining work:
 - The test phrase asking for today's date was routed to AI. The current date/time patterns do not yet cover every natural-language variation.
 - The phrase asking whether a general practitioner is available today was routed to AI. The current availability rule requires both a doctor term and a configured availability term; the wording using `ada` is not yet recognized.
 - The request asking which specialties are available was routed through the doctor-availability NLU path, but there is not yet a dedicated `LIST_AVAILABLE_SPECIALTIES` intent/service response. A non-empty clarification response must not be treated as proof that a specialty catalogue was returned.
-- The “next week” dermatologist request was routed to NLU, but relative date-range handling and a full week-range availability query are not yet established. Asking the user for a specific date is a valid clarification, not a completed search.
+- Relative calendar-week and calendar-month ranges are extracted and searched day by day. Responses show the nearest available date and list the other dates with availability; clinic selection is requested only when multiple facilities match. The seeded healthcare schedule fixture currently ends on 31 December 2026, so January 2027 can return no results until additional schedules are seeded.
 - Intent rules are pattern-based and can miss paraphrases, punctuation, or mixed-language phrasing.
 - The current test set needs stronger semantic assertions for doctor/specialty/date results; non-empty response validation alone is insufficient.
 
@@ -148,7 +150,8 @@ The latest source-labelled run shows useful remaining work:
 
 1. Add explicit rules and tests for the phrases that currently fall through to AI, starting with `ada dokter umum hari ini` and common current-date variants.
 2. Add a dedicated list-available-specialties intent backed by the healthcare data/service layer.
-3. Define date-range entities and service behavior for `minggu depan`, `weekend`, and explicit date ranges before routing them as successful searches.
+3. Extend date interpretation for weekday follow-ups within an already selected range and arbitrary explicit date ranges.
+4. Add separate facility-discovery behavior: list all registered facilities for general questions, or list only facilities supporting an explicitly named specialty. These responses should not include schedules.
 4. Add NLU unit tests for positive matches, negative matches, ambiguity, missing entities, English/Indonesian, and mixed-language input.
 5. Strengthen benchmark validators to check expected intent and meaningful domain output, not only non-empty response text.
 6. Keep AI as a safe fallback when rules cannot confidently handle the request.
@@ -238,15 +241,11 @@ The current synchronization implementation is a durable, chat-specific queue: `C
 
 The coordinator-backed message creation path stores the originating USER message on each generated ASSISTANT record through `Message.reply_to`. This relationship is separate from the client idempotency UUID. The serializer returns the read-only UUID, and the Flutter client stores the resolved local relationship for display and restart persistence. See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
-## Conversation context manager status (16 December 2026)
+## Conversation context manager implementation (17 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The backend `ConversationContextManager` is implemented for supported doctor-availability and pharmacy-hours tasks. It provides follow-up retention, explicit entity updates, task switching, reset detection, timestamps/expiration, and entity provenance. The initial implementation is deliberately limited and is not a general Action/Workflow engine. See [Conversation Context Manager](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
 
 
-## Current doctor/pharmacy context behavior (16 December 2026)
+## Facility discovery — planned (17 December 2026)
 
-The current implementation supports doctor availability and pharmacy opening-hours tasks with cross-turn context retention and task switching. For example, `Kalau Jumat?` retains the active doctor specialty and changes the date; `Kalau hari Minggu?` retains the pharmacy task and changes the requested day; a new doctor-availability request switches back from pharmacy to doctors. The initial context manager also supports reset detection, task timestamps/expiration, and doctor-entity provenance.
-
-Pharmacy opening hours are read from `AppSetting` key `pharmacy_directory`, not from a normalized pharmacy model. The seed command provides fictional demo records only. See [Pharmacy Data Setup](backends/django_chat/PHARMACY_DATA_SETUP.md), [Healthcare Domain](backends/django_chat/HEALTHCARE.md), and the [canonical Conversation Coordination guide](backends/django_chat/CONVERSATION_COORDINATION.md).
-
-Developer-reported focused verification on 16 December 2026: 9 tests passed in `apps.chat.tests.test_pharmacy_context_switching` and 2 passed in `apps.healthcare.test_pharmacy_services`.
+Facility listing is distinct from doctor availability. A general question such as `klinik yang tersedia di mana saja?` should list all registered facilities without inheriting the active specialty or date. A question such as `klinik untuk jantung di mana saja?` should list facilities supporting cardiology, without doctor names, dates, or schedules. These dedicated routes are not implemented yet; see [Healthcare Domain](backends/django_chat/HEALTHCARE.md).

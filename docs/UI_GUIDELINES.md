@@ -159,6 +159,17 @@ A failure to generate an AI response should be presented in the context of the u
 
 Use a visually distinct error treatment with sufficient spacing from the associated message bubble. A transient generation error is presentation state, not a chat message, and must not be added to persisted conversation history. When the user switches conversations, the error must remain associated with its original conversation and message.
 
-## Conversation context manager status (16 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+## Backend-owned conversation context (17 December 2026)
+
+Follow-up interpretation, task switching, date-range resolution, and healthcare lookups remain backend responsibilities. Flutter should render the response and supported interaction state; it should not infer or merge doctor specialty/date context locally. Facility-discovery responses are expected to be plain facility lists, not schedule cards, unless a later server-driven UI contract explicitly specifies otherwise.
+
+
+## Backend-owned conversation context (17 December 2026)
+
+Follow-up interpretation, task switching, date-range resolution, and healthcare lookups remain backend responsibilities. Flutter should render the response and supported interaction state; it should not infer or merge doctor specialty/date context locally. Facility-discovery responses are expected to be plain facility lists, not schedule cards, unless a later server-driven UI contract explicitly specifies otherwise.
+
+
+## Backend-owned conversation context (17 December 2026)
+
+Follow-up interpretation, task switching, date-range resolution, and healthcare lookups remain backend responsibilities. Flutter should render the response and supported interaction state; it should not infer or merge doctor specialty/date context locally. Facility-discovery responses are expected to be plain facility lists, not schedule cards, unless a later server-driven UI contract explicitly specifies otherwise.

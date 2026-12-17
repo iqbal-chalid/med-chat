@@ -227,6 +227,23 @@ class EntityExtractorRelativeWeekTests(TestCase):
     def test_bare_minggu_depan_is_not_interpreted_as_sunday(self):
         self.assertIsNone(self.extractor.extract_date("minggu depan"))
 
+    def test_minggu_depan_extracts_next_calendar_week_range(self):
+        self.assertEqual(
+            self.extractor.extract_date_range("minggu depan"),
+            {
+                "start_date": "2026-12-14",
+                "end_date": "2026-12-20",
+                "label": "minggu depan",
+            },
+        )
+
+    def test_named_weekday_with_minggu_depan_remains_a_single_date(self):
+        self.assertIsNone(self.extractor.extract_date_range("minggu depan Senin"))
+        self.assertEqual(
+            self.extractor.extract_date("minggu depan Senin"),
+            "2026-12-21",
+        )
+
     def test_besok_still_resolves_to_tomorrow(self):
         self.assertEqual(
             self.extractor.extract_date("besok"),
@@ -237,6 +254,47 @@ class EntityExtractorRelativeWeekTests(TestCase):
         self.assertEqual(
             self.extractor.extract_date("hari minggu"),
             "2026-12-13",
+        )
+
+    def test_bulan_depan_extracts_next_calendar_month_across_year_boundary(self):
+        self.assertEqual(
+            self.extractor.extract_date_range("untuk bulan depan"),
+            {
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-31",
+                "label": "bulan depan",
+            },
+        )
+
+    def test_next_month_extracts_english_calendar_month(self):
+        self.assertEqual(
+            self.extractor.extract_date_range("next month"),
+            {
+                "start_date": "2027-01-01",
+                "end_date": "2027-01-31",
+                "label": "next month",
+            },
+        )
+
+    def test_bulan_ini_extracts_current_calendar_month(self):
+        self.assertEqual(
+            self.extractor.extract_date_range("bulan ini"),
+            {
+                "start_date": "2026-12-01",
+                "end_date": "2026-12-31",
+                "label": "bulan ini",
+            },
+        )
+
+    def test_next_month_calculates_february_in_a_new_year(self):
+        extractor = EntityExtractor(today_provider=lambda: date(2027, 1, 19))
+        self.assertEqual(
+            extractor.extract_date_range("bulan depan"),
+            {
+                "start_date": "2027-02-01",
+                "end_date": "2027-02-28",
+                "label": "bulan depan",
+            },
         )
 
 

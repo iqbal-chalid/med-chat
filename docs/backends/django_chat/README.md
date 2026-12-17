@@ -6,7 +6,7 @@ This directory contains MedChat's Django REST Framework backend. The service is 
 - `apps.chat`: Conversation and Message models/APIs, rule-based NLU, conversation coordination, and AI responders.
 - `apps.healthcare`: facilities, departments, doctors, specialties, schedules, appointments, doctor availability, and configuration-backed pharmacy hours.
 
-**Last updated:** 12 December 2026
+**Last updated:** 17 December 2026
 
 ## Current Status
 
@@ -25,7 +25,9 @@ Implemented:
 - Automated chat, account, and healthcare tests. The latest recorded full Django suite passed 54 tests before the deferred simultaneous-first-submission test was added; see [Chat Message Idempotency](../../CHAT_MESSAGE_IDEMPOTENCY.md) for the exact verification boundary.
 - Flutter integration for login and the basic conversation/message API flow, manually verified from Flutter Web.
 - Rule-based NLU engine and conversation coordinator run before the AI responder.
-- Deterministic handling of recognized greetings, selected date/time phrases, and a subset of doctor-availability requests.
+- Deterministic handling of recognized greetings, selected date/time phrases, doctor-availability requests, and pharmacy-hours requests.
+- Doctor availability supports specific dates, Monday–Sunday calendar weeks, and full calendar months in Indonesian and English; month ranges handle year rollover and are searched date by date.
+- `ConversationContextManager` retains supported doctor/pharmacy task context, merges explicit entity updates, detects resets, and expires timestamped context after its configured TTL.
 - AI fallback through the `BaseResponder` abstraction for unhandled/open-ended requests.
 - `GemmaResponder` integration with the local LiteRT-LM OpenAI-compatible endpoint.
 - `SimpleResponder` as a fixed development/test provider.
@@ -460,10 +462,12 @@ The `Message` model includes a nullable self-referencing `reply_to` foreign key.
 
 Verification: `python manage.py migrate` applied `chat.0007_message_reply_to`; `python manage.py makemigrations --check --dry-run` reported no model drift; and `python manage.py test apps.chat.tests.test_message_api.MessageAPITests` passed 19 tests. The broader simultaneous-first-submission scenario remains deferred because of the known SQLite `database table is locked` limitation. See [Persistent Reply Association](../../CHAT_MESSAGE_REPLY_ASSOCIATION.md).
 
-## Conversation context manager status (16 December 2026)
+## Doctor schedule date-range verification (17 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The developer ran the following focused regression command successfully: 46 tests passed across schedule presentation, doctor-availability phrasing, next-available coordination, and NLU/entity extraction.
 
-## Planned next phase: Conversation Context Manager
+```bash
+python manage.py test apps.chat.tests.test_doctor_schedule_presentation apps.chat.tests.test_doctor_availability_phrasing apps.chat.tests.test_coordinator_next_available apps.chat.tests.test_nlu_engine
+```
 
-The next planned backend improvement is a dedicated `ConversationContextManager` for multi-turn task continuity and topic switching. It should preserve unchanged entities, update changed entities, switch between domains such as doctor availability and pharmacy hours, and support reset/expiration. It is not yet implemented. See [the phase design](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
+This is not a full Django-suite result. The test coverage includes `bulan ini`, `bulan depan`, English `this/next month`, year rollover, full-month date scanning, and an explicit month range overriding a previously stored week range. The healthcare demo schedule fixture still ends on 31 December 2026, so later months require additional schedule data.

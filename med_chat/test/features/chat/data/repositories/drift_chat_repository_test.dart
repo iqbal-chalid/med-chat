@@ -171,6 +171,57 @@ void main() {
     });
 
     test(
+      'delete all clears local message content and retains remote tombstones',
+      () async {
+        final remoteConversationId = await repository.createConversation(
+          userId: 'test-user',
+        );
+        await repository.setRemoteConversationId(
+          conversationId: remoteConversationId,
+          remoteId: 'remote-conversation-1',
+        );
+        await repository.addMessage(
+          conversationId: remoteConversationId,
+          message: ChatMessage(
+            id: 'remote-client-message',
+            clientMessageId: 'remote-client-message',
+            sender: MessageSender.user,
+            content: 'Sensitive conversation content',
+            createdAt: DateTime.utc(2026, 12, 12),
+          ),
+        );
+
+        final localConversationId = await repository.createConversation(
+          userId: 'test-user',
+        );
+        await repository.addMessage(
+          conversationId: localConversationId,
+          message: ChatMessage(
+            id: 'local-client-message',
+            clientMessageId: 'local-client-message',
+            sender: MessageSender.user,
+            content: 'Local-only conversation content',
+            createdAt: DateTime.utc(2026, 12, 12),
+          ),
+        );
+
+        await repository.deleteAllConversations('test-user');
+
+        expect(await repository.getConversations('test-user'), isEmpty);
+        expect(
+          await repository.getPendingDeleteConversations(userId: 'test-user'),
+          hasLength(1),
+        );
+        expect(await repository.getMessages(remoteConversationId), isEmpty);
+        expect(await repository.getMessages(localConversationId), isEmpty);
+        expect(
+          await repository.getPendingMessages(userId: 'test-user'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
       'confirmed deletion removes the tombstone and cascades messages',
       () async {
         final conversationId = await repository.createConversation(

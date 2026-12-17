@@ -168,6 +168,17 @@ The Flutter client uses `PreferencesService` (`lib/core/storage/preferences_serv
 
 The configuration request is bounded by a short timeout and errors are handled as non-fatal. If the endpoint cannot be reached, the chat remains usable and simply omits the welcome. The current implementation waits for this bounded request before constructing the chat cubit; a future improvement may load chat immediately and retrieve configuration in the background.
 
-## Conversation context manager status (16 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+## Backend conversation behavior boundary (17 December 2026)
+
+Doctor/pharmacy follow-up context and calendar-week/month interpretation are resolved by Django. The Flutter client persists and renders the resulting messages; it does not own healthcare intent resolution or schedule lookup.
+
+
+## Backend conversation behavior boundary (17 December 2026)
+
+Doctor/pharmacy follow-up context and calendar-week/month interpretation are resolved by Django. The Flutter client persists and renders the resulting messages; it does not own healthcare intent resolution or schedule lookup.
+
+
+## Backend conversation behavior boundary (17 December 2026)
+
+Doctor/pharmacy follow-up context and calendar-week/month interpretation are resolved by Django. The Flutter client persists and renders the resulting messages; it does not own healthcare intent resolution or schedule lookup.

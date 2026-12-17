@@ -16,6 +16,7 @@ dependencies:
   shadcn_flutter: ^0.0.55
   shadcn_flutter_material: ^0.0.54
   flutter_bloc: ^9.1.1
+  provider: ^6.1.5+1
   drift: ^2.35.4
   drift_flutter: ^0.3.1
   path_provider: ^2.1.6

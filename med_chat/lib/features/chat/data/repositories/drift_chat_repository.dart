@@ -694,6 +694,12 @@ class DriftChatRepository implements ChatRepository {
 
       for (final conversation in conversations) {
         if (conversation.remoteId != null) {
+          // Clear message content from this device immediately while retaining
+          // the conversation tombstone needed to retry server-side deletion.
+          await (_database.delete(
+            _database.messages,
+          )..where((table) => table.conversationId.equals(conversation.id))).go();
+
           await (_database.update(
             _database.conversations,
           )..where((table) => table.id.equals(conversation.id))).write(

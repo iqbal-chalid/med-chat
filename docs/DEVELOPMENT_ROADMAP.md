@@ -51,11 +51,12 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 
 ### Calendar context and deterministic date/time routing
 
-- Django calculates current date/time and Monday–Sunday ranges for this week and next week using `Asia/Jakarta`.
-- The context function was checked in Django shell and returned correct boundaries for 1 December 2026.
-- The NLU coordinator now answers date/time phrases that match its current rules without invoking Gemma.
-- **Known coverage gap:** the evaluation wording `Sekarang tanggal berapa? Sebutkan tanggal hari ini...` still routed to AI. Relative date ranges such as `minggu depan` also need more complete entity extraction and domain-service handling.
-- Calendar questions that reach Gemma can still receive an incorrect date answer; deterministic handling is only partial, not complete.
+- Django supplies current date/time context in `Asia/Jakarta`; recognized date/time phrases can be answered without invoking Gemma.
+- Doctor availability supports specific dates, Monday–Sunday calendar weeks, and full calendar months in Indonesian and English.
+- Month range extraction handles December-to-January rollover and varying month lengths. The coordinator searches each date, clamps a current-month range to today, and presents the nearest available date plus other available dates.
+- Explicit month selection overrides a previous week range during a follow-up.
+- **Known coverage gap:** some current-date wording still routes to AI; named weekday follow-ups may need stronger context-aware date resolution, and arbitrary explicit date intervals remain future work.
+- The demo healthcare schedules currently end on 31 December 2026; future-period searches require schedule data for those dates.
 
 ### Performance baseline and AI response evaluation
 
@@ -82,12 +83,15 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 
 ## Verification snapshot
 
-Recorded results from the current development work (3 December 2026 unless otherwise noted):
+Recorded results from the current development work (dates are shown per check; these are development results, not release certification):
 
 | Check | Result |
 |---|---|
 | `python manage.py check` (3 Dec 2026) | No issues reported |
 | `python manage.py test apps.chat` (3 Dec 2026) | 26 tests passed |
+| Focused doctor schedule/NLU regression suite (17 Dec 2026) | 46 tests passed across four named test modules |
+| Focused doctor schedule/NLU regression suite (17 Dec 2026) | 46 tests passed across four named test modules |
+| Focused doctor schedule/NLU regression suite (17 Dec 2026) | 46 tests passed across four named test modules |
 | `test_ai_responses.py` coordinator evaluation (3 Dec 2026) | 11/11 cases successful; 5 NLU, 6 AI; 345.94 seconds aggregate AI inference |
 | Earlier AI evaluation baseline | 9 AI-invoked cases; 608.25 seconds aggregate inference |
 | Observed inference reduction | 262.31 seconds (approximately 43.1%) in the latest evaluation comparison |
@@ -101,18 +105,16 @@ Rerun the checks against the exact submission checkout. The results above are no
 
 ## Current stage and next priorities
 
-### Next phase — Conversation Context Manager (planned)
+### Conversation Context Manager — initial slice implemented
 
-Before expanding healthcare intents, introduce a reusable backend `ConversationContextManager`. It must preserve unchanged slots for follow-ups, update only explicitly changed values, switch task context when the user changes topic (for example, from doctor availability to pharmacy opening hours), support explicit reset, and prevent stale context reuse through a defined expiration policy. Keep this as a separate component from NLU classification and domain services. The detailed design and acceptance tests are in [Conversation Context Manager — Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
-
-The current doctor-availability and next-available behavior is the baseline to protect. Commit and preserve this working state before implementing the context manager; implementation must be incremental and regression-tested.
+The backend `ConversationContextManager` now resolves supported task continuation, entity updates, task switching, explicit resets, and context expiration. The verified task families are doctor availability and pharmacy hours. Keep this component separate from NLU classification and domain services; do not treat it as a general workflow engine. See [Conversation Context Manager](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for implementation boundaries and remaining acceptance work.
 
 ### 1. Expand deterministic NLU coverage
 
 - Add tests and rules for current-date phrases that currently fall through to AI.
-- Recognize common availability formulations such as `ada dokter umum hari ini`.
+- Add facility-discovery intents: list all registered facilities independently of active doctor context, and list facilities filtered by an explicitly named specialty. Do not include schedules in these facility-list responses.
 - Add a dedicated list-available-specialties intent backed by Healthcare data.
-- Define deterministic relative date-range handling before routing `minggu depan` as a completed availability search.
+- Extend deterministic doctor-availability date handling for weekday follow-ups within a selected week and arbitrary explicit ranges.
 - Add explicit positive/negative tests and improve semantic assertions in the AI evaluation cases.
 
 ### 2. Continue AI response evaluation across hardware
@@ -280,6 +282,16 @@ The simultaneous first-submission concurrency test currently fails in the SQLite
 
 See [Persistent Reply Association](CHAT_MESSAGE_REPLY_ASSOCIATION.md) and [Chat Message Idempotency](CHAT_MESSAGE_IDEMPOTENCY.md).
 
-## Conversation context manager status (16 December 2026)
+## Conversation context manager implementation (17 December 2026)
 
-The initial backend implementation now supports doctor-availability and pharmacy-hours task continuation, partial entity updates, task switching, reset detection, task timestamps/expiration, and doctor-entity provenance. Manual testing confirmed doctor date follow-ups, pharmacy weekday follow-ups, doctor-to-pharmacy switching, and switching back to doctor availability. The developer reported 9 passing context-switching tests and 2 passing pharmacy-service tests. Broader task coverage and lifecycle behavior remain in progress. See [Conversation Context Manager Next Phase](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) for the design, boundaries, examples, and acceptance tests.
+The backend `ConversationContextManager` is implemented for supported doctor-availability and pharmacy-hours tasks. It provides follow-up retention, explicit entity updates, task switching, reset detection, timestamps/expiration, and entity provenance. The initial implementation is deliberately limited and is not a general Action/Workflow engine. See [Conversation Context Manager](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
+
+
+## Facility discovery backlog (17 December 2026)
+
+The next facility-listing behavior is deliberately distinct from doctor availability:
+
+- `klinik yang tersedia di mana saja?` should list all registered clinics/hospitals, regardless of the previous doctor specialty or date context.
+- `klinik untuk jantung di mana saja?` should list all facilities that support cardiology, without doctor names, schedules, or appointment dates.
+
+These are expected behaviors, not implemented intents. Add separate facility-discovery intent(s) and a facility/service query rather than reusing the doctor schedule formatter.

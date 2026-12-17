@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/preferences_service.dart';
+import '../../../../core/state/chat_history_refresh_controller.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 
 import '../../data/datasources/remote_chat_data_source.dart';
@@ -40,11 +41,21 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   ChatCubit? _chatCubit;
   ConnectivitySyncMonitor? _connectivitySyncMonitor;
+  ChatHistoryRefreshController? _historyRefreshController;
+
+  void _handleChatHistoryChanged() {
+    final chatCubit = _chatCubit;
+    if (chatCubit != null && !chatCubit.isClosed) {
+      unawaited(chatCubit.initialize());
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _historyRefreshController = context.read<ChatHistoryRefreshController>()
+      ..addListener(_handleChatHistoryChanged);
     _initializeChat();
   }
 
@@ -208,6 +219,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _historyRefreshController?.removeListener(_handleChatHistoryChanged);
 
     final monitor = _connectivitySyncMonitor;
     if (monitor != null) unawaited(monitor.dispose());

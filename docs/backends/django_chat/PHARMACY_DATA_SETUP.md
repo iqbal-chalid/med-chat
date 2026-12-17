@@ -1,5 +1,7 @@
 # Pharmacy directory (MVP)
 
+**Last reviewed:** 17 December 2026
+
 The initial pharmacy directory is stored in the existing `AppSetting` JSON field. This avoids a schema migration while supporting multiple pharmacies with different weekly opening hours.
 
 ## Seed development data
@@ -19,7 +21,7 @@ python manage.py test apps.chat.tests.test_pharmacy_context_switching
 python manage.py test apps.healthcare.test_pharmacy_services
 ```
 
-The assistant lists configured active pharmacies and their hours for the requested day. A follow-up such as `Kalau hari Minggu?` updates the day while retaining the pharmacy task. A new doctor-availability request switches back to the doctor task. If the setting is missing or inactive, the assistant says that the data is unavailable instead of inventing hours. The directory is a lightweight configuration-backed MVP, not a normalized pharmacy database or a verified real-world directory.
+The assistant lists configured active pharmacies and their hours for the requested day. A follow-up such as `Kalau hari Minggu?` updates the day while retaining the pharmacy task. A new doctor-availability request switches back to the doctor task. `ConversationContextManager` now owns this supported cross-turn task continuation and switching behavior; the same manager also supports the current doctor-availability context. See [Conversation Context Manager](../../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md). If the setting is missing or inactive, the assistant says that the data is unavailable instead of inventing hours. The directory is a lightweight configuration-backed MVP, not a normalized pharmacy database or a verified real-world directory.
 
 ## Data format
 
