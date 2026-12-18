@@ -18,6 +18,8 @@ void main() {
       expect(service.onboardingCompleted, false);
       expect(service.languageCode, 'id');
       expect(service.hasLanguagePreference, false);
+      expect(service.voiceLanguageCode, 'id');
+      expect(service.hasVoiceLanguagePreference, false);
     });
 
     test('should save and retrieve theme mode', () async {
@@ -38,6 +40,32 @@ void main() {
       expect(service.languageCode, 'en');
       expect(service.hasLanguagePreference, true);
     });
+
+    test(
+      'voice language defaults to the login language until explicitly set',
+      () async {
+        await service.setLanguageCode('en');
+
+        expect(service.voiceLanguageCode, 'en');
+        expect(service.hasVoiceLanguagePreference, false);
+      },
+    );
+
+    test(
+      'voice language is saved independently from the login language',
+      () async {
+        await service.setLanguageCode('en');
+        await service.setVoiceLanguageCode('en');
+
+        expect(service.languageCode, 'en');
+        expect(service.voiceLanguageCode, 'en');
+        expect(service.hasVoiceLanguagePreference, true);
+
+        await service.setLanguageCode('id');
+        expect(service.languageCode, 'id');
+        expect(service.voiceLanguageCode, 'en');
+      },
+    );
 
     test('should save Indonesian as an explicit language preference', () async {
       await service.setLanguageCode('id');

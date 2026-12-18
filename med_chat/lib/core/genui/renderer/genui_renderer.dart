@@ -17,6 +17,23 @@ class GenUiRenderer extends StatelessWidget {
   final Map<String, dynamic> props;
   final GenUiActionCallback onAction;
 
+  Widget _doctorAvatar(Map<String, dynamic> item) {
+    final photoUrl = item['doctor_photo_url'] as String?;
+    if (photoUrl == null || photoUrl.trim().isEmpty) {
+      return const Icon(Icons.person_outline);
+    }
+    return ClipOval(
+      child: Image.network(
+        photoUrl,
+        width: 40,
+        height: 40,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) =>
+            const Icon(Icons.person_outline),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!GenUiCatalog.supports(type)) {
@@ -66,7 +83,10 @@ class GenUiRenderer extends StatelessWidget {
             return Card(
               child: ListTile(
                 selected: isSelected,
-                leading: CircleAvatar(child: const Icon(Icons.person_outline)),
+                leading: CircleAvatar(
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                  child: _doctorAvatar(item),
+                ),
                 title: Text(item['doctor_name'] as String? ?? 'Doctor'),
                 subtitle: Text([
                   item['specialty_name'] ?? '',

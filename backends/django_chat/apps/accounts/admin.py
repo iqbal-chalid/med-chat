@@ -11,6 +11,7 @@ class AccountAdmin(admin.ModelAdmin):
 
     list_display = (
         "id",
+        "full_name",
         "account_label",
         "user_details",
         "email",
@@ -20,6 +21,7 @@ class AccountAdmin(admin.ModelAdmin):
 
     search_fields = (
         "id",
+        "full_name",
         "auth_identities__provider_user_id",
     )
 

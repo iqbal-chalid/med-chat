@@ -78,6 +78,7 @@ class ConversationCoordinator:
         operating_hours_service=None,
         pharmacy_hours_service=None,
         now_provider=None,
+        user_name=None,
     ):
         self.nlu_engine = nlu_engine or NLUEngine()
         self.context_manager = ConversationContextManager()
@@ -91,6 +92,7 @@ class ConversationCoordinator:
         )
         self.pharmacy_hours_service = pharmacy_hours_service or get_pharmacy_hours
         self.now_provider = now_provider or timezone.localtime
+        self.user_name = (user_name or "").strip()
 
         # The API view will persist this value on the Conversation model.
         self.pending_action = None
@@ -143,7 +145,19 @@ class ConversationCoordinator:
 
     def _handle_greeting(self, message):
         if self._is_indonesian(message):
+            if self.user_name:
+                return (
+                    f"Halo, {self.user_name}! Saya MedChat, asisten kesehatan digital Anda. "
+                    "Saya siap membantu pertanyaan seputar layanan kesehatan. "
+                    "Ada yang bisa saya bantu hari ini?"
+                )
             return self.GREETING_RESPONSE_ID
+        if self.user_name:
+            return (
+                f"Hello, {self.user_name}! I'm MedChat, your virtual healthcare assistant. "
+                "I can help with health-related questions and healthcare services. "
+                "How can I help you today?"
+            )
         return self.GREETING_RESPONSE_EN
 
     def _handle_date_time(self, message):

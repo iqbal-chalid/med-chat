@@ -392,6 +392,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
                 MessageInput(
                   onSend: chatCubit.addUserMessage,
+                  preferencesService: context.read<PreferencesService>(),
                   isSending: state.isSending,
                 ),
               ],

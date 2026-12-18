@@ -13,7 +13,19 @@ class AuthRemoteDataSource {
       '/api/auth/login/',
       data: {'email': email, 'password': password},
     );
+    return Map<String, dynamic>.from(response.data);
+  }
 
+  Future<Map<String, dynamic>> getProfile() async {
+    final response = await _dio.get('/api/auth/profile/');
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  Future<Map<String, dynamic>> updateProfile({required String fullName}) async {
+    final response = await _dio.patch(
+      '/api/auth/profile/',
+      data: {'full_name': fullName},
+    );
     return Map<String, dynamic>.from(response.data);
   }
 
@@ -24,7 +36,6 @@ class AuthRemoteDataSource {
       '/api/auth/refresh/',
       data: {'refresh': refreshToken},
     );
-
     return Map<String, dynamic>.from(response.data);
   }
 }

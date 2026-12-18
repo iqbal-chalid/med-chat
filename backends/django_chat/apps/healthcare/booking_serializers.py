@@ -15,6 +15,7 @@ class SpecialtySerializer(serializers.ModelSerializer):
 
 class DoctorAssignmentSerializer(serializers.ModelSerializer):
     doctor_name = serializers.SerializerMethodField()
+    doctor_photo_url = serializers.CharField(source="doctor.photo_url", read_only=True)
     facility_name = serializers.CharField(source="facility.name", read_only=True)
     facility_city = serializers.CharField(source="facility.city", read_only=True)
     specialty_name = serializers.CharField(source="specialty.name", read_only=True)
@@ -23,7 +24,7 @@ class DoctorAssignmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = DoctorAssignment
         fields = [
-            "id", "doctor_name", "facility_name", "facility_city",
+            "id", "doctor_name", "doctor_photo_url", "facility_name", "facility_city",
             "specialty_name", "position_title", "consultation_fee",
         ]
 

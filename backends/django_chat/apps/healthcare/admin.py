@@ -126,6 +126,7 @@ class DoctorAdmin(admin.ModelAdmin):
     list_display = (
         "full_name",
         "professional_title",
+        "photo_url",
         "is_active",
     )
 
@@ -134,6 +135,7 @@ class DoctorAdmin(admin.ModelAdmin):
     search_fields = (
         "full_name",
         "professional_title",
+        "photo_url",
     )
 
     readonly_fields = (

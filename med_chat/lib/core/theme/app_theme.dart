@@ -8,6 +8,7 @@ class AppTheme {
   static ThemeData get light {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'NotoSans',
       brightness: Brightness.light,
 
       scaffoldBackgroundColor: AppColors.background,

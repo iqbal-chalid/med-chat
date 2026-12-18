@@ -14,6 +14,8 @@ This is the documentation index for the MedChat repository. The repository-level
 ## Flutter client
 
 - [Flutter Client Guide](med_chat/README.md) — setup, authentication, navigation, local/remote chat behavior, and current limitations.
+- [Voice Input Implementation](speech/VOICE_INPUT_IMPLEMENTATION_20261218.md) — voice-mode transcript, live waveform, Discard/Submit behavior, language preference, and browser requirements.
+- [Speech Cross-Platform Test Plan](speech/CROSS_PLATFORM_TEST_PLAN.md) — manual Chrome and physical-device verification scenarios.
 - [Widgetbook Application README](med_chat/widgetbook/README.md) — the separate Widgetbook app's setup and use cases.
 
 ## Backend services
@@ -56,8 +58,11 @@ Flutter persists a UUID v4 as `client_message_id` before submitting a message. D
 
 The current implementation includes a first Django application-configuration endpoint for global settings and localized content. Flutter uses the saved language preference to display a transient Indonesian or English welcome message in a new chat. See the [Application Configuration Specification](platform/APPLICATION_CONFIGURATION_SPECIFICATION.md), [Flutter Client Guide](med_chat/README.md), and [Django Chat Backend Guide](backends/django_chat/README.md). The complete platform configuration lifecycle remains future work.
 
-## Current development checkpoint (17 December 2026)
+## Current development checkpoint (18 December 2026)
 
 The backend `ConversationContextManager` supports doctor-availability and pharmacy-hours continuation, entity updates, task switching, explicit reset detection, timestamps/expiration, and entity provenance. Doctor availability now supports calendar-week and calendar-month searches; month ranges handle year rollover and override an earlier date range when explicitly requested. The developer-reported focused regression run across schedule presentation, availability phrasing, next-available coordination, and NLU/entity extraction passed 46 tests on 17 December 2026. This is not a full-suite result. See [Conversation Context Manager](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) and [Conversation Coordination and NLU](backends/django_chat/CONVERSATION_COORDINATION.md).
 
 Facility discovery remains planned: a general facility question should list all registered facilities without carrying over doctor context, while a specialty-qualified facility question should list matching facilities only, without schedules. These behaviors are not implemented yet.
+
+
+The voice-input composer now separates text and voice drafts, presents a six-line read-only transcript with a live Web Audio waveform, and offers explicit Discard and Submit actions. Both actions return to an empty text composer, and late recognition callbacks are ignored after leaving voice mode. See the [Voice Input Implementation](speech/VOICE_INPUT_IMPLEMENTATION_20261218.md) and [Speech Cross-Platform Test Plan](speech/CROSS_PLATFORM_TEST_PLAN.md).

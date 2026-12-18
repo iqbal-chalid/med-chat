@@ -132,6 +132,8 @@ class _MedChatAppState extends State<MedChatApp> {
               child: BlocProvider<AuthCubit>.value(
                 value: _authCubit,
                 child: BlocListener<AuthCubit, AuthState>(
+                  listenWhen: (previous, current) =>
+                      previous.status != current.status,
                   listener: (context, state) {
                     if (state.status == AuthStatus.authenticated) {
                       _appRouter.goNamed('chat');

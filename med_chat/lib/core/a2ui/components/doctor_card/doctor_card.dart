@@ -25,16 +25,25 @@ class DoctorCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 32,
                   backgroundColor: theme.colorScheme.primaryContainer,
-                  backgroundImage: doctor.imageUrl != null
-                      ? NetworkImage(doctor.imageUrl!)
-                      : null,
-                  child: doctor.imageUrl == null
+                  child: doctor.imageUrl == null || doctor.imageUrl!.trim().isEmpty
                       ? Icon(
                           Icons.person,
                           size: 32,
                           color: theme.colorScheme.primary,
                         )
-                      : null,
+                      : ClipOval(
+                          child: Image.network(
+                            doctor.imageUrl!,
+                            width: 64,
+                            height: 64,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              Icons.person,
+                              size: 32,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

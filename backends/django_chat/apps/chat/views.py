@@ -266,6 +266,7 @@ class MessageListCreateView(ListCreateAPIView):
 
             coordinator = ConversationCoordinator(
                 responder_factory=tracked_responder_factory,
+                user_name=getattr(request.user, "full_name", ""),
             )
 
             # Restore any pending conversational workflow from the database.

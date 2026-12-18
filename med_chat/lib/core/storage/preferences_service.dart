@@ -32,6 +32,18 @@ class PreferencesService {
     return _preferences.setString('language_code', value);
   }
 
+  // Speech recognition language is independent from the application language.
+  // Until the user chooses one explicitly, it follows the login language.
+  String get voiceLanguageCode =>
+      _preferences.getString('voice_language_code') ?? languageCode;
+
+  bool get hasVoiceLanguagePreference =>
+      _preferences.containsKey('voice_language_code');
+
+  Future<bool> setVoiceLanguageCode(String value) {
+    return _preferences.setString('voice_language_code', value);
+  }
+
   // Clear all preferences
   Future<bool> clear() {
     return _preferences.clear();

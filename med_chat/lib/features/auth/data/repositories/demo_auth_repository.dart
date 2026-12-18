@@ -8,42 +8,38 @@ class DemoAuthRepository implements AuthRepository {
   final AuthSessionStorage _sessionStorage;
 
   @override
-  @override
-  Future<AppUser> signIn({
-    required String identifier,
-    required String password,
-  }) async {
+  Future<AppUser> signIn({required String identifier, required String password}) async {
     await Future.delayed(const Duration(milliseconds: 500));
-
     if (identifier != 'demo' || password != 'demo') {
       throw Exception('Invalid username or password.');
     }
-
     const user = AppUser(
       id: 'demo-user-001',
       username: 'demo',
+      fullName: 'Demo User',
+      email: 'demo@example.com',
       authMode: AuthMode.demo,
     );
-
     await _sessionStorage.saveSession(user);
-
     return user;
   }
 
   @override
   Future<AppUser?> restoreSession() async {
     final user = _sessionStorage.getSession();
-
-    // This repository only supports demo sessions.
-    if (user == null || user.authMode != AuthMode.demo) {
-      return null;
-    }
-
+    if (user == null || user.authMode != AuthMode.demo) return null;
     return user;
   }
 
   @override
-  Future<void> signOut() async {
-    await _sessionStorage.clearSession();
+  Future<AppUser> updateProfile({required String fullName}) async {
+    final user = _sessionStorage.getSession();
+    if (user == null) throw StateError('No active demo session.');
+    final updated = user.copyWith(fullName: fullName.trim());
+    await _sessionStorage.saveSession(updated);
+    return updated;
   }
+
+  @override
+  Future<void> signOut() async => _sessionStorage.clearSession();
 }

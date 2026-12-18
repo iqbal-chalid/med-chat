@@ -308,27 +308,43 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildLanguageSelector() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.language_rounded, size: 20, color: AppColors.textSecondary),
-        const SizedBox(width: 8),
-        Text(
-          _isIndonesian ? 'Bahasa' : 'Language',
-          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
-        ),
-        const SizedBox(width: 12),
-        DropdownButton<String>(
-          value: _languageCode,
-          underline: const SizedBox.shrink(),
-          borderRadius: BorderRadius.circular(12),
-          onChanged: _isSavingLanguage ? null : _changeLanguage,
-          items: const [
-            DropdownMenuItem(value: 'id', child: Text('🇮🇩 Indonesia')),
-            DropdownMenuItem(value: 'en', child: Text('🇬🇧 English')),
-          ],
-        ),
-      ],
+    return Center(
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.language_rounded,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _isIndonesian ? 'Bahasa' : 'Language',
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          DropdownButton<String>(
+            value: _languageCode,
+            underline: const SizedBox.shrink(),
+            borderRadius: BorderRadius.circular(12),
+            onChanged: _isSavingLanguage ? null : _changeLanguage,
+            items: const [
+              DropdownMenuItem(value: 'id', child: Text('🇮🇩 Indonesia')),
+              DropdownMenuItem(value: 'en', child: Text('🇬🇧 English')),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

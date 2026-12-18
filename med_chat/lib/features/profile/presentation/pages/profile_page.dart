@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/state/chat_history_refresh_controller.dart';
+import '../../../../core/storage/storage_usage_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
@@ -23,6 +24,43 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   bool _isClearingChatHistory = false;
+
+  Future<void> _editName(String currentName) async {
+    final controller = TextEditingController(text: currentName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit your name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 150,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Full name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+
+    final success = await context.read<AuthCubit>().updateProfile(fullName: name);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success ? 'Name updated.' : 'Unable to update name.'),
+      ),
+    );
+  }
 
   Future<void> _logout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -166,7 +204,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            user.username,
+                            user.greetingName,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
@@ -191,24 +229,113 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: Column(
                         children: [
                           ListTile(
+                            leading: const Icon(Icons.person_outline),
+                            title: const Text('Full name'),
+                            subtitle: Text(user.fullName.isEmpty ? user.username : user.fullName),
+                            trailing: const Icon(Icons.edit_outlined),
+                            onTap: () => _editName(user.fullName.isEmpty ? user.username : user.fullName),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.email_outlined),
+                            title: const Text('Email'),
+                            subtitle: Text(user.email.isEmpty ? 'Not available' : user.email),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.alternate_email),
+                            title: const Text('Username'),
+                            subtitle: Text(user.username),
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
                             leading: const Icon(Icons.badge_outlined),
                             title: const Text('User ID'),
                             subtitle: Text(user.id),
                           ),
                           const Divider(height: 1),
                           ListTile(
-                            leading: const Icon(Icons.person_outline),
-                            title: const Text('Username'),
-                            subtitle: Text(user.username),
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
                             leading: const Icon(Icons.login_outlined),
                             title: const Text('Login Method'),
-                            subtitle: const Text('Account'),
+                            subtitle: Text(user.authMode.name == 'demo' ? 'Demo' : 'Account'),
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 32),
+                    Text(
+                      'Storage',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    FutureBuilder<StorageUsageSummary>(
+                      future: const StorageUsageService().load(
+                        database: context.read<AppDatabase>(),
+                        userId: user.id,
+                      ),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Card(
+                            child: Padding(
+                              padding: EdgeInsets.all(20),
+                              child: Center(child: CircularProgressIndicator()),
+                            ),
+                          );
+                        }
+                        if (snapshot.hasError || !snapshot.hasData) {
+                          return const Card(
+                            child: ListTile(
+                              leading: Icon(Icons.storage_outlined),
+                              title: Text('Storage usage unavailable'),
+                              subtitle: Text('Local storage details could not be read.'),
+                            ),
+                          );
+                        }
+                        final usage = snapshot.data!;
+                        return Card(
+                          elevation: 0,
+                          color: AppColors.surfaceSecondary,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  formatStorageBytes(usage.userDataBytes),
+                                  style: Theme.of(context).textTheme.headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                  'Estimated data stored for this account',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: 14),
+                                _StorageUsageRow(
+                                  label: 'Chat history',
+                                  bytes: usage.chatBytes,
+                                ),
+                                const SizedBox(height: 8),
+                                _StorageUsageRow(
+                                  label: 'Appointments',
+                                  bytes: usage.appointmentBytes,
+                                ),
+                                if (usage.databaseBytes != null) ...[
+                                  const Divider(height: 20),
+                                  _StorageUsageRow(
+                                    label: 'Local database (all accounts)',
+                                    bytes: usage.databaseBytes!,
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Account usage is an estimate based on stored text and appointment details. The database figure includes SQLite overhead and local data from all accounts on this device.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 32),
                     Text(
@@ -269,6 +396,30 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
         );
       },
+    );
+  }
+}
+
+
+class _StorageUsageRow extends StatelessWidget {
+  const _StorageUsageRow({required this.label, required this.bytes});
+
+  final String label;
+  final int bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
+        Text(
+          formatStorageBytes(bytes),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+      ],
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/speech/text_to_speech_service.dart';
 import '../../models/chat_message.dart';
 
 class MessageBubble extends StatelessWidget {
@@ -130,12 +131,54 @@ class MessageBubble extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 6),
-              Text(
-                '$formattedDate · $formattedTime',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: isUser ? Colors.white70 : AppColors.textSecondary,
-                  fontSize: 10,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isUser && displayContent.isNotEmpty)
+                    AnimatedBuilder(
+                      animation: TextToSpeechService.instance,
+                      builder: (context, child) {
+                        final speech = TextToSpeechService.instance;
+                        return IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                          tooltip: speech.isSpeaking ? 'Stop reading' : 'Read response aloud',
+                          onPressed: () async {
+                            if (speech.isSpeaking) {
+                              await speech.stop();
+                            } else {
+                              try {
+                                await speech.speak(
+                                  displayContent,
+                                  localeId: _speechLocaleFor(displayContent),
+                                );
+                              } catch (error) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Text-to-speech failed: $error'),
+                                    ),
+                                  );
+                                }
+                              }
+                            }
+                          },
+                          icon: Icon(
+                            speech.isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+                            size: 17,
+                          ),
+                        );
+                      },
+                    ),
+                  Text(
+                    '$formattedDate · $formattedTime',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: isUser ? Colors.white70 : AppColors.textSecondary,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -274,4 +317,13 @@ class _InfoLine extends StatelessWidget {
     const SizedBox(width: 5),
     Text(text, style: Theme.of(context).textTheme.bodySmall),
   ]);
+}
+
+String _speechLocaleFor(String text) {
+  final normalized = text.toLowerCase();
+  const indonesianIndicators = [
+    'yang', 'untuk', 'dokter', 'anda', 'saya', 'besok', 'tersedia',
+    'jadwal', 'silakan', 'selamat', 'klinik', 'apakah', 'dengan',
+  ];
+  return indonesianIndicators.any(normalized.contains) ? 'id-ID' : 'en-US';
 }

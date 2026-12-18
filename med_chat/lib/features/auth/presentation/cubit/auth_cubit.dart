@@ -10,66 +10,49 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> restoreSession() async {
     emit(const AuthState(status: AuthStatus.loading));
-
     try {
-      final accountUser = await accountRepository.restoreSession();
-
-      if (accountUser == null) {
+      final user = await accountRepository.restoreSession();
+      if (user == null) {
         emit(const AuthState(status: AuthStatus.unauthenticated));
         return;
       }
-
-      emit(AuthState(status: AuthStatus.authenticated, user: accountUser));
+      emit(AuthState(status: AuthStatus.authenticated, user: user));
     } catch (e) {
-      emit(
-        AuthState(
-          status: AuthStatus.unauthenticated,
-          errorMessage: e.toString(),
-        ),
-      );
+      emit(AuthState(status: AuthStatus.unauthenticated, errorMessage: e.toString()));
     }
   }
 
-  Future<void> loginAccount({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> loginAccount({required String email, required String password}) async {
     emit(const AuthState(status: AuthStatus.loading));
-
     try {
-      final user = await accountRepository.signIn(
-        identifier: email,
-        password: password,
-      );
-
+      final user = await accountRepository.signIn(identifier: email, password: password);
       emit(AuthState(status: AuthStatus.authenticated, user: user));
     } catch (e) {
-      emit(
-        AuthState(
-          status: AuthStatus.unauthenticated,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
-        ),
-      );
+      emit(AuthState(status: AuthStatus.unauthenticated, errorMessage: e.toString().replaceFirst('Exception: ', '')));
+    }
+  }
+
+  Future<bool> updateProfile({required String fullName}) async {
+    final currentUser = state.user;
+    if (currentUser == null) return false;
+    try {
+      final updatedUser = await accountRepository.updateProfile(fullName: fullName);
+      emit(AuthState(status: AuthStatus.authenticated, user: updatedUser));
+      return true;
+    } catch (e) {
+      emit(AuthState(status: AuthStatus.authenticated, user: currentUser, errorMessage: e.toString()));
+      return false;
     }
   }
 
   Future<void> logout() async {
     final currentUser = state.user;
-
     emit(const AuthState(status: AuthStatus.loading));
-
     try {
       await accountRepository.signOut();
-
       emit(const AuthState(status: AuthStatus.unauthenticated));
     } catch (e) {
-      emit(
-        AuthState(
-          status: AuthStatus.authenticated,
-          user: currentUser,
-          errorMessage: e.toString(),
-        ),
-      );
+      emit(AuthState(status: AuthStatus.authenticated, user: currentUser, errorMessage: e.toString()));
     }
   }
 }

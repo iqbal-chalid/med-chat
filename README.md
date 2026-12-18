@@ -8,7 +8,7 @@ MedChat is an offline-first Flutter conversational client backed by a Django RES
 - `backends/django_chat/` — Django/DRF modular-monolith backend.
 - `docs/` — project guides, implementation records, and platform specifications.
 
-## Current development baseline — 17 December 2026
+## Current development baseline — 18 December 2026
 
 - Flutter local database schema: **version 7**. The additive v7 migration persists nullable `reply_to` associations on messages.
 - Django chat migrations: through **`0008_conversation_pending_action`** for the current feature set.
@@ -20,6 +20,9 @@ MedChat is an offline-first Flutter conversational client backed by a Django RES
 - `ChatSyncService` persists and retries pending messages and deletion tombstones on chat initialization, connectivity restoration, app resume, and relevant operations. A general-purpose operation engine and continuously scheduled worker while the app is terminated are not implemented.
 - Doctor availability supports specific dates, calendar weeks, and calendar months in Indonesian and English. Week/month queries inspect the requested period and show the nearest available day plus other available dates.
 - The seeded healthcare schedule data currently covers **1 November–31 December 2026**. A request for January 2027 can correctly return no availability until schedules for that period are added.
+- Voice input supports Indonesian and English with an independent persisted voice-language preference, a live microphone-level waveform on Flutter Web, and a six-line read-only transcript panel during recording.
+- Voice and text drafts are isolated: entering voice mode clears the text composer; Discard clears the voice transcript; Submit sends the latest recognized transcript and returns to an empty text composer. Delayed speech-recognition callbacks are ignored after voice mode ends.
+- Voice mode uses explicit Discard and Submit actions, a responsive listening control row, and an animated composer-size transition. Assistant responses are not automatically spoken; existing manual read-aloud remains available.
 
 ## Development
 

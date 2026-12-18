@@ -202,6 +202,7 @@ def get_available_doctors(
                 {
                     "doctor_id": assignment.doctor_id,
                     "doctor_name": str(assignment.doctor),
+                    "doctor_photo_url": assignment.doctor.photo_url or None,
                     "facility_id": assignment.facility_id,
                     "facility_name": assignment.facility.name,
                     "facility_timezone": assignment.facility.timezone,
