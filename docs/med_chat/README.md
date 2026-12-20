@@ -197,3 +197,13 @@ The authenticated shell uses a two-row header. The first row contains the accoun
 There are two distinct branded transition screens. The **initial splash** appears at app launch while the saved authentication session is restored. If a valid session exists, the app proceeds directly to Chat. After a successful interactive login, a separate brief **post-login transition** appears before automatically opening Chat. This transition is not interactive and is not a home dashboard.
 
 Indonesian chat date labels use abbreviated Indonesian weekdays/months and 24-hour time. Developer Settings are available only in debug builds and provide a persisted backend URL override, Localhost/Android Emulator/LAN presets, a connection test, and build information. The settings page uses clearly separated, vertically spaced sections to remain usable on mobile. Build-time defaults use `--dart-define=APP_ENV=development` and optionally `--dart-define=API_BASE_URL=...`; release builds cannot enable developer mode.
+
+## Development backend address on the login screen
+
+In development builds, the login screen provides an editable server-address combo box. The selected address is saved and applied to the shared API client before the login request. Presets are:
+
+- `http://192.168.56.1:8000` — default PC host address (as configured for this development setup).
+- `http://10.0.2.2:8000` — Android emulator host bridge.
+- `http://127.0.0.1:8000` and `http://localhost:8000` — local host / Flutter Web.
+
+For a physical Android device, use an IP address reachable from the phone over the same network. Start Django with `python manage.py runserver 0.0.0.0:8000`. If the phone cannot connect, check the PC's active network IPv4 address and Windows Firewall. Android builds using plain HTTP must also allow cleartext traffic in the native Android application manifest.
