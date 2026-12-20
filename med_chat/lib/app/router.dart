@@ -19,11 +19,17 @@ import '../features/profile/presentation/pages/developer_settings_page.dart';
 import '../features/notifications/presentation/pages/notifications_page.dart';
 import 'navigation/main_shell.dart';
 
-GoRouter createAppRouter({required PreferencesService preferencesService}) {
+GoRouter createAppRouter({
+  required PreferencesService preferencesService,
+  required Future<void> Function(String value) onApiBaseUrlChanged,
+}) {
   return GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', name: 'login', builder: (context, state) => StartupPage(preferencesService: preferencesService)),
+      GoRoute(path: '/', name: 'login', builder: (context, state) => StartupPage(
+        preferencesService: preferencesService,
+        onApiBaseUrlChanged: onApiBaseUrlChanged,
+      )),
       GoRoute(path: '/post-login', name: 'post-login', builder: (context, state) => const PostLoginTransitionPage()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

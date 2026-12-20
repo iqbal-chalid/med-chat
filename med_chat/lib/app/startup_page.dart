@@ -8,29 +8,52 @@ import '../features/auth/presentation/cubit/auth_state.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 
 class StartupPage extends StatelessWidget {
-  const StartupPage({required this.preferencesService, super.key});
+  const StartupPage({
+    required this.preferencesService,
+    required this.onApiBaseUrlChanged,
+    super.key,
+  });
 
   final PreferencesService preferencesService;
+  final Future<void> Function(String value) onApiBaseUrlChanged;
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AuthCubit, AuthState>(
-      builder: (context, state) {
-        if (state.status == AuthStatus.initial || state.status == AuthStatus.loading || state.status == AuthStatus.authenticated) {
-          return const _MedChatSplashScreen();
-        }
-
-        return LoginPage(
-          preferencesService: preferencesService,
-          onAccountLogin: (email, password) async {
-            final auth = context.read<AuthCubit>();
-            await auth.loginAccount(email: email, password: password);
-            if (auth.state.status != AuthStatus.authenticated) {
-              throw Exception(auth.state.errorMessage ?? 'Authentication failed.');
-            }
-          },
-        );
+    return BlocListener<AuthCubit, AuthState>(
+      listenWhen: (previous, current) =>
+          current.status == AuthStatus.unauthenticated &&
+          current.errorMessage != null &&
+          current.errorMessage != previous.errorMessage,
+      listener: (context, state) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('Login failed.'),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 5),
+            ),
+          );
       },
+      child: BlocBuilder<AuthCubit, AuthState>(
+        builder: (context, state) {
+          if (state.status == AuthStatus.initial ||
+              state.status == AuthStatus.loading ||
+              state.status == AuthStatus.authenticated) {
+            return const _MedChatSplashScreen();
+          }
+
+          return LoginPage(
+            preferencesService: preferencesService,
+            onApiBaseUrlChanged: onApiBaseUrlChanged,
+            onAccountLogin: (email, password) async {
+              final auth = context.read<AuthCubit>();
+              await auth.loginAccount(email: email, password: password);
+            },
+          );
+        },
+      ),
     );
   }
 }

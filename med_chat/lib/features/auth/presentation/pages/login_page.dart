@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../../../../core/network/device_ip_address_service.dart';
 
 import '../../../../core/storage/preferences_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -8,10 +11,12 @@ class LoginPage extends StatefulWidget {
     required this.preferencesService,
     super.key,
     this.onAccountLogin,
+    required this.onApiBaseUrlChanged,
   });
 
   final PreferencesService preferencesService;
   final Future<void> Function(String email, String password)? onAccountLogin;
+  final Future<void> Function(String value) onApiBaseUrlChanged;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -22,6 +27,7 @@ class _LoginPageState extends State<LoginPage> {
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  late final TextEditingController _apiBaseUrlController;
 
   late String _languageCode;
 
@@ -31,16 +37,28 @@ class _LoginPageState extends State<LoginPage> {
 
   bool get _isIndonesian => _languageCode == 'id';
 
+  String get _defaultApiBaseUrl {
+    if (kIsWeb) return 'http://127.0.0.1:8000';
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://192.168.56.1:8000';
+    }
+    return 'http://127.0.0.1:8000';
+  }
+
   @override
   void initState() {
     super.initState();
     _languageCode = widget.preferencesService.languageCode;
+    _apiBaseUrlController = TextEditingController(
+      text: widget.preferencesService.developerApiBaseUrl ?? _defaultApiBaseUrl,
+    );
   }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _apiBaseUrlController.dispose();
     super.dispose();
   }
 
@@ -84,26 +102,229 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
+    final apiBaseUrl = _normalizeBaseUrl(_apiBaseUrlController.text);
+    if (apiBaseUrl == null) {
+      _showMessage(_isIndonesian
+          ? 'Alamat server tidak valid. Contoh: http://192.168.56.1:8000'
+          : 'Invalid server address. Example: http://192.168.56.1:8000');
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
+      await widget.onApiBaseUrlChanged(apiBaseUrl);
+      _apiBaseUrlController.text = apiBaseUrl;
       await widget.onAccountLogin!(
         _emailController.text.trim(),
         _passwordController.text,
       );
     } catch (e) {
       if (mounted) {
-        _showMessage(
-          _isIndonesian
-              ? 'Login gagal. Silakan coba lagi.'
-              : 'Login failed. Please try again.',
-        );
+        final message = e.toString().replaceFirst('Exception: ', '').trim();
+        _showMessage(message.isEmpty
+            ? (_isIndonesian ? 'Login gagal. Periksa alamat server dan koneksi.' : 'Login failed. Check the server address and connection.')
+            : message);
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  String? _normalizeBaseUrl(String value) {
+    final raw = value.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
+    return raw;
+  }
+
+  Future<void> _showServerSettings() async {
+    final originalValue = _apiBaseUrlController.text;
+    var deviceIpAddresses = getDeviceIpAddresses();
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+        scrollable: true,
+        title: Row(
+          children: [
+            const Icon(Icons.dns_outlined),
+            const SizedBox(width: 10),
+            Expanded(child: Text(_isIndonesian ? 'Pengaturan server' : 'Server settings')),
+          ],
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(_isIndonesian
+                  ? 'Pilih alamat server atau masukkan alamat IP dan port secara manual.'
+                  : 'Choose a server address or enter an IP address and port manually.'),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.phone_android_outlined, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _isIndonesian ? 'IP perangkat ini' : 'This device IP',
+                            style: Theme.of(dialogContext).textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _isIndonesian ? 'Muat ulang' : 'Refresh',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            setDialogState(() {
+                              deviceIpAddresses = getDeviceIpAddresses();
+                            });
+                          },
+                          icon: const Icon(Icons.refresh, size: 18),
+                        ),
+                      ],
+                    ),
+                    FutureBuilder<List<String>>(
+                      future: deviceIpAddresses,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return Text(
+                            _isIndonesian ? 'Mendeteksi alamat IP...' : 'Detecting IP address...',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          );
+                        }
+                        final addresses = snapshot.data ?? const <String>[];
+                        if (addresses.isEmpty) {
+                          return Text(
+                            _isIndonesian
+                                ? 'Alamat IP Wi-Fi tidak tersedia.'
+                                : 'No local IP address available.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final address in addresses)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: SelectableText(
+                                  address,
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _isIndonesian
+                          ? 'Ini adalah IP ponsel, bukan alamat server tujuan.'
+                          : 'This is your phone IP, not the target server address.',
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              DropdownMenu<String>(
+                key: const ValueKey('login-server-address-menu'),
+                initialSelection: const [
+                  'http://192.168.56.1:8000',
+                  'http://10.0.2.2:8000',
+                  'http://127.0.0.1:8000',
+                  'http://localhost:8000',
+                ].contains(originalValue) ? originalValue : null,
+                expandedInsets: EdgeInsets.zero,
+                enableFilter: true,
+                enableSearch: true,
+                label: Text(_isIndonesian ? 'Alamat server' : 'Server address'),
+                leadingIcon: const Icon(Icons.link),
+                onSelected: (value) {
+                  if (value != null) _apiBaseUrlController.text = value;
+                },
+                dropdownMenuEntries: const [
+                  DropdownMenuEntry(value: 'http://192.168.56.1:8000', label: '192.168.56.1 — PC host (default)'),
+                  DropdownMenuEntry(value: 'http://10.0.2.2:8000', label: '10.0.2.2 — Android emulator'),
+                  DropdownMenuEntry(value: 'http://127.0.0.1:8000', label: '127.0.0.1 — Localhost / Web'),
+                  DropdownMenuEntry(value: 'http://localhost:8000', label: 'localhost — Localhost'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _apiBaseUrlController,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: _isIndonesian ? 'Alamat manual' : 'Manual address',
+                  hintText: 'http://192.168.1.100:8000',
+                  prefixIcon: const Icon(Icons.edit_outlined),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              _apiBaseUrlController.text = originalValue;
+              Navigator.of(dialogContext).pop();
+            },
+            child: Text(_isIndonesian ? 'Batal' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(_apiBaseUrlController.text),
+            child: Text(_isIndonesian ? 'Simpan' : 'Save'),
+          ),
+        ],
+      ),
+      ),
+    );
+
+    if (selected == null || !mounted) return;
+    final normalized = _normalizeBaseUrl(selected);
+    if (normalized == null) {
+      _showMessage(_isIndonesian
+          ? 'Alamat server tidak valid. Contoh: http://192.168.56.1:8000'
+          : 'Invalid server address. Example: http://192.168.56.1:8000');
+      return;
+    }
+
+    try {
+      await widget.onApiBaseUrlChanged(normalized);
+      _apiBaseUrlController.text = normalized;
+      if (mounted) {
+        _showMessage(_isIndonesian ? 'Alamat server disimpan.' : 'Server address saved.');
+      }
+    } catch (error) {
+      if (mounted) _showMessage(error.toString());
+    }
+  }
+
+  Widget _buildServerSettingsButton() {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: IconButton(
+        tooltip: _isIndonesian ? 'Pengaturan server' : 'Server settings',
+        onPressed: _showServerSettings,
+        icon: const Icon(Icons.settings_outlined),
+      ),
+    );
   }
 
   void _showMessage(String message) {
@@ -123,6 +344,7 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _buildServerSettingsButton(),
                   _buildHeader(),
                   const SizedBox(height: 40),
                   _buildLoginForm(),

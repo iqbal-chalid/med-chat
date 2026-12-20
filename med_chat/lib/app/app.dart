@@ -93,7 +93,13 @@ class _MedChatAppState extends State<MedChatApp> {
     // Application router
     // --------------------------------------------------
 
-    _appRouter = createAppRouter(preferencesService: _preferencesService);
+    _appRouter = createAppRouter(
+      preferencesService: _preferencesService,
+      onApiBaseUrlChanged: (value) async {
+        _apiClient.dio.options.baseUrl = value;
+        await _preferencesService.setDeveloperApiBaseUrl(value);
+      },
+    );
 
     // --------------------------------------------------
     // Restore previous session
