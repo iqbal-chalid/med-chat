@@ -26,8 +26,9 @@ class MessageBubble extends StatelessWidget {
     final isUser = message.isUser;
     final theme = Theme.of(context);
     final localDateTime = message.createdAt.toLocal();
-    final formattedDate = MaterialLocalizations.of(context).formatMediumDate(localDateTime);
-    final formattedTime = TimeOfDay.fromDateTime(localDateTime).format(context);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    final formattedDate = '${localDateTime.day} ${months[localDateTime.month - 1]}';
+    final formattedTime = '${localDateTime.hour.toString().padLeft(2, '0')}.${localDateTime.minute.toString().padLeft(2, '0')}';
     final textColor = isUser ? Colors.white : AppColors.textPrimary;
     final showsBookingButton =
         !isUser && message.content.contains(bookingButtonMarker);

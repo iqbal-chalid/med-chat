@@ -6,7 +6,7 @@ class ApiClient {
   ApiClient({Future<String?> Function()? accessTokenProvider}) {
     dio = Dio(
       BaseOptions(
-        baseUrl: AppConfig.apiBaseUrl,
+        baseUrl: AppConfig.defaultApiBaseUrl,
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 120),
         sendTimeout: const Duration(seconds: 30),

@@ -9,7 +9,14 @@ class PersonalizedGreetingTests(SimpleTestCase):
 
         response = coordinator._handle_greeting("halo")
 
-        self.assertIn("Halo, Iqbal Chalid!", response)
+        self.assertEqual(response, "Halo, Iqbal Chalid! Ada yang bisa saya bantu hari ini?")
+
+    def test_indonesian_greeting_without_name_is_concise(self):
+        coordinator = ConversationCoordinator()
+        self.assertEqual(
+            coordinator._handle_greeting("halo"),
+            "Halo! Ada yang bisa saya bantu hari ini?",
+        )
 
     def test_english_greeting_uses_account_name_when_available(self):
         coordinator = ConversationCoordinator(user_name="Iqbal Chalid")

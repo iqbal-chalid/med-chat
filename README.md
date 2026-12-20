@@ -8,7 +8,7 @@ MedChat is an offline-first Flutter conversational client backed by a Django RES
 - `backends/django_chat/` — Django/DRF modular-monolith backend.
 - `docs/` — project guides, implementation records, and platform specifications.
 
-## Current development baseline — 18 December 2026
+## Current development baseline — 20 December 2026
 
 - Flutter local database schema: **version 7**. The additive v7 migration persists nullable `reply_to` associations on messages.
 - Django chat migrations: through **`0008_conversation_pending_action`** for the current feature set.
@@ -23,6 +23,11 @@ MedChat is an offline-first Flutter conversational client backed by a Django RES
 - Voice input supports Indonesian and English with an independent persisted voice-language preference, a live microphone-level waveform on Flutter Web, and a six-line read-only transcript panel during recording.
 - Voice and text drafts are isolated: entering voice mode clears the text composer; Discard clears the voice transcript; Submit sends the latest recognized transcript and returns to an empty text composer. Delayed speech-recognition callbacks are ignored after voice mode ends.
 - Voice mode uses explicit Discard and Submit actions, a responsive listening control row, and an animated composer-size transition. Assistant responses are not automatically spoken; existing manual read-aloud remains available.
+- The application is deliberately chat-first: the primary destinations are **Chat, Services, Status, and Notifications**. There is no home dashboard; service discovery and appointment actions remain contextual or available from Services.
+- The app-launch splash is shown while authentication is restored. A separate, brief branded transition is shown only after a successful interactive login, then routes directly to Chat. Returning authenticated users go from the initial splash directly to Chat.
+- The global header uses two rows: account avatar/name and Settings on the first row; the active section title on the second. On Chat, the title shares that row with **New Chat**, **History**, and **Copy** actions. The account menu contains Profile and Logout.
+- Developer Settings are debug-build-only and provide a persisted backend API URL override, Localhost/Android Emulator/LAN presets, a connection test, and build information. The page uses spaced sections for mobile readability. Release builds cannot enable developer mode.
+- Status uses Active and History tabs and shows an active-appointment count badge. Notifications has an inbox destination; an unread-count badge is not connected because no notification data source/API is implemented yet.
 
 ## Development
 
@@ -84,7 +89,7 @@ Pharmacy directory data is stored in the existing `AppSetting` JSON configuratio
 
 A general facility question such as `klinik yang tersedia di mana saja?` is expected to list all registered facilities without inheriting the active doctor specialty or date range. A question such as `klinik untuk jantung di mana saja?` is expected to list facilities that support the named specialty, without showing doctor schedules. These are separate facility-discovery behaviors and are not implemented by the current doctor-availability flow yet. They are recorded as a next NLU/domain feature in the [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
 
-## Current issues to carry forward — 17 December 2026
+## Current issues to carry forward — 20 December 2026
 
 - **Flutter Web text rendering:** Chrome displays the conversation again, but some glyphs appear as empty squares and digits/spacing in schedule text look abnormal. The raw Django Markdown supplied during manual testing contains the expected characters, so investigate Flutter-side Markdown/text styling, font fallback, letter spacing, Unicode dash/list rendering, and custom appointment-card/timestamp text. Root cause is not yet confirmed.
 - **Informal Indonesian cancellation phrasing:** `saya mau batalkan` is recognized and displays active appointment choices, but `saya mau batalin booking` currently falls through to an unrelated doctor-selection response. Extend cancellation recognition for informal Indonesian and mixed-language variants, ensure cancellation routing takes priority, and add regression tests.

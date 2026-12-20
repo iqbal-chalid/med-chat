@@ -320,3 +320,12 @@ Outstanding regressions:
 2. **Informal Indonesian cancellation phrasing:** `saya mau batalkan` works, while `saya mau batalin booking` falls through to an unrelated doctor-selection response. Add informal Indonesian and mixed-language phrases and regression tests; cancellation must win over doctor-selection routing.
 
 Preserve Chrome startup and the previously working Android booking flow while fixing both issues. These issues are not yet resolved and must not be reported as passing.
+
+
+## 20 December 2026 — chat-first navigation and app-entry experience
+
+The current Flutter client now uses Chat, Services, Status, and Notifications as its primary destinations. A conventional home dashboard is intentionally out of scope: Chat remains the post-authentication landing experience. The authenticated shell has a two-row header, with account identity and Settings on row one, and the active section title on row two. Chat places New Chat, History, and Copy Conversation alongside its title. Profile and Logout are in the account avatar menu.
+
+The app-launch splash handles initial session restoration. A distinct short post-login transition is shown only after a successful interactive login, then routes directly to Chat. Returning authenticated users skip the post-login transition. Developer Settings are debug-only and now present backend URL presets, save/test actions, and build information in clearly separated mobile-friendly sections. Status displays Active/History appointment views and an active appointment count. The Notifications inbox exists, but unread badge counts remain dependent on a future notification API/data source.
+
+**Next UI follow-ups:** connect unread notification counts when a notification source is implemented; continue validating the splash/login transitions on cold start, valid-session restore, expired-session restore, and successful login; verify the responsive two-row header on narrow devices. Do not add a home dashboard unless the product direction changes explicitly.

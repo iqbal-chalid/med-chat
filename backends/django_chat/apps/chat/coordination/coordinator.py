@@ -21,11 +21,7 @@ class ConversationCoordinator:
         "How can I help you today?"
     )
 
-    GREETING_RESPONSE_ID = (
-        "Halo! Saya MedChat, asisten kesehatan digital Anda. "
-        "Saya siap membantu pertanyaan seputar layanan kesehatan. "
-        "Ada yang bisa saya bantu hari ini?"
-    )
+    GREETING_RESPONSE_ID = "Halo! Ada yang bisa saya bantu hari ini?"
 
     NEXT_AVAILABILITY_SEARCH_DAYS = 90
     INDONESIAN_MONTHS = (
@@ -146,11 +142,7 @@ class ConversationCoordinator:
     def _handle_greeting(self, message):
         if self._is_indonesian(message):
             if self.user_name:
-                return (
-                    f"Halo, {self.user_name}! Saya MedChat, asisten kesehatan digital Anda. "
-                    "Saya siap membantu pertanyaan seputar layanan kesehatan. "
-                    "Ada yang bisa saya bantu hari ini?"
-                )
+                return f"Halo, {self.user_name}! Ada yang bisa saya bantu hari ini?"
             return self.GREETING_RESPONSE_ID
         if self.user_name:
             return (

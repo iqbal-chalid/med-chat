@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../appointments/data/appointment_repository.dart';
@@ -22,7 +21,7 @@ class _OngoingPageState extends State<OngoingPage> {
   @override
   void initState() {
     super.initState();
-    // Re-evaluate derived expiry while the Ongoing page remains visible.
+    // Re-evaluate derived expiry while the Status page remains visible.
     _expiryTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -91,24 +90,6 @@ class _OngoingPageState extends State<OngoingPage> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Ongoing'),
-          actions: [
-            IconButton(
-              tooltip: 'Refresh appointments',
-              onPressed: _refreshFromServer,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-          bottom: const TabBar(
-            tabs: [Tab(text: 'Active'), Tab(text: 'History')],
-          ),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => context.push('/appointments/book'),
-          icon: const Icon(Icons.add),
-          label: const Text('Book appointment'),
-        ),
         body: StreamBuilder<List<Map<String, dynamic>>>(
           stream: repository.watchLocal(userId),
           builder: (context, snapshot) {
@@ -124,7 +105,15 @@ class _OngoingPageState extends State<OngoingPage> {
             final history = rows.where((row) => !_isActive(row, now)).toList()
               ..sort((a, b) => _appointmentEnd(b).compareTo(_appointmentEnd(a)));
 
-            return TabBarView(
+            return Column(
+              children: [
+                Material(
+                  child: Row(children: [
+                    const Expanded(child: TabBar(tabs: [Tab(text: 'Active'), Tab(text: 'History')])),
+                    IconButton(tooltip: 'Refresh appointments', onPressed: _refreshFromServer, icon: const Icon(Icons.refresh)),
+                  ]),
+                ),
+                Expanded(child: TabBarView(
               children: [
                 _AppointmentList(
                   rows: active,
@@ -143,6 +132,8 @@ class _OngoingPageState extends State<OngoingPage> {
                   statusFor: (row) => _displayStatus(row, now),
                   showCancel: false,
                 ),
+              ],
+            )),
               ],
             );
           },

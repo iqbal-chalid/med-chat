@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/config/app_config.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -60,46 +61,6 @@ class _ProfilePageState extends State<ProfilePage> {
         content: Text(success ? 'Name updated.' : 'Unable to update name.'),
       ),
     );
-  }
-
-  Future<void> _logout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !context.mounted) return;
-
-    final authCubit = context.read<AuthCubit>();
-    await authCubit.logout();
-
-    if (!context.mounted) return;
-
-    final authState = authCubit.state;
-    if (authState.status == AuthStatus.unauthenticated) {
-      context.go('/');
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            authState.errorMessage ?? 'Unable to logout. Please try again.',
-          ),
-        ),
-      );
-    }
   }
 
   Future<void> _clearAllChatHistory(String userId) async {
@@ -337,6 +298,10 @@ class _ProfilePageState extends State<ProfilePage> {
                         );
                       },
                     ),
+                    if (AppConfig.isDevelopment) ...[
+                      const SizedBox(height: 24),
+                      Card(elevation: 0, color: AppColors.surfaceSecondary, child: ListTile(leading: const Icon(Icons.developer_mode), title: const Text('Developer Settings'), subtitle: const Text('Configure backend API and test connectivity'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/settings'))),
+                    ],
                     const SizedBox(height: 32),
                     Text(
                       'Data & Privacy',
@@ -373,25 +338,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             : () => _clearAllChatHistory(user.id),
                       ),
                     ),
-                    const SizedBox(height: 36),
-                    OutlinedButton.icon(
-                      onPressed: state.status == AuthStatus.loading
-                          ? null
-                          : () => _logout(context),
-                      icon: state.status == AuthStatus.loading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.logout),
-                      label: const Text('Logout'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error,
-                        side: const BorderSide(color: AppColors.error),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                    ),
+
                   ],
                 ),
         );

@@ -10,6 +10,7 @@ This is the documentation index for the MedChat repository. The repository-level
 - [Backend Application Architecture](ARCHITECTURE.md) — backend responsibilities, current Django service, and target application-engine design.
 - [UI and GENUI Guidelines](UI_GUIDELINES.md) — interaction principles, component design, and current UI exploration.
 - [Widgetbook Guide](WIDGETBOOK.md) — reusable component catalog development and inspection.
+- [20 December UI Update](DEVELOPMENT_UPDATE_20261220_SPLASH_TRANSITION.md) — chat-first navigation, two-stage splash/authentication flow, and Developer Settings layout.
 
 ## Flutter client
 
@@ -66,3 +67,8 @@ Facility discovery remains planned: a general facility question should list all 
 
 
 The voice-input composer now separates text and voice drafts, presents a six-line read-only transcript with a live Web Audio waveform, and offers explicit Discard and Submit actions. Both actions return to an empty text composer, and late recognition callbacks are ignored after leaving voice mode. See the [Voice Input Implementation](speech/VOICE_INPUT_IMPLEMENTATION_20261218.md) and [Speech Cross-Platform Test Plan](speech/CROSS_PLATFORM_TEST_PLAN.md).
+
+
+## Current UI direction — 20 December 2026
+
+MedChat is deliberately chat-first, with no traditional home dashboard. The primary navigation is Chat, Services, Status, and Notifications. The Flutter Client Guide and UI Guidelines document the two-row header, Chat title/actions row, account menu, initial splash and post-login transition, and debug-only Developer Settings. Notification unread counts are not implemented until a notification data source/API exists.

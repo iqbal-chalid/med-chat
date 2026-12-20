@@ -8,6 +8,14 @@ class AuthCubit extends Cubit<AuthState> {
 
   final AuthRepository accountRepository;
 
+  bool _showPostLoginTransition = false;
+
+  bool consumePostLoginTransition() {
+    final shouldShow = _showPostLoginTransition;
+    _showPostLoginTransition = false;
+    return shouldShow;
+  }
+
   Future<void> restoreSession() async {
     emit(const AuthState(status: AuthStatus.loading));
     try {
@@ -26,6 +34,7 @@ class AuthCubit extends Cubit<AuthState> {
     emit(const AuthState(status: AuthStatus.loading));
     try {
       final user = await accountRepository.signIn(identifier: email, password: password);
+      _showPostLoginTransition = true;
       emit(AuthState(status: AuthStatus.authenticated, user: user));
     } catch (e) {
       emit(AuthState(status: AuthStatus.unauthenticated, errorMessage: e.toString().replaceFirst('Exception: ', '')));

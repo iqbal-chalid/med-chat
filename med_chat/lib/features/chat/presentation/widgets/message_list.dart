@@ -153,8 +153,9 @@ class _DateSeparator extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final formattedDate = MaterialLocalizations.of(context)
-        .formatMediumDate(date);
+    const weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    final formattedDate = '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),

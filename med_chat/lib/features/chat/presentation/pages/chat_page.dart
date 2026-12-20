@@ -19,8 +19,8 @@ import '../../data/repositories/chat_sync_service.dart';
 import '../../data/repositories/connectivity_sync_monitor.dart';
 import '../../data/repositories/drift_chat_repository.dart';
 import '../../data/repositories/remote_chat_repository.dart';
-
 import 'package:med_chat/features/chat/models/chat_message.dart';
+
 
 import '../../../../core/config/remote_configuration_data_source.dart';
 
@@ -139,16 +139,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _copyConversation(List<ChatMessage> messages) async {
     final conversationText = messages
-        .where(
-          (message) =>
-              message.sender == MessageSender.user ||
-              message.sender == MessageSender.assistant,
-        )
+        .where((message) =>
+            message.sender == MessageSender.user ||
+            message.sender == MessageSender.assistant)
         .map((message) {
           final speaker = message.sender == MessageSender.user
               ? 'User'
               : 'Assistant';
-
           return '$speaker: ${message.content}';
         })
         .join('\n\n');
@@ -161,13 +158,33 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
 
     await Clipboard.setData(ClipboardData(text: conversationText));
-
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Conversation copied to clipboard!'),
         duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _showConversationHistory(ChatCubit chatCubit) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => BlocProvider.value(
+        value: chatCubit,
+        child: ConversationHistorySheet(
+          onSelectConversation: (conversationId) {
+            Navigator.pop(sheetContext);
+            chatCubit.switchConversation(conversationId);
+          },
+          onNewChat: chatCubit.newChat,
+        ),
       ),
     );
   }
@@ -180,32 +197,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         unawaited(monitor.refresh(forceSync: true));
       }
     }
-  }
-
-  void _showConversationHistory(ChatCubit chatCubit) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return BlocProvider.value(
-          value: chatCubit,
-          child: ConversationHistorySheet(
-            onSelectConversation: (conversationId) {
-              Navigator.pop(sheetContext);
-              chatCubit.switchConversation(conversationId);
-            },
-            onNewChat: () {
-              chatCubit.newChat();
-            },
-          ),
-        );
-      },
-    );
   }
 
   Future<void> _openAppointmentBooking() async {
@@ -315,53 +306,39 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
         },
         builder: (context, state) {
           return Scaffold(
-            appBar: AppBar(
-              titleSpacing: 16,
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'MedChat',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(
-                    'Your AI health assistant',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  onPressed: state.isLoading
-                      ? null
-                      : _openAppointmentBooking,
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  tooltip: 'Book appointment',
-                ),
-                IconButton(
-                  onPressed: state.isLoading
-                      ? null
-                      : () => _copyConversation(state.messages),
-                  icon: const Icon(Icons.copy_outlined),
-                  tooltip: 'Copy conversation',
-                ),
-                IconButton(
-                  onPressed: state.isLoading
-                      ? null
-                      : () => _showConversationHistory(chatCubit),
-                  icon: const Icon(Icons.history),
-                  tooltip: 'Chat history',
-                ),
-                IconButton(
-                  onPressed: state.isLoading ? null : () => chatCubit.newChat(),
-                  icon: const Icon(Icons.add_comment_outlined),
-                  tooltip: 'New chat',
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
             body: Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Chat',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'New chat',
+                        onPressed: state.isLoading ? null : chatCubit.newChat,
+                        icon: const Icon(Icons.add_comment_outlined),
+                      ),
+                      IconButton(
+                        tooltip: 'Chat history',
+                        onPressed: state.isLoading
+                            ? null
+                            : () => _showConversationHistory(chatCubit),
+                        icon: const Icon(Icons.history),
+                      ),
+                      IconButton(
+                        tooltip: 'Copy conversation',
+                        onPressed: state.isLoading
+                            ? null
+                            : () => _copyConversation(state.messages),
+                        icon: const Icon(Icons.copy_outlined),
+                      ),
+                    ],
+                  ),
+                ),
                 if (state.isLoading) const LinearProgressIndicator(),
 
                 if (state.errorMessage != null)

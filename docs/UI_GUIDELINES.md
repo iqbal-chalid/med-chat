@@ -189,3 +189,27 @@ These patterns are currently implemented for the appointment feature only; they 
 ## Known text-rendering regression — 17 December 2026
 
 Flutter Web/Chrome currently displays the chat but some schedule characters appear as missing-glyph squares and numeric text has unexpected spacing. The raw Django Markdown is correct in the reproduced case. Investigate client typography and Markdown rendering (font fallback, letter spacing, Unicode punctuation, list markers, and custom card/timestamp styles). Do not assume a backend data/Markdown defect without evidence. Confirm the fix on Chrome and Android.
+
+
+## Chat-first navigation and shell (20 December 2026)
+
+MedChat must remain a chat-first healthcare application. Do not introduce a conventional home dashboard or overview page as the post-login landing destination. After authentication, the primary experience is the Chat page. The primary bottom-navigation order is **Chat → Services → Status → Notifications**.
+
+- **Chat** is the central conversational interface. Keep New Chat, History, and Copy Conversation actions on the same horizontal row as the Chat title. Do not add a booking shortcut to the Chat header; booking is available through conversational intent and Services.
+- **Services** is the service discovery surface, with search and category filters where supported by the available service data.
+- **Status** contains Active and History views for ongoing/completed/expired activity. Its badge represents active appointments only.
+- **Notifications** is the notification inbox. Do not display a fabricated unread count; an unread badge requires a real notification data source.
+- The global authenticated header has exactly two rows. Row one contains the account avatar/name on the left and a direct Settings action on the right. Tapping the avatar opens an account menu with Profile and Logout. Row two contains the active section title; on Chat, its action buttons share this row.
+
+## Splash and transition behavior
+
+Use two branded but non-interactive screens for distinct lifecycle moments:
+
+1. Initial app-launch splash while local authentication/session restoration is in progress. A valid restored session proceeds directly to Chat; an unauthenticated session proceeds to Login.
+2. A brief post-login transition after successful interactive authentication, then automatically navigate to Chat. This is a transition, not a welcome dashboard and not a user-selectable destination.
+
+Do not show the post-login transition on every app resume or when restoring an already-authenticated session.
+
+## Developer Settings layout
+
+Developer Settings are debug-build-only. On mobile, use generous vertical spacing and clearly separated sections for environment/build information, backend URL configuration, URL presets, save/test actions, and connection feedback. Preset controls and primary actions must have comfortable touch targets. Keep technical Dart-define instructions secondary to the actual configuration controls. Never expose a runtime switch that lets a release build enable development mode.

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/database/app_database.dart';
+import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/preferences_service.dart';
 import '../core/state/chat_history_refresh_controller.dart';
@@ -62,6 +63,9 @@ class _MedChatAppState extends State<MedChatApp> {
     // --------------------------------------------------
 
     _apiClient = ApiClient(accessTokenProvider: tokenStorage.getAccessToken);
+    if (AppConfig.isDevelopment && _preferencesService.developerApiBaseUrl?.isNotEmpty == true) {
+      _apiClient.dio.options.baseUrl = _preferencesService.developerApiBaseUrl!;
+    }
 
     // --------------------------------------------------
     // Authentication data source
@@ -136,7 +140,11 @@ class _MedChatAppState extends State<MedChatApp> {
                       previous.status != current.status,
                   listener: (context, state) {
                     if (state.status == AuthStatus.authenticated) {
-                      _appRouter.goNamed('chat');
+                      if (_authCubit.consumePostLoginTransition()) {
+                        _appRouter.goNamed('post-login');
+                      } else {
+                        _appRouter.goNamed('chat');
+                      }
                     } else if (state.status == AuthStatus.unauthenticated) {
                       _appRouter.goNamed('login');
                     }

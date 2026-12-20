@@ -44,6 +44,10 @@ class PreferencesService {
     return _preferences.setString('voice_language_code', value);
   }
 
+  String? get developerApiBaseUrl => _preferences.getString('developer_api_base_url');
+  Future<bool> setDeveloperApiBaseUrl(String value) => _preferences.setString('developer_api_base_url', value);
+  Future<bool> clearDeveloperApiBaseUrl() => _preferences.remove('developer_api_base_url');
+
   // Clear all preferences
   Future<bool> clear() {
     return _preferences.clear();

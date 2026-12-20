@@ -82,7 +82,7 @@ coordination/
 
 Greetings are deterministic. The current Indonesian response is:
 
-> Halo! Saya MedChat, asisten kesehatan digital Anda. Saya siap membantu pertanyaan seputar layanan kesehatan. Ada yang bisa saya bantu hari ini?
+> Halo! Ada yang bisa saya bantu hari ini?
 
 The English greeting is also a fixed coordinator response. Neither greeting invokes Gemma.
 

@@ -36,7 +36,7 @@ Backend service directories follow `{technology}_{service}` naming. Django is th
 ### Flutter client
 
 - Flutter application with GoRouter and a persistent bottom navigation shell.
-- Chat, Ongoing, Actions, and Profile destinations.
+- Chat-first navigation with Chat, Services, Status, and Notifications destinations; Profile is accessed from the account menu rather than the bottom navigation.
 - Cubit-based state management.
 - Drift local persistence for authenticated chat, with the local database remaining the UI-facing source of truth.
 - Persistent nullable `replyTo` association on local messages, allowing assistant responses to remain paired with their originating user messages after synchronization and app restart.
@@ -65,6 +65,17 @@ Conversation and message reads remain local through the coordinator. Per-message
 
 The user confirmed a successful login and basic message-response exchange. The deterministic and AI/Gemma paths have separate test coverage; this documentation does not claim that every possible AI-required prompt is semantically validated.
 
+
+### Chat-first application experience (20 December 2026)
+
+MedChat intentionally does not use a conventional home/overview dashboard. Chat is the default primary experience and the bottom navigation is **Chat → Services → Status → Notifications**. Services is the discovery/entry point for available service workflows; Status presents ongoing and historical activity; Notifications is the notification inbox. Appointment booking remains available from the conversational booking action and Services, rather than from a global booking shortcut.
+
+The app has two distinct branded, non-interactive splash/transition experiences: (1) the initial launch splash while the saved authentication session is restored, and (2) a brief post-login transition after a successful interactive login. The latter automatically routes to Chat; it is not a welcome dashboard. A returning authenticated user proceeds from the initial splash directly to Chat.
+
+The authenticated shell uses a two-row header. The first row contains the account avatar/name and a direct Settings shortcut; the avatar menu contains Profile and Logout. The second row shows the active destination title. On Chat, that same row also contains New Chat, History, and Copy Conversation actions. Status has Active and History tabs and an active-appointment count badge. Notification unread counts are not available until a notification data source/API is added.
+
+Developer Settings are available only in Flutter debug builds. They expose a locally persisted backend base-URL override, Localhost/Android Emulator/LAN presets, a connection test, and build configuration information. Build-time defaults use `APP_ENV` and `API_BASE_URL` Dart defines; release builds cannot enable the developer environment. The settings page groups these controls into spaced sections for mobile readability.
+
 ### Django backend
 
 - Django + Django REST Framework modular monolith.
@@ -82,7 +93,7 @@ The `apps.healthcare` Django app contains facility, department, doctor, doctor-a
 
 Doctor specialties are normalized into `MedicalSpecialty` records. A `DoctorAssignment` references a specialty, allowing a doctor to have different specialties at different facilities/assignments. A backend availability service queries matching doctors and schedules and accounts for confirmed appointments. The first NLU implementation can recognize a subset of doctor-availability requests, extract specialty/date/facility parameters, and invoke this service directly. Requests that miss the configured rules still use the AI fallback. The service remains the source of truth for availability.
 
-The first appointment-booking slice is implemented: authenticated specialty, doctor, availability, appointment create/list, and cancellation APIs; 30-minute configurable slots; transactional assignment locking and account-scoped idempotency; a Flutter GENUI component catalog; local Drift persistence; and Ongoing Active/History integration. Conversational chat integration is also implemented for the appointment paths currently supported: a booking-intent response displays one compact Booking action that opens the existing booking dialog; successful booking/cancellation operations are appended as appointment event cards; and cancellation intent can request active appointment choices. The standalone toolbar booking entry point remains available. This is still a feature-scoped implementation, not a general workflow engine or arbitrary server-driven GENUI runtime. PostgreSQL concurrency verification, detail/reschedule flows, payments, and broader workflow state remain outstanding.
+The first appointment-booking slice is implemented: authenticated specialty, doctor, availability, appointment create/list, and cancellation APIs; 30-minute configurable slots; transactional assignment locking and account-scoped idempotency; a Flutter GENUI component catalog; local Drift persistence; and Ongoing Active/History integration. Conversational chat integration is also implemented for the appointment paths currently supported: a booking-intent response displays one compact Booking action that opens the existing booking dialog; successful booking/cancellation operations are appended as appointment event cards; and cancellation intent can request active appointment choices. Appointment booking remains available through the conversational Booking action and the Services destination; there is no appointment-booking action in the Chat header or Status page. This is still a feature-scoped implementation, not a general workflow engine or arbitrary server-driven GENUI runtime. PostgreSQL concurrency verification, detail/reschedule flows, payments, and broader workflow state remain outstanding.
 
 ### Deterministic calendar and doctor-availability ranges
 
