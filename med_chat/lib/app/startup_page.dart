@@ -26,17 +26,20 @@ class StartupPage extends StatelessWidget {
           current.errorMessage != null &&
           current.errorMessage != previous.errorMessage,
       listener: (context, state) {
-        final messenger = ScaffoldMessenger.of(context);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: const Text('Login failed.'),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 5),
-            ),
-          );
+        showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(state.errorMessage?.toLowerCase().contains('password') == true || state.errorMessage?.toLowerCase().contains('credential') == true
+                ? (preferencesService.languageCode == 'id' ? 'Login gagal' : 'Login failed')
+                : (preferencesService.languageCode == 'id' ? 'Tidak dapat login' : 'Unable to sign in')),
+            content: Text(preferencesService.languageCode == 'id'
+                ? 'Periksa nama pengguna dan kata sandi Anda, lalu coba lagi.'
+                : 'Please check your username and password, then try again.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
+          ),
+        );
       },
+
       child: BlocBuilder<AuthCubit, AuthState>(
         builder: (context, state) {
           if (state.status == AuthStatus.initial ||
@@ -51,6 +54,9 @@ class StartupPage extends StatelessWidget {
             onAccountLogin: (email, password) async {
               final auth = context.read<AuthCubit>();
               await auth.loginAccount(email: email, password: password);
+              if (auth.state.status == AuthStatus.authenticated) {
+                await preferencesService.setLastSuccessfulUsername(email);
+              }
             },
           );
         },

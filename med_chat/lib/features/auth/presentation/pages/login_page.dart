@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/device_ip_address_service.dart';
 
 import '../../../../core/storage/preferences_service.dart';
+import '../../../../core/storage/app_locale_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/medchat_brand.dart';
 
@@ -50,6 +52,8 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     _languageCode = widget.preferencesService.languageCode;
+    _emailController.text = widget.preferencesService.lastSuccessfulUsername ?? '';
+    _passwordController.clear();
     _apiBaseUrlController = TextEditingController(
       text: widget.preferencesService.developerApiBaseUrl ?? _defaultApiBaseUrl,
     );
@@ -70,6 +74,9 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       await widget.preferencesService.setLanguageCode(languageCode);
+      if (mounted) {
+        await context.read<AppLocaleController>().setLanguage(languageCode);
+      }
 
       if (!mounted) return;
 
@@ -120,6 +127,8 @@ class _LoginPageState extends State<LoginPage> {
         _emailController.text.trim(),
         _passwordController.text,
       );
+      // Never retain the password after an authentication attempt.
+      _passwordController.clear();
     } catch (e) {
       if (mounted) {
         final message = e.toString().replaceFirst('Exception: ', '').trim();

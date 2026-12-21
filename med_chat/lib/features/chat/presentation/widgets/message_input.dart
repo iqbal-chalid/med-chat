@@ -4,6 +4,7 @@ import '../../../../core/speech/speech_to_text_service.dart';
 import '../../../../core/speech/text_to_speech_service.dart';
 import '../../../../core/speech/voice_level_monitor.dart';
 import '../../../../core/storage/preferences_service.dart';
+import '../../../../core/storage/app_strings.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class MessageInput extends StatefulWidget {
@@ -335,7 +336,7 @@ class _MessageInputState extends State<MessageInput> {
     return OutlinedButton.icon(
       onPressed: _controlsLocked ? null : _startListening,
       icon: const Icon(Icons.mic_rounded, size: 21),
-      label: const Text('Tap to speak'),
+      label: Text(context.tr('tap_to_speak')),
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.primaryDark,
         backgroundColor: AppColors.primaryLight,

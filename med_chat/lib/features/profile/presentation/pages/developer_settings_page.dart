@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/preferences_service.dart';
+import '../../../../core/storage/app_strings.dart';
 
 class DeveloperSettingsPage extends StatefulWidget {
   const DeveloperSettingsPage({super.key});
@@ -109,9 +110,9 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Developer Settings')),
+      appBar: AppBar(title: Text(context.tr('developer_settings'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 64),
         children: [
           _sectionCard(
             context,
@@ -121,7 +122,7 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
                   Icon(Icons.developer_mode, color: theme.colorScheme.primary),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text('Development environment', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    child: Text(context.tr('development_environment'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   ),
                   const _InfoBadge(label: 'DEBUG'),
                 ],
@@ -134,15 +135,15 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
             ],
           ),
           const SizedBox(height: 20),
-          _sectionHeading(context, 'Backend configuration', 'Set the API server used by this app.'),
+          _sectionHeading(context, context.tr('backend_configuration'), 'Set the API server used by this app.'),
           const SizedBox(height: 14),
           TextField(
             controller: _controller,
             keyboardType: TextInputType.url,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Backend API base URL',
+            decoration: InputDecoration(
+              labelText: context.tr('backend_url'),
               hintText: 'http://10.0.2.2:8000',
               prefixIcon: Icon(Icons.link),
               border: OutlineInputBorder(),
@@ -175,7 +176,7 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
           FilledButton.icon(
             onPressed: _testing ? null : _save,
             icon: const Icon(Icons.save_outlined),
-            label: const Text('Save backend URL'),
+            label: Text(context.tr('save_backend_url')),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           ),
           const SizedBox(height: 12),
@@ -184,7 +185,7 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
             icon: _testing
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.wifi_tethering),
-            label: Text(_testing ? 'Testing connection…' : 'Test connection'),
+            label: Text(_testing ? (context.tr('test_connection') + '…') : context.tr('test_connection')),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           ),
           if (_result != null) ...[
@@ -214,7 +215,7 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
           _sectionCard(
             context,
             children: [
-              Text('Build information', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Text(context.tr('build_information'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 14),
               const _InfoRow(label: 'Environment', value: 'development'),
               const SizedBox(height: 10),

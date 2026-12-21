@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/storage/app_strings.dart';
 import '../../features/appointments/data/appointment_repository.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/auth/presentation/cubit/auth_state.dart';
@@ -11,12 +12,12 @@ class MainShell extends StatelessWidget {
   const MainShell({required this.navigationShell, super.key});
   final StatefulNavigationShell navigationShell;
 
-  static const _titles = ['Chat', 'Services', 'Status', 'Notifications'];
+  static const _titleKeys = ['chat', 'services', 'status', 'notifications'];
 
   Future<void> _logout(BuildContext context) async {
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
-      title: const Text('Logout'), content: const Text('Are you sure you want to logout?'),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Logout'))],
+      title: Text(context.tr('logout')), content: Text(context.tr('logout') == 'Keluar' ? 'Apakah Anda yakin ingin keluar?' : 'Are you sure you want to logout?'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(context.tr('cancel'))), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(context.tr('logout')))],
     ));
     if (confirmed != true || !context.mounted) return;
     final auth = context.read<AuthCubit>();
@@ -54,14 +55,14 @@ class MainShell extends StatelessWidget {
                     child: Row(
                       children: [
                         PopupMenuButton<String>(
-                          tooltip: 'Account',
+                          tooltip: context.tr('account'),
                           onSelected: (value) {
                             if (value == 'profile') context.push('/profile');
                             if (value == 'logout') _logout(context);
                           },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'profile', child: ListTile(dense: true, leading: Icon(Icons.person_outline), title: Text('Profile'))),
-                            PopupMenuItem(value: 'logout', child: ListTile(dense: true, leading: Icon(Icons.logout), title: Text('Logout'))),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 'profile', child: ListTile(dense: true, leading: Icon(Icons.person_outline), title: Text(context.tr('profile')))),
+                            PopupMenuItem(value: 'logout', child: ListTile(dense: true, leading: Icon(Icons.logout), title: Text(context.tr('logout')))),
                           ],
                           child: Row(
                             children: [
@@ -72,7 +73,7 @@ class MainShell extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        IconButton(tooltip: 'Settings', onPressed: () => context.push('/settings'), icon: const Icon(Icons.settings_outlined)),
+                        IconButton(tooltip: context.tr('settings'), onPressed: () => context.push('/settings'), icon: const Icon(Icons.settings_outlined)),
                       ],
                     ),
                   ),
@@ -84,7 +85,7 @@ class MainShell extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: Text(_titles[navigationShell.currentIndex], style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                        child: Text(context.tr(_titleKeys[navigationShell.currentIndex]), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ),
@@ -104,10 +105,10 @@ class MainShell extends StatelessWidget {
             try { final endAt = end != null && end.isNotEmpty ? DateTime.parse(end) : DateTime.parse('${row['appointment_date']} ${row['end_time']}'); return endAt.isAfter(now); } catch (_) { return false; }
           }).length;
           return NavigationBar(selectedIndex: navigationShell.currentIndex, onDestinationSelected: (index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex), backgroundColor: AppColors.surface, indicatorColor: AppColors.primaryLight, destinations: [
-            const NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Chat'),
-            const NavigationDestination(icon: Icon(Icons.medical_services_outlined), selectedIcon: Icon(Icons.medical_services), label: 'Services'),
-            NavigationDestination(icon: _countBadge(const Icon(Icons.assignment_outlined), activeCount), selectedIcon: _countBadge(const Icon(Icons.assignment), activeCount), label: 'Status'),
-            const NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Notifications'),
+            NavigationDestination(icon: const Icon(Icons.chat_bubble_outline), selectedIcon: const Icon(Icons.chat_bubble), label: context.tr('chat')),
+            NavigationDestination(icon: const Icon(Icons.medical_services_outlined), selectedIcon: const Icon(Icons.medical_services), label: context.tr('services')),
+            NavigationDestination(icon: _countBadge(const Icon(Icons.assignment_outlined), activeCount), selectedIcon: _countBadge(const Icon(Icons.assignment), activeCount), label: context.tr('status')),
+            NavigationDestination(icon: const Icon(Icons.notifications_none), selectedIcon: const Icon(Icons.notifications), label: context.tr('notifications')),
           ]);
         },
       ),

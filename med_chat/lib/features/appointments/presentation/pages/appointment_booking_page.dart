@@ -5,6 +5,7 @@ import '../../../../core/genui/actions/genui_action_handler.dart';
 import '../../../../core/genui/processor/genui_processor.dart';
 import '../../../../core/genui/renderer/genui_renderer.dart';
 import '../../../../core/utils/uuid.dart';
+import '../../../../core/storage/app_strings.dart';
 import '../../data/appointment_repository.dart';
 
 class _BookingConfirmationDetail extends StatelessWidget {
@@ -422,14 +423,14 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Book an appointment')),
+      appBar: AppBar(title: Text(context.tr('book_appointment'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Find a doctor', style: Theme.of(context).textTheme.titleLarge),
+            Text(context.tr('find_doctor'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            const Text('Choose a specialty, date, doctor and available time.'),
+            Text(context.tr('choose_specialty_date_doctor_time')),
             const SizedBox(height: 20),
             _component('specialty', 'specialty_picker', {
               'items': _specialties,
@@ -444,7 +445,7 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
               ),
             if (_specialtyId != null && !_loadingDoctors) ...[
               const SizedBox(height: 12),
-              Text('Available doctors', style: Theme.of(context).textTheme.titleMedium),
+              Text(context.tr('available_doctors'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               _component('doctor', 'doctor_picker', {
                 'items': _doctors,
@@ -453,7 +454,7 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
             ],
             if (doctor != null && !_loadingSlots) ...[
               const SizedBox(height: 16),
-              Text('Available time slots', style: Theme.of(context).textTheme.titleMedium),
+              Text(context.tr('available_time_slots'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               _component('time', 'time_slot_picker', {
                 'items': _slots,
@@ -462,8 +463,8 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
               const SizedBox(height: 16),
               TextField(
                 controller: _reasonController,
-                decoration: const InputDecoration(
-                  labelText: 'Reason for visit (optional)',
+                decoration: InputDecoration(
+                  labelText: context.tr('reason_visit_optional'),
                   border: OutlineInputBorder(),
                 ),
                 maxLength: 255,

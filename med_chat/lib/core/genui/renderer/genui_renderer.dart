@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../actions/genui_action_handler.dart';
 import '../catalog/genui_catalog.dart';
+import '../../storage/app_strings.dart';
 
 /// Renders registered, typed GENUI components from declarative data.
 /// Unknown component types are rejected with a safe fallback.
@@ -16,6 +17,17 @@ class GenUiRenderer extends StatelessWidget {
   final String type;
   final Map<String, dynamic> props;
   final GenUiActionCallback onAction;
+
+  String _formatDate(DateTime date, BuildContext context) {
+    if (!context.isIndonesian) {
+      return MaterialLocalizations.of(context).formatMediumDate(date);
+    }
+    const months = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
 
   Widget _doctorAvatar(Map<String, dynamic> item) {
     final photoUrl = item['doctor_photo_url'] as String?;
@@ -56,7 +68,7 @@ class GenUiRenderer extends StatelessWidget {
               ? selected
               : null,
           decoration: InputDecoration(
-            labelText: props['label'] as String? ?? 'Specialty',
+            labelText: context.tr('medical_specialty'),
             border: const OutlineInputBorder(),
           ),
           items: items
@@ -73,7 +85,7 @@ class GenUiRenderer extends StatelessWidget {
             .toList();
         final selected = props['selected_id'] as int?;
         if (items.isEmpty) {
-          return const Text('No doctors are available for this date.');
+          return Text(context.tr('no_doctors_available_date'));
         }
         return Column(
           children: items.map((item) {
@@ -103,8 +115,8 @@ class GenUiRenderer extends StatelessWidget {
         final date = props['date'] as DateTime;
         return ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(props['label'] as String? ?? 'Appointment date'),
-          subtitle: Text(MaterialLocalizations.of(context).formatMediumDate(date)),
+          title: Text(context.tr('appointment_date')),
+          subtitle: Text(_formatDate(date, context)),
           trailing: const Icon(Icons.calendar_month),
           onTap: () async {
             final selected = await showDatePicker(
@@ -121,7 +133,7 @@ class GenUiRenderer extends StatelessWidget {
             .map((item) => Map<String, dynamic>.from(item as Map))
             .toList();
         final selected = props['selected'] as String?;
-        if (slots.isEmpty) return const Text('No available time slots.');
+        if (slots.isEmpty) return Text(context.tr('no_available_time_slots'));
         return Wrap(
           spacing: 8,
           runSpacing: 8,

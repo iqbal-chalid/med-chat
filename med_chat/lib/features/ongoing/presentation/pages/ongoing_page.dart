@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/storage/app_strings.dart';
 import '../../../appointments/data/appointment_repository.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 
@@ -83,7 +84,7 @@ class _OngoingPageState extends State<OngoingPage> {
   Widget build(BuildContext context) {
     final userId = context.watch<AuthCubit>().state.user?.id;
     if (userId == null) {
-      return const Scaffold(body: Center(child: Text('Please sign in to view your appointments.')));
+      return Scaffold(body: Center(child: Text(context.tr('please_sign_in_appointments'))));
     }
 
     final repository = context.read<AppointmentRepository>();
@@ -94,7 +95,7 @@ class _OngoingPageState extends State<OngoingPage> {
           stream: repository.watchLocal(userId),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Center(child: Text('Unable to read local appointments.'));
+              return Center(child: Text(context.tr('unable_read_appointments')));
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -109,8 +110,8 @@ class _OngoingPageState extends State<OngoingPage> {
               children: [
                 Material(
                   child: Row(children: [
-                    const Expanded(child: TabBar(tabs: [Tab(text: 'Active'), Tab(text: 'History')])),
-                    IconButton(tooltip: 'Refresh appointments', onPressed: _refreshFromServer, icon: const Icon(Icons.refresh)),
+                    Expanded(child: TabBar(tabs: [Tab(text: context.tr('active')), Tab(text: context.tr('history'))])),
+                    IconButton(tooltip: context.tr('refresh_appointments'), onPressed: _refreshFromServer, icon: const Icon(Icons.refresh)),
                   ]),
                 ),
                 Expanded(child: TabBarView(
@@ -118,8 +119,8 @@ class _OngoingPageState extends State<OngoingPage> {
                 _AppointmentList(
                   rows: active,
                   emptyIcon: Icons.event_available_outlined,
-                  emptyTitle: 'No upcoming appointments',
-                  emptyMessage: 'Your confirmed appointments will appear here.',
+                  emptyTitle: context.tr('no_upcoming_appointments'),
+                  emptyMessage: context.tr('upcoming_appointments_desc'),
                   statusFor: (row) => _displayStatus(row, now),
                   onCancel: (row) => _cancel(repository, userId, row),
                   showCancel: true,
@@ -127,8 +128,8 @@ class _OngoingPageState extends State<OngoingPage> {
                 _AppointmentList(
                   rows: history,
                   emptyIcon: Icons.history,
-                  emptyTitle: 'No appointment history',
-                  emptyMessage: 'Completed, cancelled and expired appointments will appear here.',
+                  emptyTitle: context.tr('no_appointment_history'),
+                  emptyMessage: context.tr('appointment_history_desc'),
                   statusFor: (row) => _displayStatus(row, now),
                   showCancel: false,
                 ),

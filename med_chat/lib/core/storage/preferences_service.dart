@@ -20,6 +20,10 @@ class PreferencesService {
     return _preferences.setBool('onboarding_completed', value);
   }
 
+  // Last successfully authenticated username (never store passwords).
+  String? get lastSuccessfulUsername => _preferences.getString('last_successful_username');
+  Future<bool> setLastSuccessfulUsername(String value) => _preferences.setString('last_successful_username', value.trim());
+
   // Language preference
   static const defaultLanguageCode = 'id';
 

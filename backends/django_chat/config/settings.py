@@ -38,7 +38,6 @@ ALLOWED_HOSTS = [
     "10.0.2.2",
     "localhost",
     "127.0.0.1",
-    "192.168.0.193",
 ]
 
 
@@ -254,6 +253,4 @@ LOGGING = {
 TEST_RUNNER = "apps.chat.test_runner.AIResponseTestRunner"
 
 # Appointment duration used when expanding doctor sessions into bookable slots.
-HEALTHCARE_APPOINTMENT_DURATION_MINUTES = int(
-    os.getenv("HEALTHCARE_APPOINTMENT_DURATION_MINUTES", "30")
-)
+HEALTHCARE_APPOINTMENT_DURATION_MINUTES = int(os.getenv("HEALTHCARE_APPOINTMENT_DURATION_MINUTES", "30"))

@@ -9,6 +9,8 @@ import '../core/database/app_database.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/preferences_service.dart';
+import '../core/storage/app_locale_controller.dart';
+import '../core/storage/app_strings.dart';
 import '../core/state/chat_history_refresh_controller.dart';
 import '../core/theme/app_theme.dart';
 
@@ -36,6 +38,7 @@ class _MedChatAppState extends State<MedChatApp> {
   late final AuthCubit _authCubit;
   late final ApiClient _apiClient;
   late final PreferencesService _preferencesService;
+  late final AppLocaleController _localeController;
   late final ChatHistoryRefreshController _chatHistoryRefreshController;
   late final GoRouter _appRouter;
 
@@ -48,6 +51,7 @@ class _MedChatAppState extends State<MedChatApp> {
     // --------------------------------------------------
 
     _preferencesService = PreferencesService(widget.sharedPreferences);
+    _localeController = AppLocaleController(_preferencesService);
     _chatHistoryRefreshController = ChatHistoryRefreshController();
 
     // --------------------------------------------------
@@ -130,36 +134,42 @@ class _MedChatAppState extends State<MedChatApp> {
           context.read<AppDatabase>(),
           _apiClient.dio,
         ),
-        dispose: (repository) {
-          repository.dispose();
-        },
+        dispose: (repository) => repository.dispose(),
         child: ChangeNotifierProvider<ChatHistoryRefreshController>.value(
           value: _chatHistoryRefreshController,
-          child: RepositoryProvider<PreferencesService>.value(
-            value: _preferencesService,
-            child: RepositoryProvider<ApiClient>.value(
-              value: _apiClient,
-              child: BlocProvider<AuthCubit>.value(
-                value: _authCubit,
-                child: BlocListener<AuthCubit, AuthState>(
-                  listenWhen: (previous, current) =>
-                      previous.status != current.status,
-                  listener: (context, state) {
-                    if (state.status == AuthStatus.authenticated) {
-                      if (_authCubit.consumePostLoginTransition()) {
-                        _appRouter.goNamed('post-login');
-                      } else {
-                        _appRouter.goNamed('chat');
+          child: ChangeNotifierProvider<AppLocaleController>.value(
+            value: _localeController,
+            child: RepositoryProvider<PreferencesService>.value(
+              value: _preferencesService,
+              child: RepositoryProvider<ApiClient>.value(
+                value: _apiClient,
+                child: BlocProvider<AuthCubit>.value(
+                  value: _authCubit,
+                  child: BlocListener<AuthCubit, AuthState>(
+                    listenWhen: (previous, current) =>
+                        previous.status != current.status,
+                    listener: (context, state) {
+                      if (state.status == AuthStatus.authenticated) {
+                        if (_authCubit.consumePostLoginTransition()) {
+                          _appRouter.goNamed('post-login');
+                        } else {
+                          _appRouter.goNamed('chat');
+                        }
+                      } else if (state.status == AuthStatus.unauthenticated) {
+                        _appRouter.goNamed('login');
                       }
-                    } else if (state.status == AuthStatus.unauthenticated) {
-                      _appRouter.goNamed('login');
-                    }
-                  },
-                  child: MaterialApp.router(
-                    title: 'MedChat',
-                    debugShowCheckedModeBanner: false,
-                    theme: AppTheme.light,
-                    routerConfig: _appRouter,
+                    },
+                    child: AppLocaleScope(
+                      controller: _localeController,
+                      child: MaterialApp.router(
+                        title: 'MedChat',
+                        debugShowCheckedModeBanner: false,
+                        theme: AppTheme.light,
+                        // MedChat text uses AppStrings. Keep Flutter's own
+                        // Material/Cupertino localization on its default locale.
+                        routerConfig: _appRouter,
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -7,6 +7,8 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/state/chat_history_refresh_controller.dart';
 import '../../../../core/storage/storage_usage_service.dart';
+import '../../../../core/storage/app_locale_controller.dart';
+import '../../../../core/storage/app_strings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
@@ -37,7 +39,7 @@ class _ProfilePageState extends State<ProfilePage> {
           autofocus: true,
           maxLength: 150,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Full name'),
+          decoration: InputDecoration(labelText: context.tr('full_name')),
         ),
         actions: [
           TextButton(
@@ -144,11 +146,11 @@ class _ProfilePageState extends State<ProfilePage> {
         final user = state.user;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Profile')),
+          appBar: AppBar(title: Text(context.tr('profile'))),
           body: user == null
               ? const Center(child: Text('User information is unavailable.'))
               : ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 56),
                   children: [
                     const SizedBox(height: 24),
                     Center(
@@ -178,9 +180,30 @@ class _ProfilePageState extends State<ProfilePage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 36),
+                    const SizedBox(height: 28),
+                    Card(
+                      elevation: 0,
+                      color: AppColors.surfaceSecondary,
+                      child: ListTile(
+                        leading: const Icon(Icons.language_rounded),
+                        title: Text(context.tr('application_language')),
+                        subtitle: Text(context.tr('language_description')),
+                        trailing: DropdownButton<String>(
+                          value: context.watch<AppLocaleController>().languageCode,
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(value: 'en', child: Text('English')),
+                            DropdownMenuItem(value: 'id', child: Text('Bahasa Indonesia')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) context.read<AppLocaleController>().setLanguage(value);
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
                     Text(
-                      'Account Information',
+                      context.tr('account_information'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
@@ -191,7 +214,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         children: [
                           ListTile(
                             leading: const Icon(Icons.person_outline),
-                            title: const Text('Full name'),
+                            title: Text(context.tr('full_name')),
                             subtitle: Text(user.fullName.isEmpty ? user.username : user.fullName),
                             trailing: const Icon(Icons.edit_outlined),
                             onTap: () => _editName(user.fullName.isEmpty ? user.username : user.fullName),
@@ -199,25 +222,25 @@ class _ProfilePageState extends State<ProfilePage> {
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(Icons.email_outlined),
-                            title: const Text('Email'),
+                            title: Text(context.tr('email')),
                             subtitle: Text(user.email.isEmpty ? 'Not available' : user.email),
                           ),
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(Icons.alternate_email),
-                            title: const Text('Username'),
+                            title: Text(context.tr('username')),
                             subtitle: Text(user.username),
                           ),
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(Icons.badge_outlined),
-                            title: const Text('User ID'),
+                            title: Text(context.tr('user_id')),
                             subtitle: Text(user.id),
                           ),
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(Icons.login_outlined),
-                            title: const Text('Login Method'),
+                            title: Text(context.tr('login_method')),
                             subtitle: Text(user.authMode.name == 'demo' ? 'Demo' : 'Account'),
                           ),
                         ],
@@ -225,7 +248,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     const SizedBox(height: 32),
                     Text(
-                      'Storage',
+                      context.tr('storage'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
@@ -300,11 +323,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     if (AppConfig.isDevelopment) ...[
                       const SizedBox(height: 24),
-                      Card(elevation: 0, color: AppColors.surfaceSecondary, child: ListTile(leading: const Icon(Icons.developer_mode), title: const Text('Developer Settings'), subtitle: const Text('Configure backend API and test connectivity'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/settings'))),
+                      Card(elevation: 0, color: AppColors.surfaceSecondary, child: ListTile(leading: const Icon(Icons.developer_mode), title: Text(context.tr('developer_settings')), subtitle: const Text('Configure backend API and test connectivity'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/settings'))),
                     ],
                     const SizedBox(height: 32),
                     Text(
-                      'Data & Privacy',
+                      context.tr('data_privacy'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
@@ -317,7 +340,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           color: AppColors.error,
                         ),
                         title: Text(
-                          'Clear All Chat History',
+                          context.tr('clear_history'),
                           style: TextStyle(color: AppColors.error),
                         ),
                         subtitle: const Text(
