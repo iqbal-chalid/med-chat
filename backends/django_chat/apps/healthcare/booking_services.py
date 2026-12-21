@@ -1,17 +1,19 @@
+import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Q, Max
 from django.utils import timezone
 
 from .models import Appointment, Doctor, DoctorAssignment, DoctorSchedule
 
 
 def appointment_duration():
+    """Retained for compatibility with older clients/configuration."""
     minutes = int(getattr(settings, "HEALTHCARE_APPOINTMENT_DURATION_MINUTES", 30))
     if minutes <= 0:
         raise ValueError("HEALTHCARE_APPOINTMENT_DURATION_MINUTES must be positive.")
@@ -28,8 +30,7 @@ def _active_schedules(assignment, appointment_date):
 
 
 def get_bookable_slots(assignment_id, appointment_date):
-    """Return fixed-duration starts that fit wholly inside an active schedule."""
-    duration = appointment_duration()
+    """Return selectable practice sessions, not individual 30-minute slots."""
     assignment = DoctorAssignment.objects.select_related(
         "doctor", "facility", "specialty", "department"
     ).filter(
@@ -46,45 +47,47 @@ def get_bookable_slots(assignment_id, appointment_date):
     if assignment.department_id and not assignment.department.is_active:
         return None
 
-    now = timezone.localtime(timezone.now(), timezone=ZoneInfo(assignment.facility.timezone))
+    now = timezone.localtime(timezone.now(), ZoneInfo(assignment.facility.timezone))
     if appointment_date < now.date():
         return {"assignment": assignment, "slots": []}
 
-    # A doctor may have more than one facility assignment. Avoid offering
-    # overlapping time at another facility for the same doctor.
-    booked = list(Appointment.objects.filter(
+    # A doctor cannot be booked at two different facilities during overlapping
+    # sessions. Multiple patients may, however, join the same session at the
+    # same assignment and receive different queue numbers.
+    other_assignment_bookings = list(Appointment.objects.filter(
         assignment__doctor_id=assignment.doctor_id,
         appointment_date=appointment_date,
         status=Appointment.Status.CONFIRMED,
-    ).values_list("start_time", "end_time"))
+    ).exclude(assignment_id=assignment.pk).values_list("start_time", "end_time"))
 
-    slots = []
+    sessions = []
     for schedule in _active_schedules(assignment, appointment_date):
-        cursor = datetime.combine(appointment_date, schedule.start_time)
-        session_end = datetime.combine(appointment_date, schedule.end_time)
-        while cursor + duration <= session_end:
-            slot_start = cursor.time()
-            slot_end = (cursor + duration).time()
-            overlaps = any(slot_start < booked_end and slot_end > booked_start for booked_start, booked_end in booked)
-            if not overlaps:
-                if appointment_date != now.date() or slot_start > now.time():
-                    slots.append({"start_time": slot_start, "end_time": slot_end})
-            cursor += duration
+        if appointment_date == now.date() and schedule.start_time <= now.time():
+            continue
+        overlaps_other_facility = any(
+            schedule.start_time < booked_end and schedule.end_time > booked_start
+            for booked_start, booked_end in other_assignment_bookings
+        )
+        if not overlaps_other_facility:
+            sessions.append({
+                "start_time": schedule.start_time,
+                "end_time": schedule.end_time,
+                "session_name": schedule.session_name,
+            })
 
-    return {"assignment": assignment, "slots": slots}
+    return {"assignment": assignment, "slots": sessions}
 
 
 @transaction.atomic
 def create_appointment(*, account, assignment_id, appointment_date, start_time, booking_key, reason="", patient_notes=""):
-    """Create a confirmed appointment after locking the doctor and revalidating the slot."""
+    """Join a shared doctor practice session and assign a queue number."""
     existing = Appointment.objects.filter(account=account, booking_key=booking_key).first()
     if existing:
         return existing, False
 
     try:
         initial_assignment = DoctorAssignment.objects.only("doctor_id").get(pk=assignment_id)
-        # Lock the doctor, not only one assignment: a doctor can work at several
-        # facilities, and bookings across those assignments must serialize too.
+        # Serialize queue allocation for all assignments belonging to this doctor.
         Doctor.objects.select_for_update().get(pk=initial_assignment.doctor_id)
         assignment = DoctorAssignment.objects.select_for_update().select_related(
             "doctor", "facility", "specialty", "department"
@@ -92,8 +95,6 @@ def create_appointment(*, account, assignment_id, appointment_date, start_time, 
     except (DoctorAssignment.DoesNotExist, Doctor.DoesNotExist):
         raise ValidationError("The selected doctor is no longer available.")
 
-    # Recheck after acquiring the doctor lock so concurrent retries with the
-    # same client key return the already-created appointment.
     existing = Appointment.objects.filter(account=account, booking_key=booking_key).first()
     if existing:
         return existing, False
@@ -102,11 +103,24 @@ def create_appointment(*, account, assignment_id, appointment_date, start_time, 
     if availability is None:
         raise ValidationError("The selected doctor or schedule is no longer active.")
 
-    selected = next((slot for slot in availability["slots"] if slot["start_time"] == start_time), None)
+    selected = next(
+        (session for session in availability["slots"] if session["start_time"] == start_time),
+        None,
+    )
     if selected is None:
-        raise ValidationError("This appointment slot is no longer available. Please choose another time.")
+        raise ValidationError("This practice session is no longer available. Please choose another session.")
 
+    session_bookings = Appointment.objects.filter(
+        assignment=assignment,
+        appointment_date=appointment_date,
+        start_time=selected["start_time"],
+        end_time=selected["end_time"],
+    )
+    next_queue_number = (session_bookings.aggregate(value=Max("queue_number"))["value"] or 0) + 1
     fee = assignment.consultation_fee if assignment.consultation_fee is not None else Decimal("0.00")
+    booking_number = (
+        f"RSV-{appointment_date:%Y%m%d}-{uuid.uuid4().hex[:8].upper()}"
+    )
     appointment = Appointment(
         account=account,
         assignment=assignment,
@@ -116,20 +130,13 @@ def create_appointment(*, account, assignment_id, appointment_date, start_time, 
         consultation_fee=fee,
         status=Appointment.Status.CONFIRMED,
         booking_key=booking_key,
+        booking_number=booking_number,
+        queue_number=next_queue_number,
         reason=reason,
         patient_notes=patient_notes,
     )
     appointment.full_clean(exclude=["booking_key"])
-    try:
-        with transaction.atomic():
-            appointment.save()
-    except IntegrityError:
-        # The doctor row lock serializes this path on PostgreSQL. This
-        # fallback also handles a uniqueness collision from a concurrent retry.
-        existing = Appointment.objects.filter(account=account, booking_key=booking_key).first()
-        if existing:
-            return existing, False
-        raise ValidationError("This appointment slot has just been booked. Please select another time.")
+    appointment.save()
     return appointment, True
 
 

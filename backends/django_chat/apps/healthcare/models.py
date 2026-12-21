@@ -253,7 +253,8 @@ class Doctor(models.Model):
     )
 
     bio = models.TextField(blank=True)
-    photo_url = models.URLField(blank=True)
+    photo = models.ImageField(upload_to="doctors/", blank=True)
+    photo_url = models.URLField(blank=True, help_text="Optional legacy/external photo URL.")
     is_active = models.BooleanField(default=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -496,6 +497,9 @@ class Appointment(models.Model):
     # Stable client-generated key makes booking retries idempotent.
     booking_key = models.UUIDField(null=True, blank=True, editable=False)
 
+    booking_number = models.CharField(max_length=40, unique=True, editable=False, default=uuid.uuid4)
+    queue_number = models.PositiveIntegerField(default=1)
+
     account = models.ForeignKey(
         Account,
         on_delete=models.PROTECT,
@@ -559,9 +563,10 @@ class Appointment(models.Model):
                     "assignment",
                     "appointment_date",
                     "start_time",
+                    "end_time",
+                    "queue_number",
                 ],
-                condition=Q(status="CONFIRMED"),
-                name="uniq_confirmed_appointment_start",
+                name="uniq_appointment_session_queue_number",
             ),
             models.UniqueConstraint(
                 fields=["account", "booking_key"],

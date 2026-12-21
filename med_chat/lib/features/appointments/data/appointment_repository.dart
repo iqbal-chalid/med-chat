@@ -137,6 +137,8 @@ class AppointmentRepository {
       'booking_key': bookingKey,
       'user_id': userId,
       'assignment_id': appointment['assignment_id'],
+      'booking_number': appointment['booking_number'] ?? '',
+      'queue_number': appointment['queue_number'] ?? 0,
       'doctor_name': appointment['doctor_name'] ?? '',
       'facility_name': appointment['facility_name'] ?? '',
       'facility_address': appointment['facility_address'] ?? '',

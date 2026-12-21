@@ -15,7 +15,7 @@ class SpecialtySerializer(serializers.ModelSerializer):
 
 class DoctorAssignmentSerializer(serializers.ModelSerializer):
     doctor_name = serializers.SerializerMethodField()
-    doctor_photo_url = serializers.CharField(source="doctor.photo_url", read_only=True)
+    doctor_photo_url = serializers.SerializerMethodField()
     facility_name = serializers.CharField(source="facility.name", read_only=True)
     facility_city = serializers.CharField(source="facility.city", read_only=True)
     specialty_name = serializers.CharField(source="specialty.name", read_only=True)
@@ -30,6 +30,15 @@ class DoctorAssignmentSerializer(serializers.ModelSerializer):
 
     def get_doctor_name(self, obj):
         return str(obj.doctor)
+
+    def get_doctor_photo_url(self, obj):
+        doctor = obj.doctor
+        if doctor.photo:
+            url = doctor.photo.url
+        else:
+            url = doctor.photo_url
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request and url and url.startswith("/") else url or None
 
 
 class AppointmentCreateSerializer(serializers.Serializer):
@@ -54,8 +63,9 @@ class AppointmentSerializer(serializers.ModelSerializer):
         fields = [
             "id", "assignment_id", "doctor_name", "facility_name",
             "facility_address", "scheduled_end_at", "specialty_name", "appointment_date",
-            "start_time", "end_time", "consultation_fee", "status",
-            "reason", "patient_notes", "created_at", "updated_at",
+            "start_time", "end_time", "booking_number", "queue_number",
+            "consultation_fee", "status", "reason", "patient_notes",
+            "created_at", "updated_at",
         ]
         read_only_fields = fields
 

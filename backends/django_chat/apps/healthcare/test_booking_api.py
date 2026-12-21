@@ -59,14 +59,36 @@ class AppointmentBookingApiTests(APITestCase):
             ],
         )
 
-    def test_availability_returns_fixed_duration_slots(self):
+    def test_availability_returns_practice_sessions(self):
         response = self.client.get("/api/healthcare/availability/", {
             "assignment_id": self.assignment.pk,
             "date": self.appointment_date.isoformat(),
         })
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["appointment_duration_minutes"], 30)
-        self.assertEqual([slot["start_time"] for slot in response.data["slots"]], ["08:00", "08:30", "09:00", "09:30"])
+        self.assertEqual(response.data["booking_mode"], "practice_session_queue")
+        self.assertEqual(
+            response.data["sessions"],
+            [{"start_time": "08:00", "end_time": "10:00", "session_name": "Morning"}],
+        )
+
+    def test_same_doctor_can_offer_two_distinct_ranges_on_one_day(self):
+        DoctorSchedule.objects.create(
+            assignment=self.assignment,
+            weekday=self.appointment_date.weekday(),
+            session_name="Evening",
+            start_time=time(16, 0),
+            end_time=time(19, 0),
+            effective_from=date.today() - timedelta(days=30),
+        )
+        response = self.client.get("/api/healthcare/availability/", {
+            "assignment_id": self.assignment.pk,
+            "date": self.appointment_date.isoformat(),
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [(item["start_time"], item["end_time"]) for item in response.data["sessions"]],
+            [("08:00", "10:00"), ("16:00", "19:00")],
+        )
 
     def test_booking_is_persisted_and_idempotent(self):
         booking_key = str(uuid.uuid4())
@@ -82,15 +104,17 @@ class AppointmentBookingApiTests(APITestCase):
         self.assertEqual(first.status_code, 201)
         self.assertEqual(second.status_code, 200)
         self.assertEqual(first.data["id"], second.data["id"])
+        self.assertEqual(first.data["queue_number"], 1)
+        self.assertTrue(first.data["booking_number"].startswith("RSV-"))
         self.assertEqual(Appointment.objects.filter(account=self.account).count(), 1)
 
-    def test_overlapping_slot_is_not_bookable(self):
+    def test_existing_patient_does_not_block_shared_practice_session(self):
         Appointment.objects.create(
             account=self.account,
             assignment=self.assignment,
             appointment_date=self.appointment_date,
             start_time=time(8, 0),
-            end_time=time(8, 30),
+            end_time=time(10, 0),
             consultation_fee=Decimal("150000.00"),
         )
         response = self.client.get("/api/healthcare/availability/", {
@@ -98,10 +122,28 @@ class AppointmentBookingApiTests(APITestCase):
             "date": self.appointment_date.isoformat(),
         })
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("08:00", [slot["start_time"] for slot in response.data["slots"]])
+        self.assertEqual(response.data["sessions"][0]["start_time"], "08:00")
+
+    def test_multiple_patients_join_same_session_with_separate_queue_numbers(self):
+        first_payload = {
+            "assignment_id": self.assignment.pk,
+            "appointment_date": self.appointment_date.isoformat(),
+            "start_time": "08:00",
+            "booking_key": str(uuid.uuid4()),
+        }
+        second_payload = {**first_payload, "booking_key": str(uuid.uuid4())}
+        first = self.client.post("/api/healthcare/appointments/", first_payload, format="json")
+        second = self.client.post("/api/healthcare/appointments/", second_payload, format="json")
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(first.data["start_time"], second.data["start_time"])
+        self.assertEqual(first.data["end_time"], second.data["end_time"])
+        self.assertEqual(first.data["queue_number"], 1)
+        self.assertEqual(second.data["queue_number"], 2)
+        self.assertNotEqual(first.data["booking_number"], second.data["booking_number"])
 
 
-    def test_booking_at_another_facility_blocks_overlapping_doctor_slot(self):
+    def test_booking_at_another_facility_blocks_overlapping_doctor_session(self):
         second_facility = HealthcareFacility.objects.create(name="Second Clinic", city="Jakarta")
         second_department = Department.objects.create(facility=second_facility, name="General Practice")
         second_assignment = DoctorAssignment.objects.create(
@@ -133,7 +175,7 @@ class AppointmentBookingApiTests(APITestCase):
             "date": self.appointment_date.isoformat(),
         })
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("08:00", [slot["start_time"] for slot in response.data["slots"]])
+        self.assertNotIn("08:00", [slot["start_time"] for slot in response.data["sessions"]])
 
     def test_cancel_appointment_is_account_scoped(self):
         appointment = Appointment.objects.create(

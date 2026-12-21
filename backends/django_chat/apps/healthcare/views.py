@@ -92,7 +92,7 @@ class DoctorAssignmentListView(APIView):
             result = get_bookable_slots(assignment.pk, requested_date)
             if result and result["slots"]:
                 available.append(assignment)
-        return Response(DoctorAssignmentSerializer(available, many=True).data)
+        return Response(DoctorAssignmentSerializer(available, many=True, context={"request": request}).data)
 
 
 class AppointmentAvailabilityView(APIView):
@@ -115,13 +115,16 @@ class AppointmentAvailabilityView(APIView):
         if result is None:
             raise ValidationError({"detail": "Doctor assignment not found or inactive."})
         return Response({
-            "appointment_duration_minutes": int(appointment_duration().total_seconds() // 60),
-            "assignment": DoctorAssignmentSerializer(result["assignment"]).data,
+            "booking_mode": "practice_session_queue",
+            "assignment": DoctorAssignmentSerializer(result["assignment"], context={"request": request}).data,
             "date": requested_date,
-            "slots": [
-                {"start_time": slot["start_time"].strftime("%H:%M"),
-                 "end_time": slot["end_time"].strftime("%H:%M")}
-                for slot in result["slots"]
+            "sessions": [
+                {
+                    "start_time": session["start_time"].strftime("%H:%M"),
+                    "end_time": session["end_time"].strftime("%H:%M"),
+                    "session_name": session.get("session_name", ""),
+                }
+                for session in result["slots"]
             ],
         })
 

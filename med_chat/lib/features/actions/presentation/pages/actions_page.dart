@@ -14,16 +14,15 @@ class _ActionsPageState extends State<ActionsPage> {
   final _services = const [
     ('Doctor Appointment', 'Find doctors and book an appointment.', 'Appointments', Icons.calendar_month_outlined),
     ('Laboratory Tests', 'Explore available laboratory services.', 'Laboratory', Icons.science_outlined),
-    ('Medical Procedures', 'Explore available medical procedures.', 'Procedures', Icons.medical_services_outlined),
-    ('Telemedicine', 'Consult healthcare professionals online.', 'Telemedicine', Icons.video_call_outlined),
+    ('Medicine Pickup', 'View medicines ready for pickup.', 'Pharmacy', Icons.medication_outlined),
   ];
   @override
   void dispose() { _search.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) {
-    final categories = ['All', 'Appointments', 'Laboratory', 'Procedures', 'Telemedicine'];
-    String categoryLabel(String value) => context.tr({'All':'all','Appointments':'appointments','Laboratory':'laboratory','Procedures':'procedures','Telemedicine':'telemedicine'}[value]!);
-    String serviceText(String value) => context.tr({'Doctor Appointment':'doctor_appointment','Find doctors and book an appointment.':'doctor_appointment_desc','Laboratory Tests':'laboratory_tests','Explore available laboratory services.':'laboratory_desc','Medical Procedures':'medical_procedures','Explore available medical procedures.':'procedures_desc','Telemedicine':'telemedicine','Consult healthcare professionals online.':'telemedicine_desc'}[value] ?? value);
+    final categories = ['All', 'Appointments', 'Laboratory', 'Pharmacy'];
+    String categoryLabel(String value) => context.tr({'All':'all','Appointments':'appointments','Laboratory':'laboratory','Pharmacy':'pharmacy'}[value]!);
+    String serviceText(String value) => context.tr({'Doctor Appointment':'doctor_appointment','Find doctors and book an appointment.':'doctor_appointment_desc','Laboratory Tests':'laboratory_tests','Explore available laboratory services.':'laboratory_desc','Medicine Pickup':'medicine_pickup','View medicines ready for pickup.':'medicine_pickup_desc'}[value] ?? value);
     final query = _search.text.toLowerCase();
     final visible = _services.where((item) => (_category == 'All' || item.$3 == _category) && ('${item.$1} ${item.$2}'.toLowerCase().contains(query))).toList();
     return Scaffold(

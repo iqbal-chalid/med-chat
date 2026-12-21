@@ -1,6 +1,9 @@
 from datetime import date, time
 
 from django.core.management.base import BaseCommand
+from django.core.files import File
+from django.core.files.storage import default_storage
+from pathlib import Path
 from django.db import transaction
 from django.utils.text import slugify
 
@@ -233,6 +236,7 @@ class Command(BaseCommand):
         doctors = [
             {
                 "name": "Andi Pratama",
+                "photo_asset": "doctor_01.jpg",
                 "title": "dr.",
                 "bio": "Specialist in internal medicine.",
                 "assignments": [
@@ -243,8 +247,8 @@ class Command(BaseCommand):
                         "position": "Internal Medicine Specialist",
                         "fee": "250000.00",
                         "schedule": {
-                            0: [("Morning", time(8), time(12))],
-                            2: [("Morning", time(8), time(12))],
+                            0: [("Morning", time(8), time(12)), ("Evening", time(16), time(19))],
+                            2: [("Morning", time(8), time(12)), ("Evening", time(16), time(19))],
                             4: [("Morning", time(8), time(12))],
                         },
                     },
@@ -263,6 +267,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Siti Rahma",
+                "photo_asset": "doctor_02.jpg",
                 "title": "dr.",
                 "bio": "Pediatric specialist focused on child health.",
                 "assignments": [
@@ -294,6 +299,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Budi Santoso",
+                "photo_asset": "doctor_03.jpg",
                 "title": "dr.",
                 "bio": "Cardiologist with outpatient consultation experience.",
                 "assignments": [
@@ -313,6 +319,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Maya Lestari",
+                "photo_asset": "doctor_04.jpg",
                 "title": "dr.",
                 "bio": "Obstetrician and gynecologist.",
                 "assignments": [
@@ -342,6 +349,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Rina Putri",
+                "photo_asset": "doctor_05.jpg",
                 "title": "dr.",
                 "bio": "Neurologist specializing in nervous system disorders.",
                 "assignments": [
@@ -360,6 +368,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Dimas Saputra",
+                "photo_asset": "doctor_06.jpg",
                 "title": "dr.",
                 "bio": "General surgeon providing surgical consultations.",
                 "assignments": [
@@ -378,6 +387,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Farhan Hidayat",
+                "photo_asset": "doctor_07.jpg",
                 "title": "dr.",
                 "bio": "General practitioner providing primary care.",
                 "assignments": [
@@ -400,6 +410,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Nadia Permata",
+                "photo_asset": "doctor_08.jpg",
                 "title": "dr.",
                 "bio": "General practitioner with a focus on family medicine.",
                 "assignments": [
@@ -419,6 +430,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Citra Dewi",
+                "photo_asset": "doctor_09.jpg",
                 "title": "dr.",
                 "bio": "Pediatrician providing child growth and health consultations.",
                 "assignments": [
@@ -438,6 +450,7 @@ class Command(BaseCommand):
             },
             {
                 "name": "Reza Maulana",
+                "photo_asset": "doctor_10.jpg",
                 "title": "dr.",
                 "bio": "Internal medicine specialist providing adult consultations.",
                 "assignments": [
@@ -466,6 +479,16 @@ class Command(BaseCommand):
                     "is_active": True,
                 },
             )
+
+            asset_name = doctor_data["photo_asset"]
+            relative_name = f"doctors/{asset_name}"
+            if not default_storage.exists(relative_name):
+                asset_path = Path(__file__).resolve().parents[2] / "seed_assets" / asset_name
+                with asset_path.open("rb") as image_file:
+                    default_storage.save(relative_name, File(image_file, name=asset_name))
+            if doctor.photo.name != relative_name:
+                doctor.photo.name = relative_name
+                doctor.save(update_fields=["photo", "updated_at"])
 
             for assignment_data in doctor_data["assignments"]:
                 facility_key = assignment_data["facility"]

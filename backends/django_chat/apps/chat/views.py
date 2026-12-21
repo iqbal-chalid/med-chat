@@ -24,6 +24,7 @@ from apps.healthcare.models import Appointment
 from rest_framework.views import APIView
 from rest_framework import status
 import json
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -273,6 +274,17 @@ class MessageListCreateView(ListCreateAPIView):
             response_content = coordinator.process(
                 messages,
                 pending_action=conversation.pending_action,
+            )
+            # Doctor portraits embedded in chat Markdown must use absolute URLs
+            # so Android/iOS clients can load Django media files.
+            response_content = re.sub(
+                r'(!\[[^\]]*\]\()(/[^)]+)(\))',
+                lambda match: (
+                    match.group(1)
+                    + request.build_absolute_uri(match.group(2))
+                    + match.group(3)
+                ),
+                response_content,
             )
 
             if "[[MEDCHAT_CANCEL_APPOINTMENTS]]" in response_content:

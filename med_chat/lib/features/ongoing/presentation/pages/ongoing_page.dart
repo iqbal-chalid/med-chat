@@ -253,6 +253,21 @@ class _AppointmentList extends StatelessWidget {
                     Text('${row['start_time']} – ${row['end_time']}'),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      'No. antrean: ${row['queue_number'] ?? '-'}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      'No. reservasi: ${row['booking_number'] ?? '-'}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
                 if ((row['facility_address'] as String? ?? '').isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(row['facility_address'].toString(), style: Theme.of(context).textTheme.bodySmall),

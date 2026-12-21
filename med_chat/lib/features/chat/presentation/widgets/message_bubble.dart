@@ -97,6 +97,43 @@ class MessageBubble extends StatelessWidget {
                   data: displayContent,
                   selectable: true,
                   styleSheet: markdownStyle,
+                  imageBuilder: (uri, title, alt) {
+                    if (uri.scheme == 'medchat-avatar') {
+                      return Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: theme.colorScheme.primaryContainer,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.person_outline,
+                          size: 21,
+                          color: theme.colorScheme.onPrimaryContainer,
+                        ),
+                      );
+                    }
+                    return ClipOval(
+                      child: Image.network(
+                        uri.toString(),
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 36,
+                          height: 36,
+                          color: theme.colorScheme.primaryContainer,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.person_outline,
+                            size: 21,
+                            color: theme.colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
               if (appointmentCard != null) ...[

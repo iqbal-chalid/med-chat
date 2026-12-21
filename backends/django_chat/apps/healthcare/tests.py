@@ -127,7 +127,7 @@ class DoctorAvailabilityTests(TestCase):
             ],
         )
 
-    def test_excludes_confirmed_appointment_from_availability(self):
+    def test_confirmed_appointment_does_not_remove_shared_practice_range(self):
         self.create_appointment(
             start_time=time(9, 0),
             end_time=time(10, 0),
@@ -142,19 +142,10 @@ class DoctorAvailabilityTests(TestCase):
 
         self.assertEqual(
             intervals,
-            [
-                {
-                    "start_time": time(8, 0),
-                    "end_time": time(9, 0),
-                },
-                {
-                    "start_time": time(10, 0),
-                    "end_time": time(12, 0),
-                },
-            ],
+            [{"start_time": time(8, 0), "end_time": time(12, 0)}],
         )
 
-    def test_excludes_fully_booked_doctor(self):
+    def test_fully_queued_practice_session_remains_available(self):
         self.create_appointment(
             start_time=time(8, 0),
             end_time=time(12, 0),
@@ -165,7 +156,11 @@ class DoctorAvailabilityTests(TestCase):
             specialty="GP",
         )
 
-        self.assertEqual(results, [])
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["available_intervals"],
+            [{"start_time": time(8, 0), "end_time": time(12, 0)}],
+        )
 
     def test_cancelled_appointment_does_not_block_availability(self):
         self.create_appointment(

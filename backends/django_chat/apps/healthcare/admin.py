@@ -126,7 +126,7 @@ class DoctorAdmin(admin.ModelAdmin):
     list_display = (
         "full_name",
         "professional_title",
-        "photo_url",
+        "photo",
         "is_active",
     )
 

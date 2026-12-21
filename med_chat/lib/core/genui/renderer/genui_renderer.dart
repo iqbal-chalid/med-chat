@@ -129,22 +129,22 @@ class GenUiRenderer extends StatelessWidget {
           },
         );
       case 'time_slot_picker':
-        final slots = (props['items'] as List? ?? const [])
+        final sessions = (props['items'] as List? ?? const [])
             .map((item) => Map<String, dynamic>.from(item as Map))
             .toList();
         final selected = props['selected'] as String?;
-        if (slots.isEmpty) return Text(context.tr('no_available_time_slots'));
+        if (sessions.isEmpty) return Text(context.tr('no_available_time_slots'));
         return Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: slots.map((slot) {
-            final start = slot['start_time'] as String;
-            final end = slot['end_time'] as String;
+          children: sessions.map((session) {
+            final start = session['start_time'] as String;
+            final end = session['end_time'] as String;
+            final label = '${start.substring(0, 5)} – ${end.substring(0, 5)}';
             return ChoiceChip(
-              label: Text(start),
+              label: Text(label),
               selected: selected == start,
               onSelected: (_) => onAction('select_time_slot', start),
-              tooltip: '$start – $end',
             );
           }).toList(),
         );

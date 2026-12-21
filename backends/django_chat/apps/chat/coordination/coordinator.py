@@ -444,10 +444,13 @@ class ConversationCoordinator:
     def _format_schedule_entries(cls, doctors):
         lines = []
         for doctor in doctors:
+            photo_url = doctor.get("doctor_photo_url") or "medchat-avatar://doctor"
+            name = doctor.get("doctor_name", "Doctor")
+            lines.append(f"- ![{name}]({photo_url}) **{name}**")
             for interval in doctor.get("available_intervals", []):
                 start = cls._format_time(interval.get("start_time"))
                 end = cls._format_time(interval.get("end_time"))
-                lines.append(f"- {start}–{end} — **{doctor['doctor_name']}**")
+                lines.append(f"  - {start}–{end}")
         return lines
 
     def _format_schedule_for_date(

@@ -7,6 +7,33 @@ from apps.chat.nlu.models import Intent, NLUResult
 
 
 class DoctorSchedulePresentationTests(TestCase):
+    @patch("apps.chat.coordination.coordinator.timezone.localdate")
+    def test_schedule_includes_small_doctor_photo_markdown(self, localdate):
+        localdate.return_value = date(2026, 12, 17)
+        doctor = self._doctor(1, "dr. Farhan Hidayat")
+        doctor["doctor_photo_url"] = "/media/doctors/doctor_01.jpg"
+        coordinator = ConversationCoordinator(
+            availability_service=Mock(return_value=[doctor])
+        )
+
+        response = coordinator._handle_doctor_availability(
+            {
+                "specialty": "General Practice",
+                "specialty_label": "dokter umum",
+                "date": "2026-12-18",
+                "date_range": None,
+                "facility_id": None,
+                "response_language": "id",
+            },
+            "besok ada dokter umum?",
+        )
+
+        self.assertIn(
+            "![dr. Farhan Hidayat](/media/doctors/doctor_01.jpg) **dr. Farhan Hidayat**",
+            response,
+        )
+        self.assertIn("  - 08:00–12:00", response)
+
     def _doctor(
         self,
         doctor_id,
@@ -54,8 +81,10 @@ class DoctorSchedulePresentationTests(TestCase):
             "Jadwal untuk **Jumat, 18 Desember 2026** di **Klinik Pratama Harmoni**:",
             response,
         )
-        self.assertIn("- 08:00–12:00 — **dr. Farhan Hidayat**", response)
-        self.assertIn("- 14:00–19:00 — **dr. Nadia Permata**", response)
+        self.assertIn("![dr. Farhan Hidayat](medchat-avatar://doctor) **dr. Farhan Hidayat**", response)
+        self.assertIn("  - 08:00–12:00", response)
+        self.assertIn("![dr. Nadia Permata](medchat-avatar://doctor) **dr. Nadia Permata**", response)
+        self.assertIn("  - 14:00–19:00", response)
         self.assertNotIn("Department", response)
         self.assertNotIn("Working hours", response)
         self.assertNotIn("Waktu tersedia", response)
@@ -102,7 +131,8 @@ class DoctorSchedulePresentationTests(TestCase):
         self.assertIn(
             "**Senin, 21 Desember 2026** di **Klinik Pratama Harmoni**", response
         )
-        self.assertIn("- 08:00–12:00 — **dr. Farhan Hidayat**", response)
+        self.assertIn("![dr. Farhan Hidayat](medchat-avatar://doctor) **dr. Farhan Hidayat**", response)
+        self.assertIn("  - 08:00–12:00", response)
         self.assertIn("Hari lainnya yang tersedia minggu depan:", response)
         self.assertIn("Rabu, 23 Desember 2026", response)
         self.assertNotIn("dr. Nadia Permata", response)
@@ -347,7 +377,8 @@ class ClinicSelectionBeforeDateTests(TestCase):
             "Jadwal untuk **Jumat, 18 Desember 2026** di **Klinik Sehat**:",
             schedule_response,
         )
-        self.assertIn("- 14:00–19:00 — **dr. Nadia Permata**", schedule_response)
+        self.assertIn("![dr. Nadia Permata](medchat-avatar://doctor) **dr. Nadia Permata**", schedule_response)
+        self.assertIn("  - 14:00–19:00", schedule_response)
         availability.assert_called_once_with(
             scheduled_date=date(2026, 12, 18),
             specialty="General Practice",

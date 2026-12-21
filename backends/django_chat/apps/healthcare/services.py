@@ -123,16 +123,18 @@ def get_available_doctors(
     facility_id: int | None = None,
 ) -> list[dict]:
     """
-    Find doctors with remaining free time on a given date.
+    Find doctors with an active practice session on a given date.
+
+    Confirmed patients join a shared session queue; their bookings do not
+    remove the session from availability.
 
     A doctor is considered available when:
     - The doctor and facility are active.
     - The assignment is active on the requested date.
     - The specialty matches.
     - A working schedule exists for that weekday and date.
-    - At least one free interval remains after confirmed appointments.
 
-    This function returns free time intervals, not fixed appointment slots.
+    This function returns the doctor's configured practice-time ranges.
     """
 
     if not specialty or not specialty.strip():
@@ -180,29 +182,17 @@ def get_available_doctors(
             .order_by("start_time")
         )
 
-        appointments = list(
-            Appointment.objects.filter(
-                assignment=assignment,
-                appointment_date=scheduled_date,
-                status=Appointment.Status.CONFIRMED,
-            ).order_by("start_time")
-        )
-
         for schedule in schedules:
-            free_intervals = _get_free_intervals(
-                schedule.start_time,
-                schedule.end_time,
-                appointments,
-            )
-
-            if not free_intervals:
-                continue
+            practice_ranges = [{
+                "start_time": schedule.start_time,
+                "end_time": schedule.end_time,
+            }]
 
             results.append(
                 {
                     "doctor_id": assignment.doctor_id,
                     "doctor_name": str(assignment.doctor),
-                    "doctor_photo_url": assignment.doctor.photo_url or None,
+                    "doctor_photo_url": (assignment.doctor.photo.url if assignment.doctor.photo else assignment.doctor.photo_url) or None,
                     "facility_id": assignment.facility_id,
                     "facility_name": assignment.facility.name,
                     "facility_timezone": assignment.facility.timezone,
@@ -223,7 +213,7 @@ def get_available_doctors(
                         "start_time": schedule.start_time,
                         "end_time": schedule.end_time,
                     },
-                    "available_intervals": free_intervals,
+                    "available_intervals": practice_ranges,
                 }
             )
 

@@ -187,7 +187,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: ListTile(
                         leading: const Icon(Icons.language_rounded),
                         title: Text(context.tr('application_language')),
-                        subtitle: Text(context.tr('language_description')),
                         trailing: DropdownButton<String>(
                           value: context.watch<AppLocaleController>().languageCode,
                           underline: const SizedBox.shrink(),

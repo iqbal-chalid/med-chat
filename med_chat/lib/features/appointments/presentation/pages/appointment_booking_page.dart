@@ -151,7 +151,7 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
       );
       if (!mounted) return;
       setState(() {
-        _slots = (result['slots'] as List? ?? const [])
+        _slots = (result['sessions'] as List? ?? const [])
             .map((item) => Map<String, dynamic>.from(item as Map))
             .toList();
         _loadingSlots = false;
@@ -213,13 +213,20 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
     final time = _selectedTime;
     if (doctor == null || assignmentId == null || time == null) return;
 
+    final selectedSession = _slots.firstWhere(
+      (session) => session['start_time'] == time,
+      orElse: () => <String, dynamic>{},
+    );
+    final sessionEnd = selectedSession['end_time']?.toString() ?? '';
+    final sessionLabel = sessionEnd.isEmpty ? time : '$time–$sessionEnd';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Confirm appointment'),
+        title: const Text('Confirm reservation'),
         content: Text(
-          'Book ${doctor['doctor_name']} at ${doctor['facility_name']} on '
-          '${_selectedDate.toLocal().toString().split(' ').first} at $time?',
+          'Reserve ${doctor['doctor_name']} at ${doctor['facility_name']} on '
+          '${_selectedDate.toLocal().toString().split(' ').first} '
+          'during $sessionLabel?',
         ),
         actions: [
           TextButton(
@@ -311,7 +318,7 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Booking Berhasil!',
+              'Reservasi Berhasil!',
               textAlign: TextAlign.center,
               style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -319,7 +326,7 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Appointment Anda berhasil dibuat.',
+              'Reservasi Anda berhasil dibuat.',
               textAlign: TextAlign.center,
               style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
@@ -347,6 +354,16 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
                   _BookingConfirmationDetail(
                     icon: Icons.access_time_rounded,
                     text: timeLabel,
+                  ),
+                  const SizedBox(height: 8),
+                  _BookingConfirmationDetail(
+                    icon: Icons.confirmation_number_outlined,
+                    text: 'Nomor antrean: ${appointment['queue_number'] ?? '-'}',
+                  ),
+                  const SizedBox(height: 8),
+                  _BookingConfirmationDetail(
+                    icon: Icons.qr_code_rounded,
+                    text: 'Nomor reservasi: ${appointment['booking_number'] ?? '-'}',
                   ),
                 ],
               ),
@@ -454,7 +471,7 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
             ],
             if (doctor != null && !_loadingSlots) ...[
               const SizedBox(height: 16),
-              Text(context.tr('available_time_slots'), style: Theme.of(context).textTheme.titleMedium),
+              Text('Pilih jadwal praktik', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               _component('time', 'time_slot_picker', {
                 'items': _slots,
@@ -477,8 +494,8 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
                     'Specialty': selectedSpecialtyName,
                     'Doctor': doctor['doctor_name'],
                     'Facility': doctor['facility_name'],
-                    'Date': _selectedDate.toLocal().toString().split(' ').first,
-                    'Time': '$_selectedTime – $selectedEnd',
+                    'Tanggal': _selectedDate.toLocal().toString().split(' ').first,
+                    'Jadwal praktik': '$_selectedTime – $selectedEnd',
                     'Fee': 'Rp ${doctor['consultation_fee'] ?? '0'}',
                   },
                 }),
