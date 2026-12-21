@@ -126,6 +126,8 @@ Sending state and message errors are associated with conversation IDs. Switching
 
 The chat supports the basic text exchange plus a feature-scoped appointment GENUI integration. Booking intent can render one compact Booking action that opens the existing booking dialog; cancellation intent can render active appointment choices; and booking/cancellation outcomes appear as append-only appointment event cards. This does not constitute general live server-driven GENUI rendering, a canonical AI Response Contract, or general action/workflow orchestration.
 
+After a booking is confirmed by Django and persisted locally, the booking flow shows a compact success dialog with the doctor's name, date, and time. The user must tap **OK** to close it; then the booking route returns the appointment so the Chat caller can append its event card. The dialog does not repeat the full appointment details, which remain available in the chat card and Status/Ongoing views.
+
 ## Long-term client responsibilities
 
 - Render generic chat and supported GENUI components.

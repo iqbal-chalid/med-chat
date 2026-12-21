@@ -7,6 +7,32 @@ import '../../../../core/genui/renderer/genui_renderer.dart';
 import '../../../../core/utils/uuid.dart';
 import '../../data/appointment_repository.dart';
 
+class _BookingConfirmationDetail extends StatelessWidget {
+  const _BookingConfirmationDetail({
+    required this.icon,
+    required this.text,
+  });
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Icon(
+          icon,
+          size: 18,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text)),
+      ],
+    );
+  }
+}
+
 class AppointmentBookingPage extends StatefulWidget {
   const AppointmentBookingPage({
     required this.repository,
@@ -224,9 +250,8 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
       );
       _bookingKey = null;
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Appointment confirmed and saved on this device.')),
-      );
+      await _showBookingSuccessDialog(appointment);
+      if (!mounted) return;
       Navigator.of(context).pop(appointment);
     } catch (error) {
       if (!mounted) return;
@@ -235,6 +260,127 @@ class _AppointmentBookingPageState extends State<AppointmentBookingPage> {
         _error = _errorMessage(error);
       });
     }
+  }
+
+  Future<void> _showBookingSuccessDialog(
+    Map<String, dynamic> appointment,
+  ) async {
+    final doctorName =
+        appointment['doctor_name']?.toString().trim().isNotEmpty == true
+            ? appointment['doctor_name'].toString()
+            : _selectedDoctor?['doctor_name']?.toString() ?? 'Doctor';
+
+    final rawDate = appointment['appointment_date']?.toString();
+    final appointmentDate = rawDate == null
+        ? _selectedDate
+        : DateTime.tryParse(rawDate) ?? _selectedDate;
+    final startTime = _formatTime(
+      appointment['start_time']?.toString() ?? _selectedTime ?? '',
+    );
+    final selectedSlot = _slots.where(
+      (slot) => slot['start_time'] == _selectedTime,
+    );
+    final fallbackEndTime = selectedSlot.isEmpty
+        ? ''
+        : selectedSlot.first['end_time']?.toString() ?? '';
+    final endTime = _formatTime(
+      appointment['end_time']?.toString() ?? fallbackEndTime,
+    );
+    final timeLabel = endTime.isEmpty ? startTime : '$startTime–$endTime';
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: Theme.of(dialogContext).colorScheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.check_circle_outline_rounded,
+                size: 34,
+                color: Theme.of(dialogContext).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Booking Berhasil!',
+              textAlign: TextAlign.center,
+              style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Appointment Anda berhasil dibuat.',
+              textAlign: TextAlign.center,
+              style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    doctorName,
+                    style: Theme.of(dialogContext)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 10),
+                  _BookingConfirmationDetail(
+                    icon: Icons.calendar_today_outlined,
+                    text: _formatIndonesianDate(appointmentDate),
+                  ),
+                  const SizedBox(height: 8),
+                  _BookingConfirmationDetail(
+                    icon: Icons.access_time_rounded,
+                    text: timeLabel,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('OK'),
+            ),
+          ),
+        ],
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      ),
+    );
+  }
+
+  String _formatTime(String value) {
+    if (value.length >= 5) return value.substring(0, 5);
+    return value;
+  }
+
+  String _formatIndonesianDate(DateTime date) {
+    const weekdays = [
+      'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu',
+    ];
+    const months = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
+    return '${weekdays[date.weekday - 1]}, ${date.day} '
+        '${months[date.month - 1]} ${date.year}';
   }
 
   String _errorMessage(Object error) {

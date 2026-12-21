@@ -190,6 +190,8 @@ The chat coordinator and message API use application-specific markers to connect
 
 The implementation is feature-scoped and uses the existing appointment records/API. It should not be described as a general-purpose server-driven workflow engine.
 
+After the booking API returns a successfully created appointment and the client has saved it locally, Flutter displays a non-dismissible success dialog. The dialog intentionally shows only the doctor's name, appointment date, and time, with one **OK** action. Tapping **OK** closes the dialog and returns the created appointment to the caller, which then appends the appointment event card to chat when booking was launched from Chat. The confirmation dialog is not shown for failed or unconfirmed requests; the full appointment details remain available in the chat card and Ongoing.
+
 ### Known cancellation-intent coverage gap
 
 The phrase `saya mau batalkan` is covered by the current coordinator tests. Manual testing found that `saya mau batalin booking` is not recognized and instead reaches an unrelated doctor-selection response. Add informal Indonesian and mixed-language variants, ensure cancellation routing has priority over doctor-selection intent, and extend `test_coordinator_booking_prompt` coverage.
