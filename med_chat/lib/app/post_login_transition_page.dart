@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/theme/app_colors.dart';
+import '../core/widgets/medchat_brand.dart';
 
 /// A brief branded transition shown only after a successful interactive login.
 class PostLoginTransitionPage extends StatefulWidget {
@@ -40,16 +40,12 @@ class _PostLoginTransitionPageState extends State<PostLoginTransitionPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(color: AppColors.primaryLight, borderRadius: BorderRadius.circular(28)),
-                child: const Icon(Icons.favorite_rounded, size: 50, color: AppColors.primary),
+              const MedChatBrand(
+                markSize: 92,
+                wordmarkFontSize: 30,
+                spacing: 16,
+                tagline: 'Your healthcare conversation companion',
               ),
-              const SizedBox(height: 22),
-              Text('MedChat', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-              const SizedBox(height: 8),
-              const Text('Your healthcare conversation companion', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
               const SizedBox(height: 28),
               const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
             ],

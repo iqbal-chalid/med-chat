@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/storage/preferences_service.dart';
 import '../core/theme/app_colors.dart';
+import '../core/widgets/medchat_brand.dart';
 import '../features/auth/presentation/cubit/auth_cubit.dart';
 import '../features/auth/presentation/cubit/auth_state.dart';
 import '../features/auth/presentation/pages/login_page.dart';
@@ -72,19 +73,12 @@ class _MedChatSplashScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: const Icon(Icons.favorite_rounded, size: 50, color: AppColors.primary),
+              const MedChatBrand(
+                markSize: 92,
+                wordmarkFontSize: 30,
+                spacing: 16,
+                tagline: 'Your healthcare conversation companion',
               ),
-              const SizedBox(height: 22),
-              Text('MedChat', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-              const SizedBox(height: 8),
-              const Text('Your healthcare conversation companion', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textSecondary)),
               const SizedBox(height: 28),
               const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
             ],

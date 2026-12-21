@@ -5,6 +5,7 @@ import '../../../../core/network/device_ip_address_service.dart';
 
 import '../../../../core/storage/preferences_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/medchat_brand.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -364,39 +365,13 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildHeader() {
-    return Column(
-      children: [
-        Container(
-          width: 76,
-          height: 76,
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: const Icon(
-            Icons.favorite_rounded,
-            color: AppColors.primary,
-            size: 42,
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'MedChat',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _isIndonesian
-              ? 'Asisten percakapan layanan kesehatan Anda'
-              : 'Your healthcare conversation companion',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
-        ),
-      ],
+    return MedChatBrand(
+      markSize: 76,
+      wordmarkFontSize: 30,
+      spacing: 16,
+      tagline: _isIndonesian
+          ? 'Asisten percakapan layanan kesehatan Anda'
+          : 'Your healthcare conversation companion',
     );
   }
 
