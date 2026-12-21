@@ -12,6 +12,7 @@ class MessageBubble extends StatelessWidget {
     required this.message,
     this.onBookingTap,
     this.onCancelAppointment,
+    this.showAssistantAvatar = false,
     super.key,
   });
 
@@ -20,6 +21,7 @@ class MessageBubble extends StatelessWidget {
   final ChatMessage message;
   final VoidCallback? onBookingTap;
   final ValueChanged<Map<String, dynamic>>? onCancelAppointment;
+  final bool showAssistantAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -70,11 +72,12 @@ class MessageBubble extends StatelessWidget {
       ),
     );
 
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.80),
-        child: Container(
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width *
+            (showAssistantAvatar ? 0.72 : 0.80),
+      ),
+      child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: isUser ? AppColors.primary : AppColors.surfaceSecondary,
@@ -184,6 +187,32 @@ class MessageBubble extends StatelessWidget {
             ],
           ),
         ),
+      );
+
+    if (isUser) {
+      return Align(alignment: Alignment.centerRight, child: bubble);
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showAssistantAvatar) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 5, right: 8),
+              child: Image.asset(
+                'assets/branding/medchat_mark.png',
+                width: 28,
+                height: 26,
+                fit: BoxFit.contain,
+                semanticLabel: 'MedChat assistant',
+              ),
+            ),
+          ],
+          Flexible(child: bubble),
+        ],
       ),
     );
   }

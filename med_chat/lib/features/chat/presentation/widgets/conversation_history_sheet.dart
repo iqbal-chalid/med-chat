@@ -8,12 +8,10 @@ import '../cubit/chat_state.dart';
 class ConversationHistorySheet extends StatelessWidget {
   const ConversationHistorySheet({
     required this.onSelectConversation,
-    required this.onNewChat,
     super.key,
   });
 
   final ValueChanged<String> onSelectConversation;
-  final VoidCallback onNewChat;
 
   String _formatDateTime(BuildContext context, DateTime dateTime) {
     final localDateTime = dateTime.toLocal();
@@ -86,13 +84,10 @@ class ConversationHistorySheet extends StatelessWidget {
                       ],
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onNewChat();
-                    },
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('New chat'),
+                  IconButton(
+                    tooltip: 'Close chat history',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),

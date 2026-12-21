@@ -96,7 +96,14 @@ class MessageList extends StatelessWidget {
     // relationship retain a FIFO fallback until their transcript is refreshed.
     final displayMessages = _messagesInConversationOrder(messages);
 
-    for (final message in displayMessages) {
+    for (var messageIndex = 0; messageIndex < displayMessages.length; messageIndex++) {
+      final message = displayMessages[messageIndex];
+      final previousMessage = messageIndex > 0
+          ? displayMessages[messageIndex - 1]
+          : null;
+      final showAssistantAvatar =
+          message.sender == MessageSender.assistant &&
+          previousMessage?.sender != MessageSender.assistant;
       final localDate = message.createdAt.toLocal();
 
       if (previousDate == null ||
@@ -113,6 +120,7 @@ class MessageList extends StatelessWidget {
               message: message,
               onBookingTap: onBookingTap,
               onCancelAppointment: onCancelAppointment,
+              showAssistantAvatar: showAssistantAvatar,
             ),
             if (messageError != null &&
                 message.id == messageError!.messageId) ...[

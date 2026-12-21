@@ -183,7 +183,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
             Navigator.pop(sheetContext);
             chatCubit.switchConversation(conversationId);
           },
-          onNewChat: chatCubit.newChat,
         ),
       ),
     );
