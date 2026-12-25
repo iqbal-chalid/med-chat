@@ -1,14 +1,15 @@
 # MedChat
 
-MedChat is an offline-first Flutter conversational client backed by a Django REST API. The current implementation combines local Drift persistence, authenticated account conversations, per-message idempotency, persistent USER-to-ASSISTANT reply associations, a chat-specific synchronization service, deterministic NLU routing, and a replaceable AI responder boundary (currently Gemma 4 through LiteRT-LM).
+MedChat is an offline-first Flutter patient application and a React/Next.js web administration application, both backed by a Django REST API. The current implementation combines local Drift persistence, authenticated account conversations, per-message idempotency, persistent USER-to-ASSISTANT reply associations, a chat-specific synchronization service, deterministic NLU routing, and a replaceable AI responder boundary (currently Gemma 4 through LiteRT-LM).
 
 ## Repository layout
 
-- `med_chat/` — Flutter application and Widgetbook.
-- `backends/django_chat/` — Django/DRF modular-monolith backend.
+- `med_chat/` — Flutter patient application and Widgetbook.
+- `med_chat_admin/` — React/Next.js web administration frontend (static export).
+- `backends/django_chat/` — Django/DRF modular-monolith backend, including `web_admin_api/`, the centralized Admin API bridge.
 - `docs/` — project guides, implementation records, and platform specifications.
 
-## Current development baseline — 20 December 2026
+## Current development baseline — 25 December 2026
 
 - Flutter local database schema: **version 7**. The additive v7 migration persists nullable `reply_to` associations on messages.
 - Django chat migrations: through **`0008_conversation_pending_action`** for the current feature set.
@@ -30,9 +31,26 @@ MedChat is an offline-first Flutter conversational client backed by a Django RES
 - Developer Settings are debug-build-only and provide a persisted backend API URL override, Localhost/Android Emulator/LAN presets, a connection test, and build information. The page uses spaced sections for mobile readability. Release builds cannot enable developer mode.
 - Status uses Active and History tabs and shows an active-appointment count badge. Notifications has an inbox destination; an unread-count badge is not connected because no notification data source/API is implemented yet.
 
-## Development
+## Web Admin
 
-### Flutter
+The web administration frontend is a Next.js + TypeScript application in `med_chat_admin/`. It is separate from the Flutter patient application and communicates with Django through the frontend-independent `backends/django_chat/web_admin_api/` API.
+
+See [Web Admin Architecture](docs/WEB_ADMIN_ARCHITECTURE.md) for the component boundaries, local development setup, API contract, and static deployment approach.
+
+### Development
+
+#### React Web Admin
+
+```bash
+cd med_chat_admin
+npm install
+# Create .env.local with NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/admin/
+npm run dev
+```
+
+Open `http://localhost:3000`. The Django backend must be running and `web_admin_api` must be enabled.
+
+#### Flutter
 
 ```bash
 cd med_chat
@@ -43,7 +61,7 @@ flutter analyze
 flutter test
 ```
 
-### Django
+#### Django
 
 ```bash
 cd backends/django_chat
@@ -72,7 +90,8 @@ Start with the [Documentation Index](docs/README.md), then see:
 - [Project Overview](docs/PROJECT_OVERVIEW.md)
 - [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md)
 - [Conversation Context Manager](docs/CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md)
-- [Flutter Client Guide](docs/med_chat/README.md)
+- [Flutter Patient Client Guide](docs/med_chat/README.md)
+- [Web Admin Architecture](docs/WEB_ADMIN_ARCHITECTURE.md)
 - [Django Chat Backend Guide](docs/backends/django_chat/README.md)
 - [Healthcare Domain](docs/backends/django_chat/HEALTHCARE.md)
 - [Conversation Coordination and NLU](docs/backends/django_chat/CONVERSATION_COORDINATION.md)

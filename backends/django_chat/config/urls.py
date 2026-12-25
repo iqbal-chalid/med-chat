@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/auth/", include("apps.accounts.urls")),
     path("api/configuration/", include("apps.configuration.urls")),
     path("api/healthcare/", include("apps.healthcare.urls")),
+    path("api/admin/", include("web_admin_api.api.urls")),
 ]
 
 if settings.DEBUG:

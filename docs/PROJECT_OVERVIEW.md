@@ -261,3 +261,17 @@ Facility discovery remains a separate planned capability. A general request for 
 - **Cancellation NLU coverage:** `saya mau batalkan` is recognized and returns active appointment cancellation choices. The informal phrase `saya mau batalin booking` is not currently recognized and falls through to doctor selection. Add informal Indonesian and mixed-language examples, prioritize cancellation routing over doctor selection, and add coordinator regression tests.
 
 Do not mark either issue resolved until the Chrome rendering and NLU regression tests pass and the flows are manually verified. Android booking behavior must remain intact.
+
+
+## Applications and backend boundary
+
+MedChat has two distinct client applications:
+
+- **Patient application (`med_chat/`)**: Flutter, offline-first, and focused on patient conversations and healthcare workflows.
+- **Web administration (`med_chat_admin/`)**: React/Next.js with TypeScript, focused on staff-facing administration and configured for static export.
+
+Both clients use the Django/DRF backend. The web administration client communicates through `backends/django_chat/web_admin_api/`, a centralized, frontend-independent API layer. It exposes versioned JSON metadata and permission-checked operations while leaving domain models, validation, and business rules in their owning Django apps.
+
+The React frontend does not access the Django database directly and does not contain a second backend. Django remains authoritative for authentication, authorization, validation, and persistence.
+
+See [Web Admin Architecture](WEB_ADMIN_ARCHITECTURE.md) for the detailed design.

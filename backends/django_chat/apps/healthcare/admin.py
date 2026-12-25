@@ -1,5 +1,9 @@
 from django.contrib import admin
 
+from django.core.exceptions import ValidationError
+
+from web_admin_api.registry import register_form_handler
+
 from .models import (
     Appointment,
     Department,
@@ -21,6 +25,25 @@ class FacilityOperatingHoursInline(admin.TabularInline):
 
 @admin.register(HealthcareFacility)
 class HealthcareFacilityAdmin(admin.ModelAdmin):
+    web_admin = {
+        "icon": "hospital",
+        "forms": {
+            "facility_quick_create": {
+                "title": "Register Healthcare Facility",
+                "submit_label": "Create facility",
+                "permission": "healthcare.add_healthcarefacility",
+                "fields": [
+                    {"name": "name", "label": "Facility name", "widget": "text", "required": True},
+                    {"name": "facility_type", "label": "Facility type", "widget": "select", "required": True,
+                     "choices": [{"value": value, "label": label} for value, label in HealthcareFacility.FacilityType.choices]},
+                    {"name": "city", "label": "City", "widget": "text"},
+                    {"name": "province", "label": "Province", "widget": "text"},
+                    {"name": "phone", "label": "Phone", "widget": "text"},
+                ],
+                "submit_action": "create_healthcare_facility",
+            }
+        },
+    }
     list_display = (
         "name",
         "facility_type",
@@ -267,3 +290,17 @@ class AppointmentAdmin(admin.ModelAdmin):
     @admin.display(description="Facility")
     def get_facility(self, obj):
         return obj.assignment.facility
+
+
+@register_form_handler("create_healthcare_facility")
+def create_healthcare_facility(*, request, data):
+    """Example custom-form handler; validation and persistence stay in Django."""
+    allowed = {"name", "facility_type", "city", "province", "phone"}
+    facility = HealthcareFacility(**{key: value for key, value in data.items() if key in allowed})
+    try:
+        facility.full_clean()
+        facility.save()
+    except ValidationError as exc:
+        from rest_framework.exceptions import ValidationError as APIValidationError
+        raise APIValidationError(getattr(exc, "message_dict", exc.messages)) from exc
+    return {"success": True, "id": str(facility.pk), "name": facility.name}

@@ -179,3 +179,12 @@ The Django `Message` model now has a nullable self-referencing `reply_to` foreig
 `ConversationContextManager` is implemented between current-message NLU and domain orchestration. The initial slice supports doctor-availability and pharmacy-hours continuation, explicit entity updates, task switching, reset detection, task timestamps/expiration, and entity provenance. It is intentionally narrower than a general workflow engine; broader task schemas, explicit-clearing semantics, ambiguity handling, and suspend/resume policy remain future work. See [Conversation Context Manager](CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md).
 
 Doctor availability now supports specific dates, calendar weeks, and calendar months. Month requests are expanded to full calendar boundaries and searched date by date. Facility discovery remains a separate planned capability: general facility listing must not inherit active doctor context, while specialty-filtered facility listing must return facilities only, without doctor schedules.
+
+
+## Web administration architecture
+
+The staff-facing web Admin is a separate React/Next.js client in `med_chat_admin/`. It uses the centralized `backends/django_chat/web_admin_api/` integration layer and communicates with Django through REST/JSON. The API bridge is frontend-independent; it is not a React-specific Django app and does not own business-domain logic.
+
+The Flutter patient client in `med_chat/` remains separate and is not replaced by the web Admin. Both clients share the Django backend, but they have different user experiences and API needs.
+
+See [Web Admin Architecture](WEB_ADMIN_ARCHITECTURE.md) for details.

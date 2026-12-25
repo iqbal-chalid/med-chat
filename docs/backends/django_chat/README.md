@@ -471,3 +471,9 @@ python manage.py test apps.chat.tests.test_doctor_schedule_presentation apps.cha
 ```
 
 This is not a full Django-suite result. The test coverage includes `bulan ini`, `bulan depan`, English `this/next month`, year rollover, full-month date scanning, and an explicit month range overriding a previously stored week range. The healthcare demo schedule fixture still ends on 31 December 2026, so later months require additional schedule data.
+
+## Web Admin API
+
+The backend exposes a centralized `web_admin_api` Django app for the React web Admin. The API is mounted under `/api/admin/` and provides staff username/password login, session identity, metadata, permission-checked model CRUD endpoints, and custom-form submission. The API is deliberately frontend-independent; React is the current client, while Django remains responsible for authorization, validation, business logic, and persistence.
+
+See [Web Admin API](../../../backends/django_chat/web_admin_api/README.md) and [Web Admin Architecture](../../../docs/WEB_ADMIN_ARCHITECTURE.md).

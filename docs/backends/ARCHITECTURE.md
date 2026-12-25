@@ -117,3 +117,7 @@ Migration `0007_message_reply_to` adds a nullable self-referencing foreign key t
 ## Conversation context manager implementation (17 December 2026)
 
 `ConversationContextManager` is implemented for the current doctor-availability and pharmacy-hours task families. It handles supported follow-up retention, entity updates, task switching, explicit reset detection, timestamps/expiration, and entity provenance. It is not a general Action/Workflow engine; broader task schemas and lifecycle policies remain future work. Doctor availability supports calendar-week and calendar-month date ranges. Facility discovery remains a separate unimplemented feature. See [Conversation Context Manager](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) and [Conversation Coordination](django_chat/CONVERSATION_COORDINATION.md).
+
+## Web Admin integration
+
+The React web Admin is a separate client. Its requests enter Django through `web_admin_api/`, a centralized frontend-independent API layer. This layer coordinates metadata, authentication, permissions, generic model operations, and custom-form handlers; it does not replace the domain apps or their business services. See [Web Admin Architecture](../WEB_ADMIN_ARCHITECTURE.md).

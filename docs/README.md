@@ -72,3 +72,9 @@ The voice-input composer now separates text and voice drafts, presents a six-lin
 ## Current UI direction — 20 December 2026
 
 MedChat is deliberately chat-first, with no traditional home dashboard. The primary navigation is Chat, Services, Status, and Notifications. The Flutter Client Guide and UI Guidelines document the two-row header, Chat title/actions row, account menu, initial splash and post-login transition, and debug-only Developer Settings. Notification unread counts are not implemented until a notification data source/API exists.
+
+
+## Web administration
+
+- [Web Admin Architecture](WEB_ADMIN_ARCHITECTURE.md) — React/Next.js frontend, Django API bridge, authentication, local development, and static deployment.
+- [Django Web Admin API](../backends/django_chat/web_admin_api/README.md) — API endpoints, permissions, metadata, and custom form integration.

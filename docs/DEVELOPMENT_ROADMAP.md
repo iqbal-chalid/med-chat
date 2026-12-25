@@ -81,6 +81,16 @@ This roadmap distinguishes verified work from proposed architecture. It records 
 - Developer-reported focused verification: 9 tests in `apps.chat.tests.test_pharmacy_context_switching` and 2 tests in `apps.healthcare.test_pharmacy_services` passed. Manual cross-domain conversation testing also passed.
 - Remaining pharmacy limitations include pharmacy selection by name, real-time open-now guarantees, public-holiday overrides, and overnight intervals crossing midnight.
 
+### React Web Admin foundation — 25 December 2026
+
+- Replaced the planned Flutter Admin direction with a React/Next.js + TypeScript web Admin in `med_chat_admin/`; the Flutter patient application remains in `med_chat/`.
+- Added a centralized Django app at `backends/django_chat/web_admin_api/`, renamed from the earlier `django_flutter_admin` integration. It is intended to remain frontend-independent.
+- The Admin API provides staff username/password login, session restoration, metadata discovery, permission-checked model list/detail/create/update/delete endpoints, and registered custom-form submission.
+- The initial React foundation includes login/session restoration, metadata-driven navigation, a dashboard overview, and searchable/paginated model tables.
+- Next.js is configured for static export so the production frontend can be served as static assets; the browser communicates directly with the Django REST API.
+- This is a foundation milestone, not full Admin feature completion. Generic create/edit/delete forms, relationship selectors, uploads, advanced filtering, and workflow-specific screens remain future work.
+- The React production build and full Django runtime/API integration suite have not yet been verified as part of this milestone. Validate them in the target development environment before deployment.
+
 ## Verification snapshot
 
 Recorded results from the current development work (dates are shown per check; these are development results, not release certification):

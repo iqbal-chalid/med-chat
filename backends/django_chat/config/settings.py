@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     "apps.chat",
     "apps.healthcare",
     "apps.configuration",
+    "web_admin_api",
 ]
 
 MIDDLEWARE = [

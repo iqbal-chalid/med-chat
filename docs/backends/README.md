@@ -48,3 +48,7 @@ The current Django service includes a limited configuration endpoint at `GET /ap
 ## Conversation context manager implementation (17 December 2026)
 
 `ConversationContextManager` is implemented for the current doctor-availability and pharmacy-hours task families. It handles supported follow-up retention, entity updates, task switching, explicit reset detection, timestamps/expiration, and entity provenance. It is not a general Action/Workflow engine; broader task schemas and lifecycle policies remain future work. Doctor availability supports calendar-week and calendar-month date ranges. Facility discovery remains a separate unimplemented feature. See [Conversation Context Manager](../CONVERSATION_CONTEXT_MANAGER_NEXT_PHASE.md) and [Conversation Coordination](django_chat/CONVERSATION_COORDINATION.md).
+
+## Web Admin API bridge
+
+The Django backend also hosts `web_admin_api/`, a centralized API integration layer for the React web Admin. It provides metadata, staff authentication, permission-checked model operations, and registered custom-form submissions. Domain models and business logic remain in their owning Django apps. See [Web Admin API](../../backends/django_chat/web_admin_api/README.md) and [Web Admin Architecture](../WEB_ADMIN_ARCHITECTURE.md).
