@@ -1,3 +1,4 @@
+from django.contrib import admin
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny
 from django.db.models import Q
@@ -93,7 +94,14 @@ class AdminBaseView(APIView):
         return django_request
 
     def model_access(self, request, model, action):
-        return request.admin_user.has_perm(f"{model._meta.app_label}.{action}_{model._meta.model_name}")
+        model_admin = admin.site._registry.get(model)
+        if model_admin is None:
+            return False
+        django_request = self.django_admin_request(request)
+        if action == "view":
+            return model_admin.has_view_permission(django_request) or model_admin.has_change_permission(django_request)
+        permission_method = getattr(model_admin, f"has_{action}_permission", None)
+        return bool(permission_method and permission_method(django_request))
 
 
 class AdminMetadataView(AdminBaseView):
@@ -152,13 +160,20 @@ class AdminModelListView(AdminBaseView):
             item = {}
             for name in fields:
                 value = getattr(obj, name, None)
-                if hasattr(value, "isoformat"):
+                try:
+                    field = model._meta.get_field(name)
+                except Exception:
+                    field = None
+                if field is not None and getattr(field, "is_relation", False) and value is not None:
+                    value = str(value)
+                elif hasattr(value, "isoformat"):
                     value = value.isoformat()
                 elif hasattr(value, "pk"):
                     value = str(value.pk)
                 elif value is not None and not isinstance(value, (str, int, float, bool)):
                     value = str(value)
                 item[name] = value
+            item["id"] = obj.pk
             item["__str__"] = str(obj)
             data.append(item)
         return Response({"count": total, "page": page, "page_size": page_size, "results": data})
@@ -173,11 +188,19 @@ class AdminModelListView(AdminBaseView):
         if not self.model_access(request, model, action):
             return Response({"detail": "Permission denied."}, status=403)
         django_request = self.django_admin_request(request)
+        form_class = model_admin.get_form(django_request)
+        form = form_class(data=request.data, files=request.FILES, instance=None)
+        if not form.is_valid():
+            return Response(form.errors, status=status.HTTP_400_BAD_REQUEST)
+        instance = form.save(commit=False)
+        model_admin.save_model(django_request, instance, form, change=False)
+        model_admin.save_related(django_request, form, [], change=False)
+        model_admin.log_addition(django_request, instance, "Added through MedChat Web Admin")
         serializer_class = build_model_serializer.create(model, model_admin, django_request)
-        serializer = serializer_class(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        data = dict(serializer_class(instance).data)
+        data["id"] = instance.pk
+        data["__str__"] = str(instance)
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class AdminModelDetailView(AdminBaseView):
@@ -199,7 +222,10 @@ class AdminModelDetailView(AdminBaseView):
             return Response({"detail": "Permission denied."}, status=403)
         django_request = self.django_admin_request(request)
         serializer = build_model_serializer.create(model, model_admin, django_request)(result)
-        return Response(serializer.data)
+        data = dict(serializer.data)
+        data["id"] = result.pk
+        data["__str__"] = str(result)
+        return Response(data)
 
     def put(self, request, app_label, model_name, pk):
         return self._update(request, app_label, model_name, pk, partial=False)
@@ -214,10 +240,19 @@ class AdminModelDetailView(AdminBaseView):
         if not self.model_access(request, model, "change"):
             return Response({"detail": "Permission denied."}, status=403)
         django_request = self.django_admin_request(request)
-        serializer = build_model_serializer.create(model, model_admin, django_request)(obj, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data)
+        form_class = model_admin.get_form(django_request, obj=obj)
+        form = form_class(data=request.data, files=request.FILES, instance=obj)
+        if not form.is_valid():
+            return Response(form.errors, status=status.HTTP_400_BAD_REQUEST)
+        instance = form.save(commit=False)
+        model_admin.save_model(django_request, instance, form, change=True)
+        model_admin.save_related(django_request, form, [], change=True)
+        model_admin.log_change(django_request, instance, "Changed through MedChat Web Admin")
+        serializer_class = build_model_serializer.create(model, model_admin, django_request)
+        data = dict(serializer_class(instance).data)
+        data["id"] = instance.pk
+        data["__str__"] = str(instance)
+        return Response(data)
 
     def delete(self, request, app_label, model_name, pk):
         model, model_admin, obj = self._get(request, app_label, model_name, pk)
@@ -225,8 +260,57 @@ class AdminModelDetailView(AdminBaseView):
             return obj
         if not self.model_access(request, model, "delete"):
             return Response({"detail": "Permission denied."}, status=403)
-        obj.delete()
+        django_request = self.django_admin_request(request)
+        model_admin.log_deletion(django_request, obj, str(obj))
+        model_admin.delete_model(django_request, obj)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminModelChoicesView(AdminBaseView):
+    """Return safe, searchable choices for a registered relation field."""
+
+    def get(self, request, app_label, model_name):
+        from django.db import models
+
+        model, model_admin = resolve_model(app_label, model_name)
+        if model is None:
+            return Response({"detail": "Model not found."}, status=404)
+        if not (self.model_access(request, model, "view") or self.model_access(request, model, "change")):
+            return Response({"detail": "Permission denied."}, status=403)
+
+        field_name = request.query_params.get("field", "")
+        try:
+            field = model._meta.get_field(field_name)
+        except Exception:
+            return Response({"detail": "Relation field not found."}, status=404)
+        if not isinstance(field, (models.ForeignKey, models.OneToOneField, models.ManyToManyField)):
+            return Response({"detail": "The requested field is not a relation."}, status=400)
+
+        related_model = field.remote_field.model
+        django_request = self.django_admin_request(request)
+        # Prefer the queryset configured by the actual ModelAdmin form field.
+        # This preserves custom formfield_for_foreignkey / formfield_for_manytomany restrictions.
+        form_class = model_admin.get_form(django_request)
+        configured_form_field = form_class.base_fields.get(field_name)
+        queryset = getattr(configured_form_field, "queryset", None)
+        if queryset is None:
+            related_admin = admin.site._registry.get(related_model)
+            queryset = related_admin.get_queryset(django_request) if related_admin else related_model._default_manager.all()
+
+        search = request.query_params.get("search", "").strip()
+        if search:
+            text_fields = [f.name for f in related_model._meta.concrete_fields if isinstance(f, (models.CharField, models.TextField))]
+            search_query = Q(pk=search) if search.isdigit() else Q(pk__in=[])
+            for name in text_fields:
+                search_query |= Q(**{f"{name}__icontains": search})
+            queryset = queryset.filter(search_query)
+
+        try:
+            limit = min(max(int(request.query_params.get("limit", 200)), 1), 500)
+        except ValueError:
+            limit = 200
+        results = [{"id": obj.pk, "label": str(obj)} for obj in queryset.order_by(related_model._meta.pk.name)[:limit]]
+        return Response({"results": results})
 
 
 class CustomFormSubmitView(AdminBaseView):

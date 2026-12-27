@@ -40,6 +40,7 @@ def _field_metadata(field, overrides=None):
         "required": not field.blank and not field.null and not field.has_default(),
         "nullable": bool(field.null),
         "read_only": bool(getattr(field, "auto_created", False) or field.primary_key),
+        "primary_key": bool(field.primary_key),
         "help_text": str(field.help_text or ""),
     }
     if getattr(field, "choices", None):
@@ -75,6 +76,8 @@ def model_metadata(model, model_admin):
             continue
         override = field_overrides.get(name, {})
         columns.append({"name": name, "label": override.get("label", str(field.verbose_name).capitalize()), "widget": override.get("list_widget", override.get("widget", _widget_for(field)))})
+    if not columns:
+        columns.append({"name": "__str__", "label": "Object", "widget": "text"})
 
     form_names = model_admin.get_fields(metadata_request) if model_admin else [f.name for f in model._meta.fields]
     form_fields = []

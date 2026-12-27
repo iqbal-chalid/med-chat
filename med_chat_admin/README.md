@@ -51,3 +51,20 @@ The `next.config.ts` static export configuration writes the deployable site to `
 - Responsive desktop and mobile navigation.
 
 Record create/edit/delete forms, advanced filters, relationship pickers, uploads, and custom workflow forms are the next implementation phase. The corresponding API endpoints and metadata are preserved for those features.
+
+
+## Generic Django Admin CRUD
+
+The Web Admin now provides generic model record workflows driven by the Django Admin metadata API:
+
+- List records with configured columns, search and pagination.
+- Open a record detail view.
+- Create records when the staff user has Django add permission.
+- Edit records when the staff user has Django change permission.
+- Delete records when the staff user has Django delete permission.
+- Render common Django field widgets, static choices, foreign-key selectors and many-to-many selectors.
+- Validate create/update requests through each model's Django `ModelAdmin` form.
+- Invoke `ModelAdmin.save_model()`, `save_related()`, `delete_model()`, and Django admin log hooks so project-specific admin behavior is retained.
+- Resolve relationship choices through the authenticated `models/<app>/<model>/choices/` endpoint.
+
+Django remains the source of truth for model registration, configured fields, and authorization. The frontend hides actions the user cannot perform; the API independently checks permissions for every operation.
